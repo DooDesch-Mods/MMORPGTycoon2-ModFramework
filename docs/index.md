@@ -11,5 +11,5 @@ title: Make room for your ideas
 <section class="loop wrap"><div><p class="eyebrow">A small first step</p><h2>Your words.<br>In your world.</h2><p>Start from Hello MT2. Change the greeting, select Reload, and see the new text in the game.</p><a class="text-link" href="./quickstart.md">Follow the quickstart <span aria-hidden="true">→</span></a></div><div class="code-panel"><div class="code-heading">main.lua <span>Lua</span></div><pre><code><span class="code-call">mt2.ui.window</span>(<span class="code-string">"Hello MT2"</span>, function()
     <span class="code-call">mt2.ui.text</span>(<span class="code-string">"I made this."</span>)
 end)</code></pre><p>Register the window once. The callback draws its contents.</p></div></section>
-<section class="boundary wrap"><h2>Know your starting point.</h2><p>Made for the supported Windows Steam build. Check compatibility before installing. Multiplayer compatibility is not confirmed.</p><a href="./compatibility.md">Read the current compatibility notes <span aria-hidden="true">↗</span></a></section>
+<section class="boundary wrap"><h2>Know your starting point.</h2><p>Runtime 0.6.2 is for game build 26719430 on Steam (Windows x64). Multiplayer 0.1.0-beta.32 needs Runtime 0.6.2.</p><a href="./compatibility.md">Read the current compatibility notes <span aria-hidden="true">↗</span></a></section>
 

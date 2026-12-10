@@ -6,15 +6,40 @@
 
 ![MT2 Mod Framework - Make room for your ideas](assets/brand/readme-banner.svg)
 
-Build mods for **MMORPG Tycoon 2**. Start with Lua and a text editor, extend with C++, or bring your own static GLB scenery into the game.
+Runs community mods such as Multiplayer and Card Vault in **MMORPG Tycoon 2**. **[Install the Runtime](#install)**
 
-Use the Runtime required by your Multiplayer release. Modders keep Lua API
-**1.3.0** with **254 functions**, complete examples and the
-[query recipes](docs/recipes/world-queries.md).
+Runtime **0.6.2** is for game build **26719430**. Multiplayer **0.1.0-beta.32** needs Runtime **0.6.2**.
 
-**[Create your first mod](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/quickstart.html)** · [Explore the API](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/index.html) · [Use an AI agent](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/agents/start.html)
+[Install](#install) | [Make your own mod](#make-your-own-mod) | [Feature coverage](#what-can-i-build-today) | [Build and contribute](#for-contributors)
 
-[Feature coverage](#what-can-i-build-today) | [Roadmap](#roadmap) | [Build and contribute](#for-contributors)
+## Install
+
+Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.6.2.
+
+1. Install the **MMORPG Tycoon 2 Vortex Extension** (https://www.nexusmods.com/site/mods/2465) and restart Vortex.
+2. Install the **Framework Runtime** `MT2Framework-<version>-windows-x64.zip` from https://www.nexusmods.com/mmorpgtycoon2/mods/25 (not the SDK ZIP).
+3. Install the mod (for Multiplayer: the Multiplayer ZIP from https://www.nexusmods.com/mmorpgtycoon2/mods/28), enable it and deploy.
+4. Start the game through Steam.
+
+If mods show 'Symbolic links are not allowed', move the Vortex Mod Staging Folder to the game's drive and set Deployment Method to Hardlink Deployment. [Vortex Extension guide](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex#symbolic-links-are-not-allowed)
+
+Open **Mods...** from the game menu, **Mods** on the title-screen desktop, or press **F10**. There you change settings, check dependencies and errors, reload a Lua mod or open a mod's window.
+
+![The native Mods app with mod selection and reload controls](docs/public/media/mods-menu.png)
+
+Prefer to install by hand? Follow the [runtime installation guide](packaging/runtime/README.md). In co-op, a mod shares its changes between players only if it brings its own multiplayer support.
+
+## Make your own mod
+
+Build mods with Lua and a text editor, extend them with C++, or bring your own static 3D models (GLB) into the game as scenery.
+
+Download the separate **MT2Framework-SDK** from [GitHub Releases](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases). It includes the matching Runtime, portable helper, CLI, GLB importer, templates, editor types and offline documentation. Start with **Hello MT2** and the [first mod guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/quickstart.html). Lua needs no compiler or Python installation.
+
+Framework 0.6.2 provides Lua API **1.3.0** with **254 functions**. It opens more of the game to modders: character editors, Dungeon tools, quest utilities, terrain brushes and management mods. These gameplay operations are experimental, and their world-changing actions currently run in singleplayer. Start with the [gameplay guide](docs/experimental/gameplay.md), the [Gameplay API Explorer](examples/gameplay) and the [query recipes](docs/recipes/world-queries.md).
+
+Give your mod a central Mods entry, native game windows, searchable lists and world dashboards. Use the [complete Lua app examples](docs/recipes/lua-apps.md), or the same [native windows and previews](docs/experimental/native-document-ui.md) from C++. The UI protocol remains experimental.
+
+[Explore the API](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/index.html) | [Use an AI agent](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/agents/start.html) | [Roadmap](docs/ROADMAP.md)
 
 <!-- roadmap:start -->
 ## What can I build today?
@@ -26,67 +51,17 @@ Included in [Framework 0.6.2](https://github.com/DooDesch-Mods/MMORPGTycoon2-Mod
   <img src="assets/brand/coverage.svg" alt="Feature coverage: 7 available, 1 partial, 7 experimental, 1 planned, across 16 tracked areas" width="1200">
 </picture>
 
-Percentages count the listed areas equally. They describe feature coverage, not overall project completion or stability.
-
-<details>
-<summary>Feature details - what is included</summary>
-
-| Feature | 0.6.2 | What is covered |
-| --- | --- | --- |
-| Lua mods and reload | ✅ Available | Use a text editor; reload scripts without restarting. A rejected replacement keeps the previous mod running. [Start here](docs/quickstart.md). |
-| Native C++ plugins | ✅ Available | Build with the native SDK. Plugin updates require a game restart. [SDK guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/native.html). |
-| In-game mod apps | ✅ Available | Open Lua and native mods through the central Mods window, with optional game-desktop icons. Lua apps can use native windows, PNGs and document layouts. [Lua app guide](docs/recipes/lua-apps.md). |
-| Static GLB scenery | ✅ Available | Import static models and textures into the scenery catalog. Keep required packs installed for your saves. [Scenery guide](docs/guides/scenery.md). |
-| Camera, objects and world actions | ✅ Available | Use the documented camera, time, object and checked world-operation APIs. [API reference](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/index.html). |
-| Character design | ◇ Experimental | Create character definitions and variants; edit stats, appearance, weapons and abilities from Lua. [Gameplay guide](docs/experimental/gameplay.md). |
-| Actors, quests and Monster Zones | ◇ Experimental | Place, move and remove supported NPCs, Monsters and Bosses. Edit quests, Boss phases and Monster Zones, including native paint and erase tools. |
-| Dungeon tools | ◇ Experimental | Edit Dungeon cells, themes, lighting, paint, gizmos and instances. Building operations use the active editable Dungeon template. |
-| Modular building tools | ◇ Experimental | Place modular prefabs, read layouts, add or remove blocks and entrances, and use the supported native Undo and Redo routes. |
-| Terrain, paths and scenery tools | ◇ Experimental | Edit Regions and terrain, build paths and curved walls, and paint, group or transform scenery through native game operations. |
-| Management and development tools | ◇ Experimental | Manage fees, loans, staff, marketing, game releases, research projects and server networks from Lua. |
-| Native patches | ◇ Experimental | Observe named game calls with ordered callbacks and conflict diagnostics. [Patch guide](docs/experimental/patches.md). |
-| Vortex installation | ✅ Available | Manage the player Runtime and mod ZIPs using the separate Vortex Extension. [Install guide](docs/guides/vortex.md). |
-| Editor types and agent docs | ✅ Available | Generated Lua types, complete examples and a versioned machine contract. [Agent entry point](docs/agents/start.md). |
-| Multiplayer mods | ◐ Partial | Run the separate Multiplayer mod with its matching requirements. Other mods need their own synchronization; the new Lua gameplay mutations currently run in singleplayer. |
-| Animated models and C# | ○ Planned | Future extensions. The current release uses static scenery, Lua and native C++. |
-
-</details>
-
-## Roadmap
-
 <picture>
   <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/brand/roadmap-mobile.svg">
   <img src="assets/brand/roadmap.svg" alt="Roadmap: Available now - Start creating. Next priorities - Connect more mods. Longer term - More ways to create" width="1200">
 </picture>
 
-[Read the roadmap in text](docs/ROADMAP.md).
+[Feature details and roadmap](docs/ROADMAP.md)
 <!-- roadmap:end -->
-
-## Install mods
-
-Players need the **Runtime** from [Nexus](https://www.nexusmods.com/mmorpgtycoon2/mods/25) or [GitHub Releases](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases). This is a development preview for Windows x64 and the [supported Steam game build](docs/compatibility.md).
-
-1. Close the game. Install the [MMORPG Tycoon 2 Vortex Extension](https://www.nexusmods.com/site/mods/2465) and restart Vortex.
-2. Manage MMORPG Tycoon 2 in Vortex. Install the Runtime ZIP and your mods, enable them and deploy.
-3. Start the game through Steam. Open **Mods...** from its menu, **Mods** on the title-screen desktop, or press **F10**.
-
-Prefer to install by hand? Follow the [runtime installation guide](packaging/runtime/README.md). For co-op, follow the Multiplayer mod's requirements; other mods need their own multiplayer support.
-
-In Mods, change settings, check dependencies and errors, or reload a Lua mod. Select a mod app and choose **Open** to use its window. Developer tools are available from the same central menu.
-
-![The native Mods app with mod selection and reload controls](docs/public/media/mods-menu.png)
-
-## Make your own mod
-
-Download the separate **MT2Framework-SDK** from [GitHub Releases](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases). It includes the matching Runtime, portable helper, CLI, GLB importer, templates, editor types and offline documentation. Start with **Hello MT2** and the [first mod guide](docs/quickstart.md). Lua needs only a text editor - no compiler or Python installation.
-
-Lua API **1.3.0** opens more of the game to modders: build character editors, Dungeon tools, quest utilities, terrain brushes and management mods. The gameplay operations are experimental, and their world-changing actions currently run in singleplayer. Start with the [gameplay guide](docs/experimental/gameplay.md) and the [Gameplay API Explorer](examples/gameplay).
-
-Give your mod a central Mods entry, native game windows, searchable lists and world dashboards. Use the [complete Lua app examples](docs/recipes/lua-apps.md), or the same [native windows and previews](docs/experimental/native-document-ui.md) from C++. The UI protocol remains experimental.
 
 ## For contributors
 
-This source provides Lua API **1.3.0** and the experimental gameplay contract. Use the matching Runtime and SDK. The [gameplay guide](docs/experimental/gameplay.md) covers action results and lifetime rules; the [machine contract](api/experimental/gameplay.json) describes each operation and its result type.
+The [gameplay guide](docs/experimental/gameplay.md) covers action results and lifetime rules; the [machine contract](api/experimental/gameplay.json) describes each operation and its result type.
 
 All required native source dependencies are inside this repository. Build with Visual Studio 2022 C++, CMake and Python:
 

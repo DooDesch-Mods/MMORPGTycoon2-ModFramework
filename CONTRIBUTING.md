@@ -23,6 +23,8 @@ Never update the 1.0.0 baseline merely to hide a breaking change. Add a new vers
 
 The Framework version lives only in `framework_version` of `api/contract.json`. A release changes it there and adds its `CHANGELOG.md` section; CMake, the DLL version resource, the docs site and the roadmap read it.
 
+The `CHANGELOG.md` section becomes the GitHub release notes and the Nexus file changelog. Start it with one player line that names the game build and the Multiplayer version this Runtime is for, for example "Runtime 0.6.2 is for game build 26719430. Multiplayer 0.1.0-beta.32 needs this Runtime." Update the same two numbers in `README.md`, `docs/compatibility.md`, `docs/index.md`, `docs/guides/vortex.md` and `integrations/nexus/listings/framework/`.
+
 Public roadmap stages and feature coverage come from `docs/roadmap.json`, where `{version}` stands for the Framework version. Only mark features available when they are included in that download. Run `python tools/render_roadmap.py` to refresh the README, text roadmap and desktop/mobile SVGs. CI runs the same command with `--check` to prevent stale copies. Coverage percentages count each listed area once, without crediting partial or experimental areas as fully available. Keep planned work separate from released behavior and omit internal test records and date promises.
 
 Author guides in English Markdown. Keep each tutorial step small and show the actual result. Use existing captured images if their workflow is unchanged. Update `docs/media.json` when a pictured interface changes. Keep the original capture separate from optional editable annotation and export.
