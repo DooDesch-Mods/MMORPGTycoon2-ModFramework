@@ -18,7 +18,7 @@ Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 o
 [*]Install the mod (for Multiplayer: the Multiplayer ZIP from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/28]https://www.nexusmods.com/mmorpgtycoon2/mods/28[/url]), enable it and deploy.[/*]
 [*]Start the game through Steam.[/*]
 [/list]
-If mods show 'Symbolic links are not allowed', move the Vortex Mod Staging Folder to the game's drive and set Deployment Method to Hardlink Deployment. [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex#install]Vortex Extension guide[/url]
+If mods show 'Symbolic links are not allowed', move the Vortex Mod Staging Folder to the game's drive and set Deployment Method to Hardlink Deployment. [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex#symbolic-links-are-not-allowed]Vortex Extension guide[/url]
 
 Prefer to install by hand? Follow the [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/packaging/runtime/README.md][b]manual installation guide[/b][/url]. If you used the old helper, choose [b]Remove framework[/b] there before switching to Vortex.
 
@@ -36,7 +36,7 @@ Open [b]Mods...[/b] in the game's menu to see your installed mods, change their 
 [size=5][b]Good to know[/b][/size]
 [list]
 [*]Close the game before installing, updating or removing mods.[/*]
-[*]A game update can need a Framework update. On an unsupported game build the game starts without mods. [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/docs/compatibility.md]Supported game versions[/url][/*]
+[*]A game update can need a Framework update. Until then, features whose game code changed stay off. [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/docs/compatibility.md]Supported game versions[/url][/*]
 [*]In co-op, every player needs the same Multiplayer and Runtime version. Other mods share their changes only if they bring their own multiplayer support.[/*]
 [*]Keep scenery packs installed while playing worlds that use their objects.[/*]
 [*]Your profile keeps its own mods, settings and worlds. Existing saves are not copied into it automatically.[/*]

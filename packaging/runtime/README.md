@@ -12,7 +12,7 @@ Run Lua mods, native plugins and custom scenery in the supported Windows Steam v
 4. Install your mods through Vortex, enable them and deploy.
 5. Start through Steam. Open **Mods** on the game's desktop, or press F10.
 
-Keep one enabled framework version. Vortex deploys the runtime and your mods into one framework profile, `mt2fw-profile` in the game folder, shared by all Vortex profiles. On an unsupported game build the game starts without mods. Use Vortex to update, disable or remove its managed runtime. Existing saves and multiplayer test profiles are not imported automatically.
+Keep one enabled framework version. Vortex deploys the runtime and your mods into one framework profile, `mt2fw-profile` in the game folder, shared by all Vortex profiles. On another game build the Runtime still loads; features whose game code changed stay off until a Runtime update supports that build. Use Vortex to update, disable or remove its managed runtime. Existing saves and multiplayer test profiles are not imported automatically.
 
 ## Manual installation
 
@@ -38,7 +38,7 @@ The runtime's `mt2fw/mt2fw.exe check <mod-directory>` only validates packages. I
 
 ## Compatibility and diagnostics
 
-Only the verified Windows x64 Steam build is supported. The adapter stays disabled for other game builds. For Multiplayer, install the matching Runtime and plugin versions listed on the [Multiplayer release page](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer/releases). Multiplayer remains Early Beta. See the [compatibility guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/compatibility.html).
+Runtime 0.6.2 is for game build 26719430 on Steam (Windows x64). On another build, it logs a warning and turns off only the features whose game code changed. For Multiplayer, install the matching Runtime and plugin versions listed on the [Multiplayer release page](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer/releases). Multiplayer remains Early Beta. See the [compatibility guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/compatibility.html).
 
 Read `<profile>/bootstrap.jsonl` and `<profile>/logs/framework.jsonl` for diagnostics. Native plugins and content changes require a restart; Lua mods can be reloaded from **Mods**.
 
