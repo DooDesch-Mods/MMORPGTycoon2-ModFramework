@@ -4,7 +4,9 @@ title: Compatibility and status
 
 # Compatibility and status
 
-Framework **0.4.0** and later provide Lua API **1.3.0** and native ABI **1**. It supports Windows x64 with Steam. The adapter targets this MT2 executable (Steam build 26719430):
+Framework Runtime **0.6.2** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer **0.1.0-beta.32** needs Runtime **0.6.2**. On this game build, **0.6.2** is the minimum Framework version for Multiplayer.
+
+Framework **0.4.0** and later provide Lua API **1.3.0** and native ABI **1**. The adapter targets this MT2 executable (Steam build 26719430):
 
 ```text
 7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb
@@ -12,7 +14,7 @@ Framework **0.4.0** and later provide Lua API **1.3.0** and native ABI **1**. It
 
 On another executable, the Framework logs a warning and still loads. Each hook and gameplay operation checks the exact game code it uses before it runs. A feature whose code changed stays disabled and reports the cause. The installer preserves unknown loaders and original game archives.
 
-On build 26719430, the Multiplayer step and determinism routes are not ported yet and stay disabled.
+The Multiplayer step and determinism routes run on build 26719430 since Framework 0.6.2. In Framework 0.6.1 they were not ported yet and stayed disabled.
 
 The runtime does not resolve internal game functions through the executable's symbol table. The adapter uses addresses and byte checks for the target build. Symbols have helped with reverse engineering, so removing them makes future adapter work harder. `tools/port_game_build.py` moves addresses and checks to a new build and reports the functions that need review.
 
@@ -48,7 +50,7 @@ The empty-core p95 measured 0.3478 ms over 2048 samples in the retained paused f
 - Selected objects expose verified public handle/position information, not arbitrary native properties.
 - Root-world building references can persist; unsupported targets are rejected.
 - Native plugins are not unloaded during a session. Native memory faults can terminate the game.
-- Multiplayer is an Early Beta. Use the matching Runtime and Multiplayer versions and check the [Multiplayer feature overview](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer#what-works-in-co-op) for the supported co-op scenarios. General Lua gameplay writes remain singleplayer-only.
+- Multiplayer is an Early Beta and needs Framework 0.6.2 or later on game build 26719430. Every player needs the same Multiplayer and Runtime version. Check the [Multiplayer feature overview](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer#what-works-in-co-op) for the supported co-op scenarios. General Lua gameplay writes remain singleplayer-only.
 
 ## Experimental patches in 0.2.0
 

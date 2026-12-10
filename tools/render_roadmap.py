@@ -171,12 +171,9 @@ def readme_block(data):
         '<picture>', f'  <source media="(max-width: 600px)" srcset="{raw}{assets}/coverage-mobile.svg">',
         f'  <img src="{assets}/coverage.svg" alt="Feature coverage: {summary}, across {total} tracked areas" width="1200">',
         '</picture>', '',
-        'Percentages count the listed areas equally. They describe feature coverage, not overall project completion or stability.', '',
-        '<details>', '<summary>Feature details - what is included</summary>', '',
-        feature_table(data), '', '</details>', '', '## Roadmap', '',
         '<picture>', f'  <source media="(max-width: 600px)" srcset="{raw}{assets}/roadmap-mobile.svg">',
         f'  <img src="{assets}/roadmap.svg" alt="{html.escape(alt, quote=True)}" width="1200">',
-        '</picture>', '', '[Read the roadmap in text](docs/ROADMAP.md).', END])
+        '</picture>', '', '[Feature details and roadmap](docs/ROADMAP.md)', END])
 
 
 def roadmap_text(data):

@@ -1,1 +1,1 @@
-Run community mods for MMORPG Tycoon 2. Install the Runtime through Vortex, then add the mods you want to play. Includes an in-game Mods menu. Modders can get the SDK, Lua examples and docs on GitHub.
+Runs community mods such as Multiplayer and Card Vault in MMORPG Tycoon 2. Install the Runtime through Vortex, then add your mods. Modders get the SDK and docs on GitHub.
