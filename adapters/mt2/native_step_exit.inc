@@ -2,12 +2,55 @@
 // original Quit command and are native teardown, never authoritative ticks.
 bool exit_requested=false,quit_attempted=false;
 uint64_t exit_frames=0;
-void preflight_exit(){
-    require(driver&&driver->frozen()&&!driver->failed()&&failure.empty()&&bootstrap.game&&
-        !quit_attempted&&!exit_requested&&thread==GetCurrentThreadId()&&
-        control.phase==Control::Phase::Held&&!control.entered&&!timer_step::frame.active&&
+// Route chosen when the original Quit was admitted; teardown keeps it.
+mt2::StepExitRoute quit_route=mt2::StepExitRoute::Ordinary;
+std::string exit_route_logged;
+bool native_uncertain(){
+    return loading_dispatch::uncertain||bootstrap_boundary::uncertain||bootstrap_boundary::reveal::uncertain;
+}
+// One class from the runtime, driver and kernel failure registers.
+mt2::StepFailureClass failure_class_now(){
+    auto kind=failure_class;
+    // A runtime failure without its own class ran native work in this frame.
+    if(!failure.empty()&&kind==mt2::StepFailureClass::None)kind=mt2::StepFailureClass::DivergedQuiescent;
+    if(driver)kind=mt2::worst_step_failure(kind,driver->failure_class());
+    if(native_steps){
+        const auto receipt=native_steps->snapshot();
+        if(receipt.phase==MT2FW_MT2_STEP_FAILED)kind=mt2::worst_step_failure(kind,mt2::classify_step_failure({true,
+            receipt.original_attempted==1,receipt.original_returned==1,receipt.workers_held==1,false}));
+    }
+    if(kind!=mt2::StepFailureClass::None&&native_uncertain())kind=mt2::StepFailureClass::NativeTorn;
+    return kind;
+}
+// Ends the process without DLL detach or static destructors, which could
+// touch a torn native world. Framework log lines are already on disk.
+[[noreturn]] void end_process(const char* level,const std::string& cause){
+    const auto line="Step process end: "+cause;
+    try{runtime->log("steps",level,line);}
+    catch(const std::exception& error){OutputDebugStringA((line+"; framework log failed: "+error.what()+"\n").c_str());}
+    catch(...){OutputDebugStringA((line+"; framework log raised an unknown exception\n").c_str());}
+    TerminateProcess(GetCurrentProcess(),0);
+    throw std::runtime_error("Step process end failed Win32="+std::to_string(GetLastError()));
+}
+// SDL leaves these events queued while no original Go runs. Taking only the
+// two close types keeps every other event for the native input route.
+std::string close_error;
+bool close_requested(){
+    for(const auto type:{uint32_t(SDL_EVENT_QUIT),uint32_t(SDL_EVENT_WINDOW_CLOSE_REQUESTED)}){
+        SDL_Event event{};const auto taken=SDL_PeepEvents(&event,1,SDL_GETEVENT,type,type);
+        if(taken>0)return true;
+        if(taken<0){
+            const std::string cause=std::string("Step window close check failed: ")+SDL_GetError();
+            if(close_error!=cause){close_error=cause;runtime->log("steps","warn",cause);}
+        }
+    }
+    return false;
+}
+// The original Quit needs the known held owner and an idle loaded world.
+void title_ready(){
+    require(bootstrap.game&&control.phase==Control::Phase::Held&&!control.entered&&!timer_step::frame.active&&
         owner==bootstrap.game&&read<uintptr_t>(owner+0x28)==bootstrap.mode,
-        "Step exit preflight requires the known frozen native owner outside original execution");
+        "Step exit preflight requires the known held native owner outside original execution");
     native_steps->validate_native_exit_request();held();
     const auto finished=read<int32_t>(held_tasks+0xc0),snapshot=read<int32_t>(held_tasks+0xd8),cursor=read<int32_t>(held_tasks+0xdc);
     require(!loading_dispatch::uncertain&&!loading_dispatch::pending&&!bootstrap_boundary::uncertain&&
@@ -24,6 +67,36 @@ void preflight_exit(){
         actual.saves_in_progress==0&&actual.edit_operations==0,
         "Step exit preflight requires an idle loaded world before Quit");
 }
+// A quiet failure in the idle held world leaves through the original Quit.
+// Every other failure ends the process, so no failed state lacks an exit.
+mt2::StepExitRoute exit_route(mt2::StepFailureClass kind,std::string& cause){
+    bool ready=false;
+    if(kind==mt2::StepFailureClass::NativeTorn)cause="native state is torn";
+    else if(kind!=mt2::StepFailureClass::None){
+        try{title_ready();ready=true;}
+        catch(const std::exception& error){cause=error.what();}
+        catch(...){cause="Step title exit check raised an unknown exception";}
+    }
+    return mt2::step_exit_route(kind,ready);
+}
+mt2::StepExitRoute preflight_exit(){
+    require(driver&&driver->frozen()&&!quit_attempted&&!exit_requested&&thread==GetCurrentThreadId(),
+        "Step exit preflight requires the frozen driver on its thread before any Quit");
+    const auto kind=failure_class_now();std::string cause;
+    const auto route=exit_route(kind,cause);
+    if(route==mt2::StepExitRoute::Ordinary){title_ready();return route;}
+    if(route==mt2::StepExitRoute::ProcessEnd){
+        // Ending the process while the native writer runs would cut its file.
+        native::WorldStatus status;std::string status_cause;
+        if(native::read_world_status(status,status_cause))
+            require(status.saves_in_progress<=0,"Step process end waits for the native save in progress");
+        else cause+="; world status unavailable: "+status_cause;
+    }
+    const auto line=std::string("Step exit after failure class=")+mt2::step_failure_name(kind)+
+        " route="+mt2::step_exit_route_name(route)+(cause.empty()?"":" cause="+cause);
+    if(exit_route_logged!=line){exit_route_logged=line;runtime->log("steps","info",line);}
+    return route;
+}
 #include "native_quit_save.inc"
 void command_return(void* receiver,const void* command){
     if(!driver||!driver->frozen()||!bootstrap.game||exit_requested)return;
@@ -31,10 +104,20 @@ void command_return(void* receiver,const void* command){
     const auto code=command_view(command,data,length);if(code||length!=4)return;
     char name[4]{};require(command_copy(data,name,sizeof(name))==0,"Step exit command copy failed");
     if(std::memcmp(name,"Quit",4))return;
-    require(!driver->failed()&&failure.empty()&&thread==GetCurrentThreadId()&&reinterpret_cast<uintptr_t>(receiver)==bootstrap.mode&&
+    require(quit_attempted&&quit_route!=mt2::StepExitRoute::ProcessEnd&&thread==GetCurrentThreadId()&&reinterpret_cast<uintptr_t>(receiver)==bootstrap.mode&&
         read<uintptr_t>(owner+0x28)==bootstrap.mode&&read<uint8_t>(bootstrap.mode+0x304)==1&&read<uint8_t>(bootstrap.mode+0x305)==0,
         "Step original Quit lacks current owner and native return-to-Title acknowledgement");
     native_steps->native_exit_requested();exit_requested=true;
+}
+// A refused admission ran no original; a failure after the original Quit
+// leaves the world between InGame and Title.
+void quit_failed(const char* stage,const std::string& cause){
+    loading_dispatch::quit_empty_dispatch=false;
+    const bool admission=std::strcmp(stage,"admission")==0;
+    failure_class=mt2::worst_step_failure(failure_class,admission?mt2::StepFailureClass::NoEffect:mt2::StepFailureClass::NativeTorn);
+    const auto line=std::string("Step Quit ")+stage+" "+cause;
+    if(failure.empty())failure=line;
+    native_steps->failed(failure);runtime->log("steps","error",line);
 }
 void command_call(void* receiver,const void* command){
     if(!driver||!driver->frozen()||!bootstrap.game){original_ingame_command(receiver,command);return;}
@@ -43,29 +126,24 @@ void command_call(void* receiver,const void* command){
     if(!quit){original_ingame_command(receiver,command);return;}
     const char* stage="admission";
     try{
+        const auto route=preflight_exit();
+        if(route==mt2::StepExitRoute::ProcessEnd)end_process("error","Quit after a failure without a quiet held world");
         const auto receipt=native_steps->snapshot();
-        require(!quit_attempted&&!exit_requested&&!driver->failed()&&failure.empty()&&thread==GetCurrentThreadId()&&
-            (receipt.phase==MT2FW_MT2_STEP_HELD||receipt.phase==MT2FW_MT2_STEP_FAILED)&&receipt.callbacks_inflight==1&&receipt.workers_held==1&&
-            control.phase==Control::Phase::Held&&!control.entered&&!timer_step::frame.active&&
-            reinterpret_cast<uintptr_t>(receiver)==bootstrap.mode&&read<uintptr_t>(owner+0x28)==bootstrap.mode,
-            "Step Quit requires one healthy held service command before Next");
-        preflight_exit();
+        require((receipt.phase==MT2FW_MT2_STEP_HELD||receipt.phase==MT2FW_MT2_STEP_FAILED)&&receipt.callbacks_inflight==1&&receipt.workers_held==1&&
+            reinterpret_cast<uintptr_t>(receiver)==bootstrap.mode,
+            "Step Quit requires one held service command before Next");
         if(quit_save.route==QuitSave::Route::None){exit_save(MT2FW_MT2_EXIT_SAVE_BEGIN,{});return;}
         quit_save_owner();
         if(!quit_save.ready)return;
-        quit_attempted=true;loading_dispatch::quit_empty_dispatch=true;stage="original";
+        quit_route=route;quit_attempted=true;loading_dispatch::quit_empty_dispatch=true;stage="original";
         original_ingame_command(receiver,command);
         loading_dispatch::quit_empty_dispatch=false;stage="native acknowledgement";
         require(quit_save.consumed==quit_save.required,"Original Quit did not consume its exact native autosave branch");
         command_return(receiver,command);
     }catch(const std::exception& error){
-        loading_dispatch::quit_empty_dispatch=false;
-        if(failure.empty())failure=std::string("Step Quit ")+stage+" failed; no replay: "+error.what();
-        native_steps->failed(failure);runtime->log("steps","error",failure);throw;
+        quit_failed(stage,std::string("failed; no replay: ")+error.what());throw;
     }catch(...){
-        loading_dispatch::quit_empty_dispatch=false;
-        if(failure.empty())failure=std::string("Step Quit ")+stage+" raised an unknown exception; no replay";
-        native_steps->failed(failure);runtime->log("steps","error",failure);throw;
+        quit_failed(stage,"raised an unknown exception; no replay");throw;
     }
 }
 mt2::NativeStepKernel::Proof exit_proof(){
@@ -114,9 +192,13 @@ void reset_driver(){
     // Resume only after kernel retirement and independently checked destruction.
     release_workers();resume_tasks=false;control={};bootstrap={};seeded_words={};lifecycle={sizeof(lifecycle)};
     pixels.invalidate();next_present=0;exit_requested=false;quit_attempted=false;exit_frames=0;quit_save={};
+    // The failed world is gone; a new session starts without its failure.
+    quit_route=mt2::StepExitRoute::Ordinary;exit_route_logged.clear();
+    failure.clear();failure_class=mt2::StepFailureClass::None;terminal_error.clear();
 }
 void exit_frame(void* game){
-    require(exit_requested&&!driver->failed()&&failure.empty(),"Step teardown cannot replay an unknown original");
+    require(exit_requested&&quit_route!=mt2::StepExitRoute::ProcessEnd&&failure_class_now()!=mt2::StepFailureClass::NativeTorn,
+        "Step teardown cannot replay an unknown original");
     if(exit_proof().world_exited&&native_steps->reset_after_world_exit())return;
     native::WorldStatus status;std::string cause;
     require(native::read_world_status(status,cause),"Step teardown status read failed: "+cause);
