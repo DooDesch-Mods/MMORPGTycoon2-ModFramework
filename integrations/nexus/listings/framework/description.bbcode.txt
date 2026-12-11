@@ -7,14 +7,14 @@
 
 [b]MT2 Mod Framework[/b] runs community mods for MMORPG Tycoon 2, such as co-op Multiplayer and Card Vault. If a mod sent you here, download the [b]Runtime[/b] from the [b]Files[/b] tab and follow the steps below.
 
-Runtime 0.6.2 is for game build 26719430. Multiplayer 0.1.0-beta.32 needs Runtime 0.6.2.
+Runtime 0.6.3 is for game build 26719430. Multiplayer 0.1.0-beta.33 needs Runtime 0.6.3.
 
 [size=5][b]Install[/b][/size]
-Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.6.2.
+Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.6.3.
 
 [list=1]
 [*]Install the [b]MMORPG Tycoon 2 Vortex Extension[/b] ([url=https://www.nexusmods.com/site/mods/2465]https://www.nexusmods.com/site/mods/2465[/url]) and restart Vortex.[/*]
-[*]Install the [b]Framework Runtime[/b] [font=Courier New]MT2Framework-0.6.2-windows-x64.zip[/font] from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]https://www.nexusmods.com/mmorpgtycoon2/mods/25[/url] (not the SDK ZIP).[/*]
+[*]Install the [b]Framework Runtime[/b] [font=Courier New]MT2Framework-0.6.3-windows-x64.zip[/font] from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]https://www.nexusmods.com/mmorpgtycoon2/mods/25[/url] (not the SDK ZIP).[/*]
 [*]Install the mod (for Multiplayer: the Multiplayer ZIP from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/28]https://www.nexusmods.com/mmorpgtycoon2/mods/28[/url]), enable it and deploy.[/*]
 [*]Start the game through Steam.[/*]
 [/list]
