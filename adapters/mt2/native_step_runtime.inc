@@ -150,7 +150,7 @@ void seed(const mt2::StepNativeObservation& selected){
     native::WorldStatus world;std::string cause;
     require(native::read_world_status(world,cause)&&world.active_mode_index==2,"Step seed requires actual title mode: "+cause);
     lifecycle.generation=selected.identity.generation;
-    pause_workers();presentation_rng::arm();loading_dispatch::ordered_run::arm(held_tasks);
+    pause_workers();presentation_rng::arm();presentation_rng::begin_load();loading_dispatch::ordered_run::arm(held_tasks);
     region_rng_load::arm(selected.identity,driver->region_rng_rows());
     control.phase=Control::Phase::Preload;
     lifecycle.seed_attempted=1;publish();
@@ -162,7 +162,8 @@ void seed(const mt2::StepNativeObservation& selected){
 }
 void capture_bootstrap(){
     bootstrap_boundary::require_loaded();task_boundary::require_loaded();
-    pause_workers();timer_step::restore_held();presentation_rng::check();
+    // Workers are paused, so no loading draw remains when the window closes.
+    pause_workers();timer_step::restore_held();presentation_rng::end_load();presentation_rng::check();
     require(resume_tasks,"Step bootstrap did not capture a running scheduler");
     bootstrap.game=owner;bootstrap.mode=read<uintptr_t>(owner+0x28);
     bootstrap.state=read<uintptr_t>(bootstrap.mode+0x58);bootstrap.world=read<uintptr_t>(bootstrap.state+0x160);
