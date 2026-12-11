@@ -265,4 +265,10 @@ target_compile_options(mt2fw_tick_clock_phase_tests PRIVATE /W4 /WX /utf-8 /UNDE
 add_test(NAME framework_tick_clock_phase COMMAND mt2fw_tick_clock_phase_tests)
 set_tests_properties(framework_tick_clock_phase PROPERTIES TIMEOUT 10)
 
+add_executable(mt2fw_digital_rng_site_tests ../../tests/digital_rng_site_tests.cpp)
+target_include_directories(mt2fw_digital_rng_site_tests PRIVATE .)
+target_compile_options(mt2fw_digital_rng_site_tests PRIVATE /W4 /WX /utf-8 /EHsc /UNDEBUG)
+add_test(NAME framework_digital_rng_site COMMAND mt2fw_digital_rng_site_tests)
+set_tests_properties(framework_digital_rng_site PROPERTIES TIMEOUT 10)
+
 add_subdirectory("${FRAMEWORK}/tests/building-widget-rng" "${CMAKE_CURRENT_BINARY_DIR}/building-widget-rng")
