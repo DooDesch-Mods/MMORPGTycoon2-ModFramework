@@ -184,6 +184,8 @@ target_link_libraries(mt2fw_native_step_driver_tests PRIVATE mt2fw_native_steps)
 target_compile_options(mt2fw_native_step_driver_tests PRIVATE /W4 /WX /utf-8)
 add_test(NAME framework_native_step_driver COMMAND mt2fw_native_step_driver_tests)
 set_tests_properties(framework_native_step_driver PROPERTIES TIMEOUT 10)
+add_test(NAME framework_one_step_driver COMMAND "${Python3_EXECUTABLE}" -B -X utf8 "${FRAMEWORK}/tests/one_step_driver_check.py" "${FRAMEWORK}")
+set_tests_properties(framework_one_step_driver PROPERTIES TIMEOUT 10)
 
 add_executable(mt2fw_native_step_abi_tests ../../tests/native_step_abi_tests.c ../../tests/native_step_abi_cpp.cpp)
 target_include_directories(mt2fw_native_step_abi_tests PRIVATE sdk "${FRAMEWORK}/include")

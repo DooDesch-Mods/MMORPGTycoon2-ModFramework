@@ -56,13 +56,12 @@
 
 namespace {
 using namespace mt2fw;
-namespace lab {
+namespace step_runtime::lab {
 void opened(const char*,void*) noexcept;
 bool active();bool enabled();bool allowed(const std::string&);
 Json request(const std::string&,const Json&);void install();
 Json load_status();
 void capture_wait_frame(SDL_Window*);
-namespace task_boundary {void after_update(void*);}
 }
 namespace step_runtime {Json rng_diagnostic(const Json&);bool terminal_presenting();void terminal_swap_result(bool);bool native_swap(SDL_Window*);Json presentation_status();void configure();void after_update(void*);void capture(SDL_Window*);void go(void*);void command_call(void*,const void*);void validate_save_mode(void*);void delegate_client_periodic(void*,uintptr_t);void begin_prepared_async(void*,const void*,bool);void returned_prepared_async();int quit_save_route(void*,uint32_t,const std::string&,bool,uintptr_t);}
 std::unique_ptr<Runtime> runtime;
@@ -188,7 +187,7 @@ fs::path physical_save(const char* name,bool writing) {
     return confined(fs::u8path(base),fs::u8path(relative));
 }
 void* open_read(const char* name) {
-    auto result=original_open_read(name);lab::opened(name,result);return result;
+    auto result=original_open_read(name);step_runtime::lab::opened(name,result);return result;
 }
 void title_command(void* title,const void* command) {
     if(!running){original_title_command(title,command);return;}
@@ -504,7 +503,7 @@ Json status() {
     auto value=runtime->status();value["pid"]=GetCurrentProcessId();value["frames"]=frames;value["running"]=running;value["ui_ready"]=ui_ready;value["menu_open"]=show_menu||mt2::desktop::visible();
     value["patches"]=runtime->patch_status();if(native_patches)value["patches"]["session_authority"]=native_patches->status();
     value["desktop_app"]=mt2::desktop::status();
-    value["determinism_lab"]=lab::load_status();
+    value["determinism_lab"]=step_runtime::lab::load_status();
     if(native_steps)value["step_service"]=native_steps->status();
     value["step_presentation"]=step_runtime::presentation_status();
     value["step_clock_pause"]=step_runtime::clock_pause::status();
@@ -705,8 +704,8 @@ void diagnostics(bool terminal=false) {
         auto op=request.at("operation").get<std::string>();auto args=request.value("arguments",Json::object());Json result;
         if(terminal&&op!="status"&&op!="desktop_status"&&op!="desktop_activate"&&op!="capture"&&op!="step_rng_trace")
             throw std::runtime_error("Terminal session permits only local status, capture and owned panel requests");
-        if(!lab::allowed(op))throw std::runtime_error("Operation rejected while private deterministic gate owns the world");
-        if(op.starts_with("determinism_")||(lab::active()&&op=="load"))result=lab::request(op,args);
+        if(!step_runtime::lab::allowed(op))throw std::runtime_error("Operation rejected while private deterministic gate owns the world");
+        if(op.starts_with("determinism_")||(step_runtime::lab::active()&&op=="load"))result=step_runtime::lab::request(op,args);
         else if(op=="status")result=status();
         else if(op=="step_rng_trace")result=step_runtime::rng_diagnostic(args);
         else if(op=="benchmark_reset"){timings.clear();original_timings.clear();total_timings.clear();result={{"reset",true},{"mode",benchmark_mode}};}
@@ -743,7 +742,7 @@ void diagnostics(bool terminal=false) {
             if(found==runtime->plugins().end())throw std::runtime_error("Active diagnostic plugin not found");
             result=runtime->request(**found,args.at("operation"),args.value("arguments",Json::object()));
         }else result=mt2::diagnostic(op,args);
-        if(op=="engine_status")result["determinism_lab"]=lab::load_status();
+        if(op=="engine_status")result["determinism_lab"]=step_runtime::lab::load_status();
         response["ok"]=true;response["result"]=result;
     }catch(const std::exception& error){response["ok"]=false;response["error"]=error.what();}
     pending_diagnostic_response=std::move(response);diagnostic_response_error.clear();diagnostic_response_terminal=false;diagnostic_response_attempts=0;
@@ -782,7 +781,7 @@ void update(void* game,float dt) {
     auto original_end=std::chrono::steady_clock::now();
     // Original GameUpdate has returned. Keep its successful lifecycle result
     // even if the opt-in task boundary fails before Framework post callbacks.
-    try{lab::task_boundary::after_update(game);step_runtime::after_update(game);}
+    try{step_runtime::after_update(game);}
     catch(...){std::lock_guard lock(gate);diagnostic_click.fail("Deterministic task boundary failed after original GameUpdate; no replay");click_failure();end_patches(true);if(paired)native_services->end_frame(true);if(shutdown_requested&&!native_services->in_frame())finish_shutdown();throw;}
     std::lock_guard lock(gate);
     sample_click_native("original_game_update_return");
@@ -798,7 +797,7 @@ void update(void* game,float dt) {
     try {
         if(!engine_thread)engine_thread=GetCurrentThreadId();
         if(engine_thread!=GetCurrentThreadId())throw std::runtime_error("Game update changed thread identity");
-        if(lab::active()||benchmark_mode=="baseline")mt2::measurement_frame();else {
+        if(step_runtime::lab::active()||benchmark_mode=="baseline")mt2::measurement_frame();else {
             mt2::frame(*runtime,dt);mt2::world_markers::frame();drain_saves();runtime->end_frame();mt2::desktop::end_frame();
             try{mt2::desktop::frame(german);}catch(const std::exception& error){report(std::string("Mods desktop failed: ")+error.what());}
         }++frames;
@@ -823,8 +822,8 @@ bool swap(SDL_Window* target) {
         {WindowFramebuffer framebuffer;capture();}
         const bool result=original_swap(target);step_runtime::terminal_swap_result(result);return result;
     }
-    lab::capture_wait_frame(target);step_runtime::capture(target);
-    if(lab::enabled())window=target;
+    step_runtime::lab::capture_wait_frame(target);step_runtime::capture(target);
+    if(step_runtime::lab::enabled())window=target;
     auto begin=std::chrono::steady_clock::now();
     std::lock_guard lock(gate);
     if(runtime&&running&&target==window){
@@ -946,7 +945,6 @@ void hook(void* target,void* replacement,void** original) {
     if(!target)throw std::runtime_error("Native hook target absent");auto result=MH_CreateHook(target,replacement,original);if(result!=MH_OK)throw std::runtime_error(std::string("Create hook failed: ")+MH_StatusToString(result));
     framework_hooks.push_back({target,replacement,original});
 }
-#include "determinism_native.inc"
 #include "native_step_runtime.inc"
 void finish_shutdown(){
     if(retained_storage){shutdown_requested=false;return;}
@@ -1053,7 +1051,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
             if(!acknowledged.value("loaded",false)||acknowledged.value("name",std::string())!=folder||acknowledged.value("epoch",uint64_t(0))!=runtime->epoch||!runtime->epoch){cause="native world identity differs from Framework world epoch";return false;}
             epoch=runtime->epoch;cause="native world mode 3/state 4, identity and epoch acknowledged";return true;
         });
-        native_steps=std::make_unique<mt2::NativeStepAdapter>(*runtime,*native_patches,[]{return uint64_t(GetCurrentThreadId());},[]{return uint64_t(engine_thread);},[]{return lab::enabled();});
+        native_steps=std::make_unique<mt2::NativeStepAdapter>(*runtime,*native_patches,[]{return uint64_t(GetCurrentThreadId());},[]{return uint64_t(engine_thread);},[]{return step_runtime::lab::enabled();});
         runtime->set_patch_authority([](const std::string& operation,std::string& cause){if(!native_patches){cause="Native session authority is unavailable";return false;}return native_patches->authorize(operation,cause);});
         native_routes->configure(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)),mt2::windows_route_backend(fs::path(receipt->game)/"MT2.exe"));
         mt2::gameplay::configure_code_verifier([](uint64_t rva,size_t bytes,const std::string& sha,std::string& cause){
@@ -1121,7 +1119,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         hook(reinterpret_cast<void*>(GetProcAddress(physfs,"PHYSFS_openWrite")),reinterpret_cast<void*>(open_write),reinterpret_cast<void**>(&original_open_write));
         hook(reinterpret_cast<void*>(GetProcAddress(physfs,"PHYSFS_close")),reinterpret_cast<void*>(close_file),reinterpret_cast<void**>(&original_close));
         hook(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"MoveFileExW")),reinterpret_cast<void*>(move_file),reinterpret_cast<void**>(&original_move));
-        lab::install();
+        step_runtime::lab::install();
         {
             // Step serves the Multiplayer plugin only. When its game code differs, Step stays off and the rest of the Framework runs.
             const auto mark=framework_hooks.size();
@@ -1140,7 +1138,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         result=MH_EnableHook(MH_ALL_HOOKS);if(result!=MH_OK)throw std::runtime_error(std::string("Enable hooks failed: ")+MH_StatusToString(result));
         for(auto& item:framework_hooks){std::string cause;if(!native_routes->publish_framework_hook(item.target,item.replacement,*item.original,cause))throw std::runtime_error("Framework route publication failed: "+cause);}
         native_services->character_preview_backend(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)),[](std::string& cause){
-            if(lab::enabled()||!step_runtime::rng_trace::installed){cause="Character preview requires the Framework Step RNG owner";return false;}
+            if(step_runtime::lab::enabled()||!step_runtime::rng_trace::installed){cause="Character preview requires the Framework Step RNG owner";return false;}
             return native_routes->prove_framework_hook("framework.character.preview-get-int.9fc370",reinterpret_cast<void*>(&step_runtime::rng_trace::get_int),
                 reinterpret_cast<void*>(step_runtime::rng_trace::original_int),cause);
         });

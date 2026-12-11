@@ -1,4 +1,5 @@
-// Common native driver. The private diagnostic Gate is not armed or queried.
+// The one native step driver. The private lab frame (determinism_native.inc)
+// runs on top of it in an owned _MPTest process and arms the Gate itself.
 namespace step_runtime {
 namespace native=mt2fw::game::native;
 using Go=void(*)(void*);
@@ -15,13 +16,13 @@ MT2FW_MT2_StepReceipt lifecycle{sizeof(lifecycle)};
 mt2::StepNativeObservation bootstrap;
 std::array<uint64_t,4> seeded_words{};
 std::string failure;
-struct Control {
-    using Phase=mt2::determinism::Gate::Phase;
-    Phase phase=Phase::Passive;
-    bool entered=false;
-    uint64_t completed=0;
-    bool active()const{return phase!=Phase::Passive;}
-} control;
+// One frame state for the production driver and the private lab frame. The
+// shared modules read phase, entered and completed; only the lab uses the
+// experiment fields.
+using Control=mt2::determinism::Gate;
+Control control;
+// The private lab frame shares this driver's modules, state and Go hook.
+namespace lab {bool enabled();void go(void*);}
 void require(bool value,const std::string& cause){if(!value)throw std::runtime_error(cause);}
 template<class T>T read(uintptr_t address){
     T value{};SIZE_T copied=0;
@@ -34,17 +35,16 @@ template<class T>void write(uintptr_t address,const T& value){
         "Step lifecycle native write/readback failed");
 }
 uint64_t rva(uintptr_t value){require(value>=image&&value-image<0x2000000,"Step native address lies outside pinned image");return value-image;}
+uint32_t bits(float value){return std::bit_cast<uint32_t>(value);}
 bool building_widget_owner(const void*,std::string&);
 // These helpers install accepted caller-filtered presentation routing. Tracing
 // is never started by the production lifecycle.
 #include "determinism_rng_trace.inc"
 #include "determinism_presentation_rng.inc"
 #include "determinism_timer_step.inc"
-namespace motion_probe {
-// Loading dispatch observation is a private diagnostic, not a production hook.
-unsigned finish_before(uintptr_t){return 0;}
-void finish_after(unsigned,uintptr_t){}
-}
+// Loading dispatch observation is a private lab diagnostic. Production never
+// installs it, so its Finish observers stay inert there.
+#include "determinism_motion_probe.inc"
 namespace async_save {
 bool before_unlock(void*);bool writer_complete(void*,uintptr_t,Go);
 bool resume();bool pump();bool pending();bool started();void retire();
@@ -260,6 +260,7 @@ void before_step(const MT2FW_MT2_StepBoundary&){
     bootstrap_boundary::before_step();held_tasks=0;lifecycle.workers_held=0;
 }
 void after_update(void* game){
+    if(lab::enabled()){task_boundary::after_update(game);return;}
     if(!driver||!driver->frozen())return;
     if(control.phase==Control::Phase::Loading)task_boundary::after_update(game);
     else {loading_dispatch::StepDrain drain;driver->after_update(game);}
@@ -404,6 +405,7 @@ void configure(){
 #include "native_step_rng_diagnostic.inc"
 #include "native_step_checkpoint.inc"
 void go(void* game){
+    if(lab::enabled()){lab::go(game);return;}
     if(!failure.empty()){terminal_hold(game);return;}
     if(!driver||!driver->frozen()){original_go(game);return;}
     try{
@@ -470,4 +472,5 @@ void install(const fs::path& game){
     hook(reinterpret_cast<void*>(image+0xa413b0),reinterpret_cast<void*>(&timer),reinterpret_cast<void**>(&timer_step::original_update));
     hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go),reinterpret_cast<void**>(&original_go));installed=true;
 }
+#include "determinism_native.inc"
 }
