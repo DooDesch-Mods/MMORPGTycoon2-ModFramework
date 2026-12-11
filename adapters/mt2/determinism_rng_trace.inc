@@ -53,6 +53,7 @@ template<class T>void finish(size_t ticket,T result) noexcept {
 template<class Function,class... Args>auto invoke(uintptr_t helper,uintptr_t caller,void* source,Function original,Args... args){
     const auto selected=select_source?select_source(helper,caller,source):Selection{source};
     const auto ticket=begin(helper,caller,selected.source);
+    trace::DrawScope traced(uint32_t(helper),caller,selected.source);
     auto result=original(selected.source,args...);
     finish(ticket,result);if(selected.count)++selected.count->completed;return result;
 }
@@ -63,14 +64,16 @@ __declspec(noinline) int get_int(void* source,int limit){
     auto* service=native_services.get();
     mt2::NativeServices::CharacterPreviewLease lease{nullptr,0,selected.source};
     int result;
+    bool traced=false;
     // POD SEH cleanup protects the borrowed source through native execution and
     // trace completion, including exceptions that do not unwind /EHsc objects.
     __try{
         if(service)service->character_preview_select(caller,selected.source,limit,&lease);
         const auto ticket=begin(0xa068a0,caller,lease.source);
+        trace::begin_draw(0xa068a0,caller,lease.source);traced=true;
         result=original_int(lease.source,limit);
         finish(ticket,result);if(selected.count)++selected.count->completed;
-    }__finally{if(service)service->character_preview_release(&lease);}
+    }__finally{if(traced)trace::end_draw();if(service)service->character_preview_release(&lease);}
     return result;
 }
 __declspec(noinline) int get_int_range(void* source,int low,int high){return invoke(0xa06920,reinterpret_cast<uintptr_t>(_ReturnAddress()),source,original_int_range,low,high);}

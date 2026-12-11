@@ -68,6 +68,8 @@ uint16_t render_requests(){
     return uint16_t(first|(uint16_t(second)<<8));
 }
 void draw(void* game){
+    // Game draw, then the rest of Go presents.
+    trace::Mark phase(trace::Phase::Draw,trace::Phase::Present);
     if(!enabled||!control.active()||!pending||control.phase!=mt2::determinism::Gate::Phase::Loading){original_draw(game);return;}
     try{
         require(thread==GetCurrentThreadId(),"Bootstrap deferred draw game thread changed");

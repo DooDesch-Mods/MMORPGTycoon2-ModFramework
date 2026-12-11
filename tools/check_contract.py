@@ -23,6 +23,12 @@ def main():
         raise RuntimeError('Recovery SDK header differs from its exact versioned machine contract')
     recovery_service=recovery_header.split('typedef struct MT2FW_MT2_StepRecoveryDraftV1 {',1)[1].split('} MT2FW_MT2_StepRecoveryDraftV1;',1)[0]
     if set(re.findall(r'\*(\w+)\)\(',recovery_service))!=set(recovery_contract['functions']):raise RuntimeError('Recovery service methods differ from the machine contract')
+    trace_contract=packages.read_json(ROOT/'api/experimental/trace.json')
+    trace_path=ROOT/trace_contract['header'];trace_header=trace_path.read_text(encoding='utf-8')
+    if '#define MT2FW_MT2_TRACE_DRAFT_VERSION '+str(trace_contract['version'])+'u' not in trace_header or hashlib.sha256(trace_path.read_bytes()).hexdigest()!=trace_contract['header_sha256']:
+        raise RuntimeError('Trace SDK header differs from its exact versioned machine contract')
+    trace_service=trace_header.split('typedef struct MT2FW_MT2_TraceDraftV1 {',1)[1].split('} MT2FW_MT2_TraceDraftV1;',1)[0]
+    if set(re.findall(r'\*(\w+)\)\(',trace_service))!=set(trace_contract['functions']):raise RuntimeError('Trace service methods differ from the machine contract')
     if '#define MT2FW_MT2_PATCHES_VERSION '+str(patch_contract['version'])+'u' not in native_patch_header:
         raise RuntimeError('Native patch protocol version differs from its machine contract')
     bridge=(ROOT/'src/core/lua_mod.cpp').read_text(encoding='utf-8')
