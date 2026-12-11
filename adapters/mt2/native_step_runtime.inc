@@ -1,4 +1,5 @@
-// Common native driver. The private diagnostic Gate is not armed or queried.
+// The one native step driver. The private lab frame (determinism_native.inc)
+// runs on top of it in an owned _MPTest process and arms the Gate itself.
 namespace step_runtime {
 namespace native=mt2fw::game::native;
 using Go=void(*)(void*);
@@ -17,13 +18,15 @@ std::array<uint64_t,4> seeded_words{};
 // Class of the runtime failure below; the driver and the kernel keep their own.
 mt2::StepFailureClass failure_class=mt2::StepFailureClass::None;
 std::string failure;
-struct Control {
-    using Phase=mt2::determinism::Gate::Phase;
-    Phase phase=Phase::Passive;
-    bool entered=false;
-    uint64_t completed=0;
-    bool active()const{return phase!=Phase::Passive;}
-} control;
+// One frame state for the production driver and the private lab frame. The
+// shared modules read phase, entered and completed; only the lab uses the
+// experiment fields.
+using Control=mt2::determinism::Gate;
+Control control;
+// The private lab frame shares this driver's modules, state and Go hook.
+namespace lab {bool enabled();void go(void*);}
+// The one coreGame::Go hook replacement, defined after the lab frame.
+void go_entry(void*);
 void require(bool value,const std::string& cause){if(!value)throw std::runtime_error(cause);}
 template<class T>T read(uintptr_t address){
     T value{};SIZE_T copied=0;
@@ -36,17 +39,16 @@ template<class T>void write(uintptr_t address,const T& value){
         "Step lifecycle native write/readback failed");
 }
 uint64_t rva(uintptr_t value){require(value>=image&&value-image<0x2000000,"Step native address lies outside pinned image");return value-image;}
+uint32_t bits(float value){return std::bit_cast<uint32_t>(value);}
 bool building_widget_owner(const void*,std::string&);
 // These helpers install accepted caller-filtered presentation routing. Tracing
 // is never started by the production lifecycle.
 #include "determinism_rng_trace.inc"
 #include "determinism_presentation_rng.inc"
 #include "determinism_timer_step.inc"
-namespace motion_probe {
-// Loading dispatch observation is a private diagnostic, not a production hook.
-unsigned finish_before(uintptr_t){return 0;}
-void finish_after(unsigned,uintptr_t){}
-}
+// Loading dispatch observation is a private lab diagnostic. Production never
+// installs it, so its Finish observers stay inert there.
+#include "determinism_motion_probe.inc"
 namespace async_save {
 bool before_unlock(void*);bool writer_complete(void*,uintptr_t,Go);
 bool resume();bool pump();bool pending();bool started();void retire();
@@ -263,6 +265,7 @@ void before_step(const MT2FW_MT2_StepBoundary&){
     bootstrap_boundary::before_step();held_tasks=0;lifecycle.workers_held=0;
 }
 void after_update(void* game){
+    if(lab::enabled()){task_boundary::after_update(game);return;}
     if(!driver||!driver->frozen())return;
     if(control.phase==Control::Phase::Loading)task_boundary::after_update(game);
     else {loading_dispatch::StepDrain drain;driver->after_update(game);}
@@ -405,7 +408,7 @@ void configure(){
     require(engine_thread&&engine_thread==GetCurrentThreadId(),"Step configuration requires actual bound game thread");thread=engine_thread;
     configuration_attempted=true;
     auto backend=mt2::make_native_step_backend(image,executable,*native_routes,
-        {original_go,timer_step::original_update,reinterpret_cast<void*>(&go),reinterpret_cast<void*>(&timer)},before_step);
+        {original_go,timer_step::original_update,reinterpret_cast<void*>(&go_entry),reinterpret_cast<void*>(&timer)},before_step);
     snapshot_prepare::install();clock_pause::install();async_save::install();client_periodic_ui::install();
     polling_delay::install();
     const auto native_finish=backend.finish_all;
@@ -511,6 +514,9 @@ void install(const fs::path& game){
     original_pause=reinterpret_cast<Go>(image+0x52c650);original_resume=reinterpret_cast<Go>(image+0x52c760);original_seed=reinterpret_cast<Seed>(image+0xa06510);
     hook(reinterpret_cast<void*>(image+0x52c760),reinterpret_cast<void*>(&command_hold::resume_entry),reinterpret_cast<void**>(&original_resume));
     hook(reinterpret_cast<void*>(image+0xa413b0),reinterpret_cast<void*>(&timer),reinterpret_cast<void**>(&timer_step::original_update));
-    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go),reinterpret_cast<void**>(&original_go));installed=true;
+    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go_entry),reinterpret_cast<void**>(&original_go));installed=true;
 }
+#include "determinism_native.inc"
+// The private lab frame while the lab is installed, else the production frame.
+void go_entry(void* game){if(lab::enabled()){lab::go(game);return;}go(game);}
 }

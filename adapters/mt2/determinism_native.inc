@@ -1,12 +1,7 @@
-// Included by the Framework adapter only in the private experiment candidate.
+// Private experiment frame on top of the one step driver. Included at the end
+// of step_runtime: it uses that driver's Gate, owner, thread, held workers,
+// originals and shared modules, and adds only its probes and requests.
 namespace lab {
-namespace native=mt2fw::game::native;
-mt2::determinism::Gate control;
-using Go=void(*)(void*);
-Go original_go=nullptr;
-Go original_pause=nullptr,original_resume=nullptr;
-using Seed=void(*)(void*,uint64_t);
-Seed original_seed=nullptr;
 uint64_t seed_input=0;
 uint32_t reset_attempted_count=0,reset_count=0;
 bool load_attempted=false,load_confirmed=false;
@@ -18,15 +13,14 @@ std::atomic<bool> fixture_opened=false,watch_open=false;
 std::mutex observation_gate;
 std::string observation_error;
 uint64_t loading_frames=0;
-uintptr_t owner=0,image=0;
-uintptr_t held_tasks=0;
-bool resume_tasks=false;
-DWORD thread=0;
 std::string fixture_path,fixture_sha;
 Json retained;
-bool active(){return control.active();}
+// The Gate is shared with production steps, so the lab owns it only when the
+// lab frame is installed.
+bool active(){return installed&&control.active();}
 bool enabled(){return installed;}
 Json load_status(){
+    if(!installed)return {{"phase","passive"},{"error",""}};
     Json out={{"phase",control.name()},{"error",control.error}};
     // publish_failure already retained this evidence at the original failure.
     // Returning it must not re-read native state or rerun the failed witness.
@@ -34,53 +28,17 @@ Json load_status(){
     return out;
 }
 
-
-template<class T>T read(uintptr_t address){
-    T value{};SIZE_T copied=0;
-    if(!address||!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(address),&value,sizeof value,&copied)||copied!=sizeof value)
-        throw std::runtime_error("Determinism witness native read failed address="+std::to_string(address)+" bytes="+std::to_string(sizeof value));
-    return value;
-}
-template<class T>void write(uintptr_t address,const T& value){
-    SIZE_T copied=0;
-    if(!WriteProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(address),&value,sizeof value,&copied)||copied!=sizeof value||read<T>(address)!=value)
-        throw std::runtime_error("Determinism exact dt store/readback failed");
-}
-uint64_t rva(uintptr_t value){if(value<image||value-image>=0x2000000)throw std::runtime_error("Determinism native class/callback lies outside pinned image");return value-image;}
-uint32_t bits(float value){return std::bit_cast<uint32_t>(value);}
-#include "determinism_rng_trace.inc"
-#include "determinism_presentation_rng.inc"
-#include "determinism_timer_step.inc"
-#include "determinism_motion_probe.inc"
-#include "determinism_loading_dispatch.inc"
-#include "determinism_task_boundary.inc"
-#include "determinism_bootstrap_boundary.inc"
 #include "determinism_building_receipt.inc"
 #include "determinism_npc_receipt.inc"
 #include "determinism_wait_render.inc"
 #include "determinism_presentation_probe.inc"
 #include "determinism_terrain_probe.inc"
-void pause_workers(){
-    const auto tasks=read<uintptr_t>(image+0x13eb340);
-    if(read<uintptr_t>(owner+0x68)!=tasks||rva(read<uintptr_t>(tasks))!=0x1703e90)
-        throw std::runtime_error("Determinism Task owner changed before pause");
-    if(held_tasks&&held_tasks!=tasks)throw std::runtime_error("Determinism held Task owner changed");
-    if(!held_tasks){held_tasks=tasks;resume_tasks=read<uint8_t>(tasks+0xf8)==0;}
-    // Native Pause holds its mutex and drains running/waiting work before return.
-    // Its internal wait is not bounded. The owned-process runner retains timeouts.
-    original_pause(reinterpret_cast<void*>(tasks));
-    if(read<uint8_t>(tasks+0xf8)!=1||read<int32_t>(tasks+0xa8)||read<int32_t>(tasks+0x90))
-        throw std::runtime_error("Determinism native Task Pause did not establish a drained held scheduler");
-}
+// Pausing uses the driver's pause_workers. Release differs: the lab may cancel
+// without a hold, and leaves workers paused that were paused before it armed.
 void release_workers(){
     if(!held_tasks)return;
-    if(read<uintptr_t>(image+0x13eb340)!=held_tasks||read<uintptr_t>(owner+0x68)!=held_tasks)
-        throw std::runtime_error("Determinism held Task owner changed before release");
-    if(resume_tasks){
-        original_resume(reinterpret_cast<void*>(held_tasks));
-        if(read<uint8_t>(held_tasks+0xf8)!=0)throw std::runtime_error("Determinism native Task Resume was not acknowledged");
-    }
-    held_tasks=0;resume_tasks=false;
+    if(!resume_tasks){require(tasks()==held_tasks,"Determinism held Task owner changed before release");held_tasks=0;lifecycle.workers_held=0;return;}
+    step_runtime::release_workers();resume_tasks=false;
 }
 std::array<uint64_t,4> seed_readback(uintptr_t rng){
     std::array<uint64_t,4> words{};for(unsigned i=0;i<4;++i)words[i]=read<uint64_t>(rng+i*8);return words;
@@ -252,7 +210,7 @@ void go(void* game){
     }catch(const std::exception& problem){timer_step::abandon();control.entered=false;publish_failure(problem.what());}
     catch(...){timer_step::abandon();control.entered=false;publish_failure("Determinism native outer frame raised; no replay");}
 }
-bool allowed(const std::string& op){return !control.active()||op.starts_with("determinism_")||op=="status"||op=="engine_status"||op=="exit"||(control.phase==mt2::determinism::Gate::Phase::Preload&&op=="load");}
+bool allowed(const std::string& op){return !active()||op.starts_with("determinism_")||op=="status"||op=="engine_status"||op=="exit"||(control.phase==mt2::determinism::Gate::Phase::Preload&&op=="load");}
 Json request(const std::string& op,const Json& args){
     if(!installed)throw std::runtime_error("Private determinism marker/hook not installed");isolated();
     if(op=="determinism_arm"){
@@ -339,6 +297,8 @@ void install(){
     bool owned=false;for(auto part:root){auto text=part.string();std::transform(text.begin(),text.end(),text.begin(),[](unsigned char c){return char(std::tolower(c));});owned|=text=="_mptest";}
     const auto config=read_json(marker);
     if(!owned||config.value("schema_version",0)!=1||!config.value("enabled",false)||config.value("executable_sha256",std::string())!="7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb")throw std::runtime_error("Private determinism marker requires exact owned _MPTest profile/build");
+    // Sets the driver's image, originals and Go hook; step_runtime::install then
+    // leaves the process to this frame.
     image=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     for(const auto& [offset,size,sha]:std::array<std::tuple<uintptr_t,size_t,const char*>,3>{{
         {0x52c650,272,"5c994df3f5ff771524a66cedc502b9a8b792d97931a5016611d7755337a3bc98"},
@@ -362,6 +322,7 @@ void install(){
     building_receipt::install(config);npc_receipt::install(config);rng_trace::install(config);
     original_pause=reinterpret_cast<Go>(image+0x52c650);original_resume=reinterpret_cast<Go>(image+0x52c760);
     original_seed=reinterpret_cast<Seed>(image+0xa06510);
-    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go),reinterpret_cast<void**>(&original_go));installed=true;
+    // The one driver entry dispatches to this frame while the lab is installed.
+    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&step_runtime::go_entry),reinterpret_cast<void**>(&original_go));installed=true;
 }
 }

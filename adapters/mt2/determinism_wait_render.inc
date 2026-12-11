@@ -73,7 +73,8 @@ Json capture_request(const Json& args){
             frame.gl.bind_framebuffer(mt2::determinism::WaitRender::read_fb,0);
             frame.gl.read_buffer(GL_FRONT);
             pending_capture=token;
-            capture();
+            // The runtime's screenshot capture, not step_runtime::capture(window).
+            ::capture();
         }
         frame.check("front capture/restore");
         if(!pending_capture.empty())throw std::runtime_error("Held image capture returned without completed screenshot acknowledgement");
