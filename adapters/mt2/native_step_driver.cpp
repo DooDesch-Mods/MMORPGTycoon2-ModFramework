@@ -45,6 +45,7 @@ void NativeStepDriver::reset_after_world_exit(){
     native_.prove_routes();
     if(c_proof_)source_={};c_proof_=false;proof_spec_={};frozen_.reset();resume_workers_.reset();
     game_=tasks_=0;timer_calls_=update_calls_=passive_dt_=0;pause_attempted_=false;receipt_=nullptr;failure_.clear();
+    failure_class_=StepFailureClass::None;
 }
 void NativeStepDriver::current_game(uintptr_t game)const{
     require(game&&read<uintptr_t>(native_.image+0x13eb8f0)==game&&read<uintptr_t>(game)==native_.image+0x1749ae0,
@@ -200,6 +201,9 @@ void NativeStepDriver::advance(const MT2FW_MT2_StepBoundary& frame,MT2FW_MT2_Ste
         // A failed original is never retried. Make one held-restoration attempt
         // only if Pause has not already been attempted by this driver.
         if(!pause_attempted_){try{step_profile::call(step_profile::Part::pause_restore,[&]{pause_and_restore();});}catch(...){failure_+="; held restoration failed: "+exception_cause(std::current_exception());}}
+        // The receipt bits are written around the native calls, so they tell
+        // whether the original returned and whether the hold was restored.
+        failure_class_=classify_step_failure({true,receipt.original_attempted==1,receipt.original_returned==1,receipt.workers_held==1,false});
         active_=false;receipt_=nullptr;throw std::runtime_error(failure_);
     }
 }

@@ -16,7 +16,13 @@ void quit_save_owner(){
     if(quit_save.required)require(quit_save.directory==async_save::text_at(bootstrap.mode+0x2e0),"Quit Save original local world directory changed");
 }
 void exit_save(uint32_t operation,const std::string& nonce){
-    preflight_exit();
+    if(preflight_exit()==mt2::StepExitRoute::ProcessEnd){
+        // The terminal Leave is the explicit exit; without a quiet held world
+        // it ends the process instead of running the original Quit.
+        require(operation==MT2FW_MT2_EXIT_SAVE_TERMINAL&&nonce.empty(),
+            "A failure without a quiet held world allows only the terminal exit");
+        end_process("error","Terminal Leave after a failure without a quiet held world");
+    }
     const auto receipt=native_steps->snapshot();
     if(operation==MT2FW_MT2_EXIT_SAVE_BEGIN){
         require(nonce.empty()&&receipt.phase==MT2FW_MT2_STEP_HELD,"Quit Save BEGIN requires healthy held service without a nonce");

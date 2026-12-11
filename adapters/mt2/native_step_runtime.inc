@@ -14,6 +14,8 @@ mt2::NativeStepDriver* driver=nullptr;
 MT2FW_MT2_StepReceipt lifecycle{sizeof(lifecycle)};
 mt2::StepNativeObservation bootstrap;
 std::array<uint64_t,4> seeded_words{};
+// Class of the runtime failure below; the driver and the kernel keep their own.
+mt2::StepFailureClass failure_class=mt2::StepFailureClass::None;
 std::string failure;
 struct Control {
     using Phase=mt2::determinism::Gate::Phase;
@@ -302,6 +304,8 @@ bool native_swap(SDL_Window* target){
     if(result)next_present=GetTickCount64()+16;
     return result;
 }
+bool terminal_present=false,terminal_swap_ok=false;
+std::string terminal_error;
 void recovery_runtime_reset();
 #include "native_step_exit.inc"
 #include "native_step_recovery_runtime.inc"
@@ -331,13 +335,15 @@ void present(){
     observe_successful_swap(result,true);
     require(result,std::string("Step held swap failed: ")+SDL_GetError());pixels.presented(result);next_present=now+16;
 }
-bool terminal_present=false,terminal_swap_ok=false;
 bool terminal_presenting(){return terminal_present;}
 void terminal_swap_result(bool result){terminal_swap_ok=result;}
-std::string terminal_error;
 void terminal_hold(void* game){
     SDL_PumpEvents();
     try{
+        // No original Go consumes window events here. A close request is the
+        // exit that stays open in every failed state.
+        if(close_requested())end_process("info","Window closed during a failed step session class="+
+            std::string(mt2::step_failure_name(failure_class_now())));
         require(!outer_entered&&!control.entered&&!timer_step::frame.active&&thread&&thread==GetCurrentThreadId()&&
             reinterpret_cast<uintptr_t>(game)==owner,"Terminal service changed its outer Game/thread owner");
         require(native_steps&&native_steps->snapshot().phase==MT2FW_MT2_STEP_FAILED,"Terminal service requires a retained failed lease");
@@ -368,6 +374,31 @@ void terminal_hold(void* game){
     }
 }
 #include "native_poll_delay.inc"
+// The driver already made its one Pause attempt. A confirmed hold returns the
+// phase to Held, so a quiet failure can still leave through the original Quit.
+void settle_advance_failure(){
+    try{
+        held_tasks=tasks();held();
+        resume_tasks=true;lifecycle.workers_held=1;control.phase=Control::Phase::Held;
+    }catch(const std::exception& error){
+        control.phase=Control::Phase::Failed;lifecycle.workers_held=0;
+        runtime->log("steps","error",std::string("Step failed original lacks a confirmed hold: ")+error.what());
+    }catch(...){
+        control.phase=Control::Phase::Failed;lifecycle.workers_held=0;
+        runtime->log("steps","error","Step failed original hold check raised an unknown exception");
+    }
+}
+// Records the class of a failure caught by the outer frame. The frame ran
+// native work, so an unreturned original or a lost hold makes it torn.
+void settle_frame_failure(bool torn){
+    bool quiet=false;
+    try{held();quiet=true;}
+    catch(const std::exception& error){runtime->log("steps","error",std::string("Step failed frame lacks a confirmed hold: ")+error.what());}
+    catch(...){runtime->log("steps","error","Step failed frame hold check raised an unknown exception");}
+    control.phase=quiet?Control::Phase::Held:Control::Phase::Failed;
+    failure_class=mt2::worst_step_failure(failure_class,
+        mt2::classify_step_failure({true,true,!torn,quiet,native_uncertain()}));
+}
 void configure(){
     if(!installed||configured||configuration_attempted)return;
     require(engine_thread&&engine_thread==GetCurrentThreadId(),"Step configuration requires actual bound game thread");thread=engine_thread;
@@ -394,7 +425,7 @@ void configure(){
     driver=new mt2::NativeStepDriver(std::move(backend));
     require(native_steps->configure({[](const auto* host,const auto& spec){return driver->inspect(host,spec);},[](const auto& frame,auto& receipt){
         try{driver->advance(frame,receipt);}
-        catch(...){control.entered=false;timer_step::frame.active=false;held_tasks=tasks();throw;}
+        catch(...){control.entered=false;timer_step::frame.active=false;settle_advance_failure();throw;}
         control.entered=false;timer_step::frame.active=false;held_tasks=tasks();resume_tasks=true;held();
         ++control.completed;control.phase=Control::Phase::Held;lifecycle.workers_held=1;
     },exit_proof,reset_driver,preflight_exit,snapshot_prepare::operation,exit_save,
@@ -403,16 +434,33 @@ void configure(){
 }
 #include "native_step_rng_diagnostic.inc"
 #include "native_step_checkpoint.inc"
+void frame_failed(const std::string& cause){
+    // An original Go that raised, or a failed teardown frame, leaves the world torn.
+    const bool torn=control.entered||exit_requested;
+    // A teardown failure follows a recorded quiet failure; keep the first cause.
+    failure=failure.empty()?cause:failure+"; then "+cause;
+    control.entered=false;timer_step::frame.active=false;
+    try{if(!held_tasks)pause_workers();}catch(const std::exception& pause){failure+="; held restoration failed: "+std::string(pause.what());}
+    catch(...){failure+="; held restoration raised unknown native exception";}
+    settle_frame_failure(torn);
+    retain_failure();
+}
 void go(void* game){
-    if(!failure.empty()){terminal_hold(game);return;}
+    // An admitted Quit after a quiet failure still runs its teardown frames.
+    if(!failure.empty()&&(!exit_requested||failure_class_now()==mt2::StepFailureClass::NativeTorn)){terminal_hold(game);return;}
     if(!driver||!driver->frozen()){original_go(game);return;}
     try{
         require(!outer_entered&&thread==GetCurrentThreadId(),"Step common outer frame reentered or changed thread");
-        outer_entered=true;owner=reinterpret_cast<uintptr_t>(game);tasks();presentation_rng::check_building_widget();
+        outer_entered=true;owner=reinterpret_cast<uintptr_t>(game);tasks();
         if(exit_requested){exit_frame(game);outer_entered=false;return;}
+        presentation_rng::check_building_widget();
         const auto receipt=native_steps->snapshot();
         if(receipt.phase==MT2FW_MT2_STEP_FAILED){outer_entered=false;terminal_hold(game);return;}
-        if(receipt.phase==MT2FW_MT2_STEP_RETIRING){present();outer_entered=false;return;}
+        if(receipt.phase==MT2FW_MT2_STEP_RETIRING){
+            // A retired lease without a Quit runs no original Go either.
+            if(close_requested())end_process("info","Window closed after the step lease retired without Quit");
+            present();outer_entered=false;return;
+        }
         // A fully activated world first observes transport at its held boundary.
         // The normal source may require live membership and must run afterward.
         if(lifecycle.bootstrap_held&&receipt.phase==MT2FW_MT2_STEP_HELD){
@@ -439,15 +487,9 @@ void go(void* game){
         if(bootstrap.game&&observed.phase==mt2::StepNativeObservation::Phase::Loaded)certify(observed);
         publish();native_steps->maintenance();outer_entered=false;
     }catch(const std::exception& error){
-        failure=error.what();control.entered=false;timer_step::frame.active=false;control.phase=Control::Phase::Failed;
-        try{if(!held_tasks)pause_workers();}catch(const std::exception& pause){failure+="; held restoration failed: "+std::string(pause.what());}
-        catch(...){failure+="; held restoration raised unknown native exception";}
-        retain_failure();
+        frame_failed(error.what());
     }catch(...){
-        failure="Step common lifecycle raised unknown native exception; no replay";control.entered=false;timer_step::frame.active=false;control.phase=Control::Phase::Failed;
-        try{if(!held_tasks)pause_workers();}catch(const std::exception& pause){failure+="; held restoration failed: "+std::string(pause.what());}
-        catch(...){failure+="; held restoration raised unknown native exception";}
-        retain_failure();
+        frame_failed("Step common lifecycle raised unknown native exception; no replay");
     }
 }
 void install(const fs::path& game){

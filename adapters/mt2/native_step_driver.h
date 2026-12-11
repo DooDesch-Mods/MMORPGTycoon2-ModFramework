@@ -66,6 +66,7 @@ public:
     bool failed()const{return !failure_.empty();}
     void recovery_local(const MT2FW_Host*,const MT2FW_MT2_StepSpec&,MT2FW_MT2_StepProofFn,void*);
     const std::string& failure()const{return failure_;}
+    StepFailureClass failure_class()const{return failure_class_;}
 private:
     Backend native_;
     Source source_;
@@ -79,6 +80,7 @@ private:
     MT2FW_MT2_StepReceipt* receipt_=nullptr;
     MT2FW_MT2_StepBoundary active_frame_{};
     std::string failure_;
+    StepFailureClass failure_class_=StepFailureClass::None;
     template<class T>T read(uintptr_t at)const{T value{};native_.read(at,&value,sizeof(value));return value;}
     template<class T>void write(uintptr_t at,T value){native_.write(at,&value,sizeof(value));if(read<T>(at)!=value)throw std::runtime_error("Step native write readback differs");}
     StepNativeObservation loaded(const MT2FW_Host*,bool entered=false);
