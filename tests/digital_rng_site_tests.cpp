@@ -1,7 +1,9 @@
 #include "determinism_presentation_rng.h"
 #include <array>
 #include <iostream>
+#include <memory>
 #include <set>
+#include <vector>
 #include <stdexcept>
 #include <utility>
 
@@ -37,5 +39,47 @@ int main()try{
     need(p::digital_site(0xa068a0,0x2fafe5)==p::digital_site_count,"world name suffix draw became a digital site");
     need(p::digital_site(0xa068a0,0x88ac53)==p::digital_site_count,"name list draw became a digital site");
     need(p::digital_site(0,0)==p::digital_site_count,"empty call matched a digital site");
+
+    // Load rule: main-thread Default draws get one local stream per exact pair.
+    {
+        // Two elements of one array: separate unused locals may share a slot
+        // under optimization, which would make the source test meaningless.
+        std::array<int,2> sources{};void* const def=&sources[0];void* const other_rng=&sources[1];
+        std::vector<std::pair<void*,uint64_t>> seeds;
+        auto init=[&](void* target,uint64_t seed){seeds.emplace_back(target,seed);};
+        auto rule=std::make_unique<p::LoadRule>();
+        need(!rule->active()&&!rule->select(1,0xa068a0,0x1700aa,def,def,init),"inactive load rule moved a draw");
+        bool rejected=false;try{rule->begin(0);}catch(const std::exception&){rejected=true;}
+        need(rejected&&!rule->active(),"load rule opened without a main thread");
+        rule->begin(7);
+        rejected=false;try{rule->begin(7);}catch(const std::exception&){rejected=true;}
+        need(rejected,"load rule opened twice");
+        need(!rule->select(8,0xa068a0,0x1700aa,def,def,init),"loading thread draw left the shared source");
+        need(!rule->select(7,0xa068a0,0x1700aa,other_rng,def,init),"non-Default main-thread source was moved");
+        need(seeds.empty()&&rule->used==0,"rejected draws created a stream");
+        auto* spin=rule->select(7,0xa068a0,0x1700aa,def,def,init);
+        need(spin&&spin==&rule->streams[0]&&seeds.size()==1&&seeds[0].first==&spin->random&&
+            seeds[0].second==p::LoadRule::stream_seed(0xa068a0,0x1700aa),"first main-thread draw lacks its seeded pair stream");
+        need(rule->select(7,0xa068a0,0x1700aa,def,def,init)==spin&&seeds.size()==1&&spin->count.attempted==2,"same pair did not reuse its stream");
+        auto* other=rule->select(7,0xa06a60,0x1700aa,def,def,init);
+        need(other&&other!=spin&&seeds.size()==2&&seeds[1].second!=seeds[0].second,"other helper at the same return shared a stream");
+        need(p::LoadRule::stream_seed(0xa068a0,0x1700aa)!=p::LoadRule::stream_seed(0xa068a0,0x1700ab),"neighbouring returns share a seed");
+        need(!rule->complete(),"attempted draws were reported complete");
+        spin->count.completed+=2;++other->count.completed;
+        need(rule->complete(),"completed draws were reported incomplete");
+        for(uintptr_t caller=0;rule->used<p::LoadRule::capacity;++caller)
+            if(auto* stream=rule->select(7,0xa06920,0x200000+caller,def,def,init))++stream->count.completed;
+        auto* overflow=rule->select(7,0xa06920,0x300000,def,def,init);
+        need(overflow==&rule->overflow&&rule->overflow_draws==1&&seeds.back().second==p::LoadRule::seed,"pair beyond capacity lacks the reported overflow stream");
+        need(rule->select(7,0xa06920,0x300001,def,def,init)==&rule->overflow&&rule->overflow_draws==2&&
+            rule->overflow.count.initialized==1,"overflow stream was seeded twice");
+        rule->end();
+        need(!rule->active()&&!rule->select(7,0xa068a0,0x1700aa,def,def,init),"closed load rule moved a draw");
+        rule->begin(9);
+        need(rule->used==0&&rule->overflow_draws==0&&rule->overflow.count.attempted==0,"reopened load rule kept old streams");
+        const auto before=seeds.size();
+        need(rule->select(9,0xa068a0,0x1700aa,def,def,init)==&rule->streams[0]&&seeds.size()==before+1&&
+            seeds.back().second==p::LoadRule::stream_seed(0xa068a0,0x1700aa),"reopened load rule did not reseed its stream");
+    }
     std::cout<<checks<<" digital RNG site checks passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
