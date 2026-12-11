@@ -374,7 +374,7 @@ void configure(){
     require(engine_thread&&engine_thread==GetCurrentThreadId(),"Step configuration requires actual bound game thread");thread=engine_thread;
     configuration_attempted=true;
     auto backend=mt2::make_native_step_backend(image,executable,*native_routes,
-        {original_go,timer_step::original_update,reinterpret_cast<void*>(&go),reinterpret_cast<void*>(&timer)},before_step);
+        {original_go,timer_step::original_update,reinterpret_cast<void*>(&go_entry),reinterpret_cast<void*>(&timer)},before_step);
     snapshot_prepare::install();clock_pause::install();async_save::install();client_periodic_ui::install();
     polling_delay::install();
     const auto native_finish=backend.finish_all;
@@ -404,8 +404,11 @@ void configure(){
 }
 #include "native_step_rng_diagnostic.inc"
 #include "native_step_checkpoint.inc"
+void go(void*);
+// The one coreGame::Go entry: the private lab frame while the lab is
+// installed, else the production frame.
+void go_entry(void* game){if(lab::enabled()){lab::go(game);return;}go(game);}
 void go(void* game){
-    if(lab::enabled()){lab::go(game);return;}
     if(!failure.empty()){terminal_hold(game);return;}
     if(!driver||!driver->frozen()){original_go(game);return;}
     try{
@@ -470,7 +473,7 @@ void install(const fs::path& game){
     original_pause=reinterpret_cast<Go>(image+0x52c650);original_resume=reinterpret_cast<Go>(image+0x52c760);original_seed=reinterpret_cast<Seed>(image+0xa06510);
     hook(reinterpret_cast<void*>(image+0x52c760),reinterpret_cast<void*>(&command_hold::resume_entry),reinterpret_cast<void**>(&original_resume));
     hook(reinterpret_cast<void*>(image+0xa413b0),reinterpret_cast<void*>(&timer),reinterpret_cast<void**>(&timer_step::original_update));
-    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go),reinterpret_cast<void**>(&original_go));installed=true;
+    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go_entry),reinterpret_cast<void**>(&original_go));installed=true;
 }
 #include "determinism_native.inc"
 }

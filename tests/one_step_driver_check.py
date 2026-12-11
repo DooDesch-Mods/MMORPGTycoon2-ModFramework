@@ -1,4 +1,4 @@
-"""Check that the adapter has one step driver: one module set, one Gate, one Go entry.
+"""Check that the adapter has one step driver: one module set, one Gate, one Go entry (step_runtime::go_entry).
 
 The private lab frame runs on top of the production driver. A second copy of
 the shared step modules would give the lab its own hooks and state again.
@@ -57,8 +57,8 @@ def main() -> int:
     go_hook = re.compile(r"hook\(reinterpret_cast<void\*>\(image\+0x95f890\),reinterpret_cast<void\*>\(&([\w:]+)\)")
     targets = sorted({match.group(1) for text in sources.values() for match in go_hook.finditer(text)})
     checks += 1
-    if not targets or any(target not in {"go", "step_runtime::go"} for target in targets):
-        failures.append(f"every coreGame::Go hook must enter step_runtime::go; found {targets}")
+    if not targets or any(target not in {"go_entry", "step_runtime::go_entry"} for target in targets):
+        failures.append(f"every coreGame::Go hook must enter step_runtime::go_entry; found {targets}")
 
     for failure in failures:
         print(f"error: {failure}", file=sys.stderr)
