@@ -23,6 +23,13 @@ from release_notes import section, plain, bbcode
 
 API = 'https://api.nexusmods.com/v3'
 TAG_PREFIXES = (('v', 'framework'),)
+# Field limits in characters from the Nexus v3 schema (https://api.nexusmods.com/openapi.yaml):
+# CreateModFileVersionRequest name and version 50, description 255;
+# AddModChangelogEntriesRequest version 50, changelog 65535.
+NAME_LIMIT = 50
+VERSION_LIMIT = 50
+DESCRIPTION_LIMIT = 255
+CHANGELOG_LIMIT = 65535
 
 
 def targets():
@@ -170,17 +177,42 @@ def local_release(tag, directory):
             'bytes': path.stat().st_size}
 
 
+def file_description(notes, version):
+    """Return the lead paragraph of a CHANGELOG section as the plain-text Nexus file description.
+
+    The full section goes to the Nexus changelog; the file description is the short player line above the lists.
+    """
+    lead = notes.split('\n\n', 1)[0].strip()
+    if not lead or re.match(r'^(#|[-*]\s)', lead):
+        raise ValueError(f'CHANGELOG {version} must open with a short paragraph; it becomes the Nexus file description')
+    text = ' '.join(plain(lead).split())
+    if len(text) > DESCRIPTION_LIMIT:
+        raise ValueError(f'CHANGELOG {version} lead paragraph has {len(text)} characters; '
+                         f'the Nexus file description allows {DESCRIPTION_LIMIT}. Shorten it before tagging')
+    return text
+
+
+def check_field_limits(name, version, changelog):
+    """Reject values the Nexus upload or changelog request would refuse, before anything is written."""
+    for field, value, limit in (('file name', name, NAME_LIMIT), ('version', version, VERSION_LIMIT),
+                                ('changelog', changelog, CHANGELOG_LIMIT)):
+        if len(value) > limit:
+            raise ValueError(f'Nexus {field} has {len(value)} characters; the API allows {limit}')
+
+
 def prepare(tag, directory, get=api_get):
     plan = local_release(tag, directory)
     target = targets()[plan['product']]
     notes = section((ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'), plan['version'])
+    description = file_description(notes, plan['version'])
+    check_field_limits(target['name'], plan['version'], plain(notes))
     plan.update(status=check_destination(target, plan['version'], get), file_id=target['file_id'], mod_uid=target['mod_uid'],
                 nexus_url=f"https://www.nexusmods.com/{target['domain']}/mods/{target['page_id']}",
-                notes=notes, notes_plain=plain(notes), notes_bbcode=bbcode(notes))
+                description=description, notes=notes, notes_plain=plain(notes), notes_bbcode=bbcode(notes))
     (directory / 'plan.json').write_text(json.dumps(plan, indent=2) + '\n', encoding='utf-8')
     (directory / 'notes.md').write_text(notes + '\n', encoding='utf-8')
     outputs({'status': plan['status'], 'title': f"{target['name']} {plan['version']}",
-             'display_name': target['name'], 'description': plan['notes_bbcode'],
+             'display_name': target['name'], 'description': description,
              **{name: plan[name] for name in ('filename', 'version', 'file_id', 'mod_uid')}})
     print(f"info: {plan['product']} {plan['version']} validated, Nexus status {plan['status']}, sha256 {plan['sha256']}")
     return plan

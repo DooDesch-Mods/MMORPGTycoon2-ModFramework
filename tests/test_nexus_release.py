@@ -140,4 +140,38 @@ class ChangelogTests(unittest.TestCase):
                 nexus.sync_changelog(self.plan, lambda *args, **kwargs: {})
 
 
+class FileDescriptionTests(unittest.TestCase):
+    def test_current_release_description_fits_the_nexus_limit(self):
+        # The release PR sets framework_version and its CHANGELOG section, so CI checks the description before the tag.
+        version = json.loads((nexus.ROOT / 'api/contract.json').read_text(encoding='utf-8'))['framework_version']
+        notes = nexus.section((nexus.ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'), version)
+        description = nexus.file_description(notes, version)
+        self.assertLessEqual(len(description), nexus.DESCRIPTION_LIMIT)
+        self.assertNotIn('\n', description)
+        nexus.check_field_limits(nexus.targets()['framework']['name'], version, nexus.plain(notes))
+
+    def test_lead_paragraph_becomes_plain_single_line_description(self):
+        notes = 'Runtime 0.6.3 is for game build **26719430**.\nMultiplayer `0.1.0-beta.33` needs this Runtime.\n\n### Fixed\n\n- A fix.'
+        self.assertEqual(nexus.file_description(notes, '0.6.3'),
+                         'Runtime 0.6.3 is for game build 26719430. Multiplayer 0.1.0-beta.33 needs this Runtime.')
+
+    def test_description_over_the_limit_fails_with_its_length(self):
+        notes = 'x' * (nexus.DESCRIPTION_LIMIT + 1) + '\n\n- A fix.'
+        with self.assertRaisesRegex(ValueError, f'{nexus.DESCRIPTION_LIMIT + 1} characters.*allows {nexus.DESCRIPTION_LIMIT}'):
+            nexus.file_description(notes, '0.6.3')
+        self.assertEqual(len(nexus.file_description('x' * nexus.DESCRIPTION_LIMIT + '\n\n- A fix.', '0.6.3')), nexus.DESCRIPTION_LIMIT)
+
+    def test_section_without_lead_paragraph_fails(self):
+        for notes in ('- A fix.', '### Fixed\n\n- A fix.', '* A fix.'):
+            with self.assertRaisesRegex(ValueError, 'must open with a short paragraph'):
+                nexus.file_description(notes, '0.6.3')
+
+    def test_name_version_and_changelog_limits(self):
+        nexus.check_field_limits('n' * nexus.NAME_LIMIT, '1.0.0', 'c' * nexus.CHANGELOG_LIMIT)
+        for args in (('n' * (nexus.NAME_LIMIT + 1), '1.0.0', 'c'), ('n', '1.0.0-' + 'a' * nexus.VERSION_LIMIT, 'c'),
+                     ('n', '1.0.0', 'c' * (nexus.CHANGELOG_LIMIT + 1))):
+            with self.assertRaisesRegex(ValueError, 'the API allows'):
+                nexus.check_field_limits(*args)
+
+
 if __name__ == '__main__':unittest.main()
