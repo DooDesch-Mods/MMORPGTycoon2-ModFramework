@@ -564,12 +564,17 @@ Json ui_request(const std::string& op,const Json& args) {
     if(op=="ui.begin") {
         auto title=args.at("title").get<std::string>();if(title.size()>256)throw std::runtime_error("Window title exceeds 256 bytes");
         if(ui_overlay::parse(args).overlay){
-            // No mouse position (for example while the window has no mouse) means nothing to anchor;
-            // the caller gets false and skips its content, as for a collapsed window.
-            if(!ImGui::IsMousePosValid())return false;
+            const auto name=title+"###"+id+":"+title;
+            // Callers always pair ui.begin with ui.end, so Begin runs even without a mouse position.
+            // Then nothing is anchored: the window stays invisible and the caller gets false and
+            // skips its content, as for a collapsed window.
+            if(!ImGui::IsMousePosValid()){
+                ImGui::Begin(name.c_str(),nullptr,ui_overlay::flags|ImGuiWindowFlags_NoBackground);
+                return false;
+            }
             const auto anchor=ui_overlay::at_mouse(ImGui::GetIO().MousePos,ImGui::GetIO().DisplaySize);
             ImGui::SetNextWindowPos(anchor.position,ImGuiCond_Always,anchor.pivot);
-            return ImGui::Begin((title+"###"+id+":"+title).c_str(),nullptr,ui_overlay::flags);
+            return ImGui::Begin(name.c_str(),nullptr,ui_overlay::flags);
         }
         size_t index=0;for(auto& plugin:runtime->plugins()){if(plugin->manifest.id==id)break;if(plugin->manifest.capabilities.contains("ui"))++index;}
         auto display=ImGui::GetIO().DisplaySize;int columns=(std::max)(1,int((display.x-40)/400));
