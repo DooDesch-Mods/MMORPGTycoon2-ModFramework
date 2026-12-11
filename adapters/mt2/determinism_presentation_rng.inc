@@ -8,8 +8,8 @@ Seed original_seed=nullptr;
 std::atomic<bool> armed=false;
 std::atomic<uint64_t> generation=0;
 bool installed=false,digital_enabled=false;
-std::array<core::Counters,16> digital_counts;
-constexpr std::array<const char*,16> digital_names={"dottedDirection","dottedLength","solidDirection","solidLength","lineDepth","lineXY","dotRefresh","dotOffset","blockInnerRadius","blockRingXY","blockRingDepth","blockXY","blockDepth","cameraRotationTarget","cameraDirectionX","cameraDirectionY"};
+std::array<core::Counters,core::digital_site_count> digital_counts;
+constexpr std::array<const char*,core::digital_site_count> digital_names={"dottedDirection","dottedLength","solidDirection","solidLength","lineDepth","lineXY","dotRefresh","dotOffset","blockInnerRadius","blockRingXY","blockRingDepth","blockXY","blockDepth","cameraRotationTarget","cameraDirectionX","cameraDirectionY","transitionSpin"};
 std::array<core::Counters,2> counts;
 thread_local core::Local local;
 thread_local core::Local building_widget_local;
@@ -90,6 +90,7 @@ void verify_digital(){
     verify(0x17a610,3856,"70d7feb2b3e47993fa8b2191493ffe58f02087af0dc83deebfaa1da038241132");
     verify(0x16f8f0,240,"2612d82a8f6620a8d2e84360783e51d124dcdc71b9a9a76c370c726b6b02997d");
     verify(0x169020,112,"4661bcdd9ba9ff1fe6c65f85621c52cf2d77e9aecee824bfa4ea9e8c6f44a81f");
+    verify(0x16fea0,1297,"4afc10b4f638c09826af984a0f8719baefe301c9bf8d80a4631fe4e6e7cec375");
 }
 core::Selection select_digital(uintptr_t helper,uintptr_t caller,void* source){
     const auto caller_rva=caller>=image?caller-image:0;
@@ -138,8 +139,8 @@ core::Selection select_digital(uintptr_t helper,uintptr_t caller,void* source){
             source,reinterpret_cast<void*>(image+0x1c557a0),character_jump_local,character_jump_count,
             [](void* target,uint64_t seed){original_seed(target,seed);});
     }
-    const auto index=caller>=image?core::digital_site(helper,caller-image):16;
-    if(!digital_enabled||!armed.load(std::memory_order_acquire)||index==16)return {source};
+    const auto index=caller>=image?core::digital_site(helper,caller-image):core::digital_site_count;
+    if(!digital_enabled||!armed.load(std::memory_order_acquire)||index==core::digital_site_count)return {source};
     auto& count=digital_counts[index];++count.matched;
     if(reinterpret_cast<uintptr_t>(source)!=image+0x1c557a0){++count.nondefault;return {source};}
     try{
@@ -281,6 +282,6 @@ Json status(){
         {"attempted",building_widget_count.attempted.load()},{"completed",building_widget_count.completed.load()}});
     std::string cause;{std::lock_guard lock(failure_mutex);cause=failure;}
     return {{"installed",installed},{"armed",armed.load()},{"generation",generation.load()},{"error",cause},
-        {"digital_enabled",digital_enabled},{"blueprint_puppet_installed",puppet_installed},{"scenery_pattern_installed",scenery_pattern_installed},{"character_jump_installed",character_jump_installed},{"scope","two exact Character jump animation calls; exact Scenery pattern Perlin constructor; exact Blueprint Puppet constructor; two shader constructors; optional sixteen exact visual line/dot/block/camera-target calls in eight functions"},{"sites",rows}};
+        {"digital_enabled",digital_enabled},{"blueprint_puppet_installed",puppet_installed},{"scenery_pattern_installed",scenery_pattern_installed},{"character_jump_installed",character_jump_installed},{"scope","two exact Character jump animation calls; exact Scenery pattern Perlin constructor; exact Blueprint Puppet constructor; two shader constructors; optional seventeen exact visual line/dot/block/camera-target/transition-spin calls in nine functions"},{"sites",rows}};
 }
 }

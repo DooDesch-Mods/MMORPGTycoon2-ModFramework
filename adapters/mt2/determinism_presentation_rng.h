@@ -110,6 +110,9 @@ Selection select_character_jump(bool armed,uint64_t generation,uintptr_t helper,
 
 // Each return address is paired with its exact helper; nearby or unknown calls
 // retain their receiver. The packed vector helper consumes two transitions.
+// The title transition picks its spin direction (+/- pi/2) on the main thread
+// while the loading worker draws world content from the same Default source.
+constexpr unsigned digital_site_count=17;
 inline unsigned digital_site(uintptr_t helper,uintptr_t caller) noexcept {
     if(helper==0xa068a0&&caller==0x16e430)return 0;
     if(helper==0xa06920&&caller==0x16ead8)return 1;
@@ -127,7 +130,8 @@ inline unsigned digital_site(uintptr_t helper,uintptr_t caller) noexcept {
     if(helper==0xa06a60&&caller==0x1715d7)return 13;
     if(helper==0xa06a60&&caller==0x171829)return 14;
     if(helper==0xa06a60&&caller==0x171844)return 15;
-    return 16;
+    if(helper==0xa068a0&&caller==0x1700aa)return 16;
+    return digital_site_count;
 }
 // The original algorithm receives a separate object only at the two shader calls.
 // A failed invocation is never repeated on the gameplay source.
