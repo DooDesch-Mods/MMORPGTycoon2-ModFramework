@@ -38,7 +38,7 @@ The runtime's `mt2fw/mt2fw.exe check <mod-directory>` only validates packages. I
 
 ## Compatibility and diagnostics
 
-Runtime 0.6.2 is for game build 26719430 on Steam (Windows x64). On another build, it logs a warning and turns off only the features whose game code changed. For Multiplayer, install the matching Runtime and plugin versions listed on the [Multiplayer release page](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer/releases). Multiplayer remains Early Beta. See the [compatibility guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/compatibility.html).
+Runtime 0.6.3 is for game build 26719430 on Steam (Windows x64). On another build, it logs a warning and turns off only the features whose game code changed. For Multiplayer, install the matching Runtime and plugin versions listed on the [Multiplayer release page](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer/releases). Multiplayer remains Early Beta. See the [compatibility guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/compatibility.html).
 
 Read `<profile>/bootstrap.jsonl` and `<profile>/logs/framework.jsonl` for diagnostics. Native plugins and content changes require a restart; Lua mods can be reloaded from **Mods**.
 

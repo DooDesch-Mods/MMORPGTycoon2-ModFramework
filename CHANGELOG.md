@@ -2,6 +2,20 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.6.3
+
+Runtime 0.6.3 is for game build 26719430. Multiplayer 0.1.0-beta.33 needs this Runtime.
+
+Lua API 1.3.0 and native ABI 1 are unchanged. Existing mods keep working.
+
+### Fixed
+
+- A Multiplayer co-op session that starts a new world no longer fails with "Ordered peer covered world witness differs from local Host witness". The spin of the title transition no longer draws from the game's world random source, so a slow frame on one player no longer changes the generated world.
+
+### Changed
+
+- The player docs are rewritten for players first: install, update and troubleshooting come before the modder pages.
+
 ## 0.6.2
 
 Lua API 1.3.0 and native ABI 1 are unchanged. Existing mods keep working.
