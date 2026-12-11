@@ -79,6 +79,27 @@ __declspec(noinline) int get_int(void* source,int limit){
 __declspec(noinline) int get_int_range(void* source,int low,int high){return invoke(0xa06920,reinterpret_cast<uintptr_t>(_ReturnAddress()),source,original_int_range,low,high);}
 __declspec(noinline) float get_float_range(void* source,float low,float high){return invoke(0xa06a60,reinterpret_cast<uintptr_t>(_ReturnAddress()),source,original_float_range,low,high);}
 __declspec(noinline) uint64_t get_vector2_range(void* source,float low,float high){return invoke(0xa06cb0,reinterpret_cast<uintptr_t>(_ReturnAddress()),source,original_vector2_range,low,high);}
+// Every Random method takes the shared Random mutex at 0x1c557c8, and only
+// these methods write Default after its static constructor. Besides the draw
+// helpers above, three seed functions rewrite the whole state: Seed(uint64),
+// Seed from the clock and Seed from a string (first byte times length). The
+// tick trace records them on Default, so no write to the state goes unseen.
+using SeedValue=void(*)(void*,uint64_t);
+using SeedClock=void(*)(void*);
+using SeedText=void(*)(void*,const void*);
+SeedValue original_seed_value=nullptr;
+SeedClock original_seed_clock=nullptr;
+SeedText original_seed_text=nullptr;
+bool seeds_installed=false;
+__declspec(noinline) void seed_value(void* target,uint64_t value){
+    trace::DrawScope traced(0xa06510,reinterpret_cast<uintptr_t>(_ReturnAddress()),target,trace::Kind::Seed);original_seed_value(target,value);
+}
+__declspec(noinline) void seed_clock(void* target){
+    trace::DrawScope traced(0xa06670,reinterpret_cast<uintptr_t>(_ReturnAddress()),target,trace::Kind::Seed);original_seed_clock(target);
+}
+__declspec(noinline) void seed_text(void* target,const void* text){
+    trace::DrawScope traced(0xa06770,reinterpret_cast<uintptr_t>(_ReturnAddress()),target,trace::Kind::Seed);original_seed_text(target,text);
+}
 #include "determinism_rng_vector_trace.inc"
 void start(){
     if(!installed)return;
@@ -120,6 +141,18 @@ void install(const Json& config){
     hook(reinterpret_cast<void*>(image+0xa068a0),reinterpret_cast<void*>(&get_int),reinterpret_cast<void**>(&original_int));
     hook(reinterpret_cast<void*>(image+0xa06920),reinterpret_cast<void*>(&get_int_range),reinterpret_cast<void**>(&original_int_range));
     hook(reinterpret_cast<void*>(image+0xa06a60),reinterpret_cast<void*>(&get_float_range),reinterpret_cast<void**>(&original_float_range));
+    for(const auto& [offset,size,sha]:std::array<std::tuple<uintptr_t,size_t,const char*>,3>{{
+        {0xa06510,234,"dec7474ffc10eb252730d754f2948522df691af03a5ed7bcef3ed2e522d7cf15"},
+        {0xa06670,241,"f35787b00c73c2a628e65e5db94a4cdb88eb4b7b1f41af16fdeecfd25b5fcd6e"},
+        {0xa06770,302,"3e1841d9b928b8bb6c183ad8473dca0d31e4fbd9d483636b3deeb2b12da57bd4"}}}){
+        std::string bytes(size,'\0');SIZE_T copied=0;
+        if(!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(image+offset),bytes.data(),size,&copied)||copied!=size||digest(bytes)!=sha)
+            throw std::runtime_error("Default RNG seed original bytes differ rva="+std::to_string(offset));
+    }
+    hook(reinterpret_cast<void*>(image+0xa06510),reinterpret_cast<void*>(&seed_value),reinterpret_cast<void**>(&original_seed_value));
+    hook(reinterpret_cast<void*>(image+0xa06670),reinterpret_cast<void*>(&seed_clock),reinterpret_cast<void**>(&original_seed_clock));
+    hook(reinterpret_cast<void*>(image+0xa06770),reinterpret_cast<void*>(&seed_text),reinterpret_cast<void**>(&original_seed_text));
+    seeds_installed=true;
     if(config.value("digital_rng",false)){
         std::string bytes(416,'\0');SIZE_T copied=0;
         if(!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(image+0xa06cb0),bytes.data(),bytes.size(),&copied)||copied!=bytes.size()||digest(bytes)!="2ae9be85725eab4521a2a0c1973d003ee5c3a59b30c77ae4561d8e89d5ac37f1")

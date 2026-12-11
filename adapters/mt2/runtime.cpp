@@ -1157,7 +1157,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
                     if(removed!=MH_OK)throw std::runtime_error(std::string("Step hook rollback failed: ")+MH_StatusToString(removed));
                 }
                 framework_hooks.erase(framework_hooks.begin()+mark,framework_hooks.end());
-                step_runtime::rng_trace::installed=false;step_runtime::presentation_rng::installed=false;step_runtime::loading_dispatch::enabled=false;
+                step_runtime::rng_trace::installed=false;step_runtime::rng_trace::seeds_installed=false;step_runtime::presentation_rng::installed=false;step_runtime::loading_dispatch::enabled=false;
                 runtime->log("framework","error",std::string("Step runtime disabled: ")+error.what());
             }
         }

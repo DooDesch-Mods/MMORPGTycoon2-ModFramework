@@ -7,7 +7,7 @@
   "stable_native_abi": 1,
   "documentation": "experimental/trace.html",
   "header": "adapters/mt2/sdk/native_trace_draft.h",
-  "header_sha256": "68aea1d5a305150b1440aaa2e837246243be0af001126e8e635802c0a516c400",
+  "header_sha256": "f8523adefeab14b9ac890402ad3ab9d5c1ba19de9a5c810069db2d3728a12ec7",
   "export": "MT2FW_MT2_QueryTraceDraft",
   "service_type": "MT2FW_MT2_TraceDraftV1",
   "owner": "Any active native plugin; each owner sees and retires only its own counters",
@@ -44,8 +44,9 @@
   "dump_schema": "mt2-tick-trace-v1",
   "diff_tool": "tools/trace_diff.py",
   "rules": [
-    "A registered counter that changes during a local phase is a local error and is logged once per counter, phase and caller",
-    "The Framework registers the Default RNG as game.default_rng and records every Default draw with the state before it",
+    "A registered counter that changes during a local phase while a world is loaded and running is a local error, logged at error level once per counter, phase and caller and counted in local_errors",
+    "Outside a running world (title screen, menus, world creation) the same change is logged at info level and not counted",
+    "The Framework registers the Default RNG as game.default_rng and records every Default draw and seed with the state before it",
     "Counter addresses are read with checked reads; an unreadable counter is skipped and logged",
     "Retirement stops sampling the owner's counters; their rows stay in later dumps"
   ]

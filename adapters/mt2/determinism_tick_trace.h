@@ -1,5 +1,6 @@
 #pragma once
 #include <nlohmann/json.hpp>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -32,7 +33,9 @@ inline const char* phase_name(Phase phase){
     return "unknown";
 }
 // UI and rendering run locally on every peer at its own pace. A shared counter
-// that changes there makes the peers diverge, so the change is a local error.
+// that changes there makes the peers diverge, so the change is a local error
+// while a world is loaded and running. On the title screen, in menus and during
+// world creation the same change is only noted.
 inline bool local_only(Phase phase){return phase==Phase::Ui||phase==Phase::Draw||phase==Phase::Present;}
 
 // Callee of coreGame::Go, named by Go's return site on the stack.
@@ -75,16 +78,23 @@ struct Systems {
     Json json()const{Json out=Json::array();for(uint32_t i=0;i<count;++i)out.push_back(update[i]);return out;}
 };
 
-enum class Kind:uint8_t {Draw,Observe};
-// One shared-counter access. A draw carries the Default RNG state before it;
-// an observation carries the counter value before it in state[0].
+// Draw: a Default RNG helper call. Seed: a Random seed function that rewrites
+// the whole Default state. Observe: a plugin-reported counter change.
+enum class Kind:uint8_t {Draw,Observe,Seed};
+inline const char* kind_name(Kind kind){
+    switch(kind){case Kind::Draw:return "draw";case Kind::Observe:return "observe";case Kind::Seed:return "seed";}
+    return "unknown";
+}
+// One shared-counter access. A draw or seed carries the Default RNG state
+// before it; an observation carries the counter value before it in state[0].
+// live marks a world that was loaded and running.
 struct Entry {
     uint64_t frame=0,step=0;
     uint32_t sequence=0;
     Phase phase=Phase::Outside;
     Site site=Site::None;
     Kind kind=Kind::Draw;
-    bool main=true;
+    bool main=true,live=false;
     int32_t system=-1;
     uint32_t counter=0,thread=0,helper=0;
     uint64_t caller=0;
@@ -93,10 +103,27 @@ struct Entry {
 };
 inline Json entry_json(const Entry& entry){
     return {{"frame",entry.frame},{"step",entry.step},{"sequence",entry.sequence},{"phase",phase_name(entry.phase)},
-        {"site",site_name(entry.site)},{"kind",entry.kind==Kind::Draw?"draw":"observe"},{"main",entry.main},
+        {"site",site_name(entry.site)},{"kind",kind_name(entry.kind)},{"main",entry.main},{"live",entry.live},
         {"system",entry.system},{"counter",entry.counter},{"thread",entry.thread},{"helper",entry.helper},
         {"caller_rva",entry.caller},{"state",entry.state},{"extra",entry.extra}};
 }
+
+// Game-thread time the trace spends per frame against the whole frame, both
+// in performance-counter ticks.
+// Entries and stack walks per frame show where that time goes.
+struct Cost {
+    uint64_t frames=0,trace=0,frame=0,max=0,entries=0,walks=0;
+    void add(uint64_t trace_ticks,uint64_t frame_ticks,uint64_t frame_entries=0,uint64_t frame_walks=0){
+        ++frames;trace+=trace_ticks;frame+=frame_ticks;max=std::max(max,trace_ticks);entries+=frame_entries;walks+=frame_walks;
+    }
+    Json json(uint64_t frequency)const{
+        const auto us=[&](double ticks){return frequency?ticks*1e6/double(frequency):0.0;};
+        const auto mean=[&](uint64_t total){return frames?double(total)/double(frames):0.0;};
+        return {{"frames",frames},{"trace_mean_us",us(mean(trace))},{"trace_max_us",us(double(max))},
+            {"frame_mean_us",us(mean(frame))},{"share",frame?double(trace)/double(frame):0.0},
+            {"entries_mean",mean(entries)},{"walks_mean",mean(walks)}};
+    }
+};
 
 // Fixed-size ring. The oldest entry is overwritten when it is full.
 class Ring {
@@ -131,14 +158,22 @@ struct Counter {
     std::vector<uint8_t> last;
     std::array<uint64_t,phase_count> changes{};
     uint64_t local_errors=0,read_failures=0,caller=0;
-    // A draw hook or an observation named the caller since the last sample.
-    bool caller_fresh=false;
+    // A draw hook or an observation named the caller since the last sample,
+    // and whether one of them ran on the game thread.
+    bool caller_fresh=false,main_fresh=false;
+    // Hooked calls that started but have not returned; their write can land
+    // after the next sample, so that window keeps the caller fresh.
+    uint32_t open_main=0,open_worker=0;
 };
-struct Violation {uint32_t counter=0;Phase phase=Phase::Outside;uint64_t frame=0,caller=0;bool caller_known=false;};
+// worker_only: only worker threads named a caller in that window. Their draws
+// run at their own timing, not in the game thread's phase, so the change is
+// no local-phase error; the ring keeps them as worker entries.
+struct Violation {uint32_t counter=0;Phase phase=Phase::Outside;uint64_t frame=0,caller=0;bool caller_known=false,live=false,worker_only=false;};
 struct Sample {Phase ended=Phase::Outside;std::vector<Violation> violations;std::vector<uint32_t> unreadable;};
 
 // Registered shared counters, sampled at every phase boundary. A change is
-// charged to the phase that just ended.
+// charged to the phase that just ended. local_errors counts local-phase
+// changes in a running world only.
 class Counters {
 public:
     static constexpr uint32_t max_width=64,capacity=32;
@@ -162,20 +197,37 @@ public:
         return uint32_t(items_.size()-1);
     }
     bool valid(uint32_t id,const void* owner)const{return id<items_.size()&&items_[id].active&&items_[id].owner==owner;}
-    void note_caller(uint32_t id,uint64_t caller){if(id<items_.size()){items_[id].caller=caller;items_[id].caller_fresh=true;}}
-    Sample sample(Phase ended,uint64_t frame,const Reader& read){
+    // Hooks call this before and after the write: a sample that runs between
+    // the two still finds the caller in the window that sees the change.
+    void note_caller(uint32_t id,uint64_t caller,bool main=true){
+        if(id>=items_.size())return;
+        auto& counter=items_[id];counter.caller=caller;counter.caller_fresh=true;counter.main_fresh=counter.main_fresh||main;
+    }
+    void begin_call(uint32_t id,uint64_t caller,bool main){
+        if(id>=items_.size())return;
+        note_caller(id,caller,main);++(main?items_[id].open_main:items_[id].open_worker);
+    }
+    void end_call(uint32_t id,uint64_t caller,bool main){
+        if(id>=items_.size())return;
+        note_caller(id,caller,main);auto& open=main?items_[id].open_main:items_[id].open_worker;if(open)--open;
+    }
+    Sample sample(Phase ended,uint64_t frame,bool live,const Reader& read){
         Sample out;out.ended=ended;
         std::vector<uint8_t> now;
         for(uint32_t i=0;i<items_.size();++i){
             auto& counter=items_[i];
             if(!counter.active)continue;
             now.resize(counter.width);
-            if(!read(counter.address,now.data(),counter.width)){++counter.read_failures;out.unreadable.push_back(i);counter.caller_fresh=false;continue;}
+            if(!read(counter.address,now.data(),counter.width)){++counter.read_failures;out.unreadable.push_back(i);reset_fresh(counter);continue;}
             if(now!=counter.last){
                 counter.last=now;++counter.changes[size_t(ended)];
-                if(local_only(ended)){++counter.local_errors;out.violations.push_back({i,ended,frame,counter.caller,counter.caller_fresh});}
+                if(local_only(ended)){
+                    const bool worker_only=counter.caller_fresh&&!counter.main_fresh;
+                    if(live&&!worker_only)++counter.local_errors;
+                    out.violations.push_back({i,ended,frame,counter.caller,counter.caller_fresh,live,worker_only});
+                }
             }
-            counter.caller_fresh=false;
+            reset_fresh(counter);
         }
         return out;
     }
@@ -197,6 +249,7 @@ public:
         return out;
     }
 private:
+    static void reset_fresh(Counter& counter){counter.caller_fresh=counter.open_main+counter.open_worker>0;counter.main_fresh=counter.open_main>0;}
     std::vector<Counter> items_;
 };
 
@@ -209,6 +262,7 @@ public:
     Phase phase()const{return phase_;}
     uint64_t frame()const{return frame_;}
     uint64_t step()const{return step_;}
+    bool live()const{return live_;}
     int32_t system()const{return system_;}
     const Systems& systems()const{return systems_;}
     const Ring& ring()const{return ring_;}
@@ -220,13 +274,16 @@ public:
         return out;
     }
     Sample enter(Phase next,const Reader& read){
-        auto out=counters.sample(phase_,frame_,read);
+        auto out=counters.sample(phase_,frame_,live_,read);
         phase_=next;if(next!=Phase::Systems)system_=-1;
         return out;
     }
     void set_system(int32_t index){system_=index;}
+    // Whether a world is loaded and running; read once per frame after begin_go,
+    // so the previous frame's last phase is charged with its own state.
+    void set_live(bool value){live_=value;}
     Entry stamp(bool main)const{
-        Entry entry;entry.frame=frame_;entry.step=step_;entry.main=main;
+        Entry entry;entry.frame=frame_;entry.step=step_;entry.main=main;entry.live=live_;
         entry.phase=main?phase_:Phase::Worker;entry.system=main?system_:-1;
         return entry;
     }
@@ -239,7 +296,7 @@ public:
         // A frame is complete when its first entry is still retained.
         uint64_t complete=0;
         if(!entries.empty())complete=ring_.overwritten()?entries.front().frame+1:entries.front().frame;
-        return {{"schema","mt2-tick-trace-v1"},{"reason",reason},{"frame",frame_},{"step",step_},{"phase",phase_name(phase_)},
+        return {{"schema","mt2-tick-trace-v1"},{"reason",reason},{"frame",frame_},{"step",step_},{"phase",phase_name(phase_)},{"live",live_},
             {"capacity",ring_.capacity()},{"retained",ring_.size()},{"overwritten",ring_.overwritten()},
             {"complete_from_frame",complete},{"systems",systems_.json()},{"systems_truncated",systems_.truncated},
             {"counters",counters.json()},{"entries",rows}};
@@ -251,5 +308,6 @@ private:
     uint64_t frame_=0,step_=0;
     uint32_t main_sequence_=0,worker_sequence_=0;
     int32_t system_=-1;
+    bool live_=false;
 };
 }

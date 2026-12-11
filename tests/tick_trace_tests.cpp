@@ -84,7 +84,7 @@ void check_counters(){
     need(rejects([&]{tracker.counters.add("test.null",0,4,&owner,reader);}),"null address rejected");
     need(rejects([&]{tracker.counters.add("test.gone",0x300,4,&owner,reader);}),"unreadable address rejected");
 
-    tracker.begin_go(9,game_systems(),reader);
+    tracker.begin_go(9,game_systems(),reader);tracker.set_live(true);
     store(0x100,2);
     auto sample=tracker.enter(t::Phase::Simulation,reader);
     need(sample.ended==t::Phase::Systems&&sample.violations.empty(),"Systems change is not a local error");
@@ -105,6 +105,32 @@ void check_counters(){
     const auto& counter=tracker.counters.items()[ids];
     need(counter.changes[size_t(t::Phase::Systems)]==1&&counter.changes[size_t(t::Phase::Simulation)]==1&&
         counter.changes[size_t(t::Phase::Ui)]==2&&counter.changes[size_t(t::Phase::Draw)]==1&&counter.local_errors==3,"per-phase deltas");
+    need(sample.violations[0].live,"running-world change is marked live");
+    // Title screen, menus and world creation: the change is noted, not counted.
+    tracker.set_live(false);tracker.enter(t::Phase::Ui,reader);store(0x100,7);
+    sample=tracker.enter(t::Phase::Outside,reader);
+    need(sample.violations.size()==1&&!sample.violations[0].live&&tracker.counters.items()[ids].local_errors==3&&
+        tracker.counters.items()[ids].changes[size_t(t::Phase::Ui)]==3,"change outside a running world is no local error");
+    need(!tracker.stamp(true).live,"entries carry the world state");
+    tracker.set_live(true);
+    // A worker-thread call during a game-thread Ui window is no local error.
+    tracker.enter(t::Phase::Ui,reader);tracker.counters.note_caller(ids,0x77,false);store(0x100,8);
+    sample=tracker.enter(t::Phase::Outside,reader);
+    need(sample.violations.size()==1&&sample.violations[0].worker_only&&sample.violations[0].caller==0x77&&
+        tracker.counters.items()[ids].local_errors==3,"worker-only change is not counted as a local error");
+    tracker.enter(t::Phase::Ui,reader);tracker.counters.note_caller(ids,0x77,false);tracker.counters.note_caller(ids,0x88,true);store(0x100,9);
+    sample=tracker.enter(t::Phase::Outside,reader);
+    need(sample.violations.size()==1&&!sample.violations[0].worker_only&&tracker.counters.items()[ids].local_errors==4,
+        "a game-thread call in the same window keeps the local error");
+    // A worker call that spans a phase boundary writes after the sample; the next window still knows its caller.
+    tracker.enter(t::Phase::Ui,reader);tracker.counters.begin_call(ids,0x55,false);
+    sample=tracker.enter(t::Phase::Outside,reader);need(sample.violations.empty(),"no change before the in-flight write");
+    tracker.enter(t::Phase::Ui,reader);store(0x100,10);
+    sample=tracker.enter(t::Phase::Outside,reader);
+    need(sample.violations.size()==1&&sample.violations[0].caller_known&&sample.violations[0].worker_only&&sample.violations[0].caller==0x55&&
+        tracker.counters.items()[ids].local_errors==4,"an in-flight call keeps its caller across a phase boundary");
+    tracker.counters.end_call(ids,0x55,false);tracker.enter(t::Phase::Ui,reader);
+    need(!tracker.counters.items()[ids].caller_fresh&&!tracker.counters.items()[ids].open_worker,"a returned call no longer marks later windows");
     memory.erase(0x100);
     sample=tracker.enter(t::Phase::Systems,reader);
     need(sample.unreadable==std::vector<uint32_t>{ids}&&tracker.counters.items()[ids].read_failures==1,"unreadable counter is reported");
@@ -130,28 +156,41 @@ void check_dump(){
     t::Tracker tracker(3);
     tracker.counters.add("game.default_rng",0x100,4,nullptr,reader);
     for(uint64_t frame=1;frame<=2;++frame){
-        tracker.begin_go(40+frame,game_systems(),reader);
+        tracker.begin_go(40+frame,game_systems(),reader);tracker.set_live(true);
         auto entry=tracker.stamp(true);entry.helper=0xa068a0;entry.caller=0x1700aa;entry.state={1,2,3,4};entry.extra=5;tracker.push(entry);
         auto worker=tracker.stamp(false);worker.helper=0xa06600;tracker.push(worker);
         tracker.enter(t::Phase::Ui,reader);store(0x100,uint32_t(frame+1));
-        tracker.push(tracker.stamp(true));
+        auto seed=tracker.stamp(true);seed.kind=t::Kind::Seed;seed.helper=0xa06770;tracker.push(seed);
         tracker.enter(t::Phase::Outside,reader);
     }
     const auto out=tracker.dump("request");
-    need(out.at("schema")=="mt2-tick-trace-v1"&&out.at("reason")=="request"&&out.at("frame")==2&&out.at("step")==42,"dump header");
+    need(out.at("schema")=="mt2-tick-trace-v1"&&out.at("reason")=="request"&&out.at("frame")==2&&out.at("step")==42&&out.at("live")==true,"dump header");
     need(out.at("retained")==3&&out.at("overwritten")==3&&out.at("complete_from_frame")==3,"overwritten first frame is not complete");
     const auto& entries=out.at("entries");
     need(entries.size()==3&&entries[0].at("frame")==2&&entries[0].at("phase")=="systems"&&entries[0].at("sequence")==0&&
-        entries[0].at("caller_rva")==0x1700aa&&entries[0].at("state")==t::Json::array({1,2,3,4})&&entries[0].at("extra")==5,"main draw entry");
+        entries[0].at("caller_rva")==0x1700aa&&entries[0].at("state")==t::Json::array({1,2,3,4})&&entries[0].at("extra")==5&&
+        entries[0].at("kind")=="draw"&&entries[0].at("live")==true,"main draw entry");
     need(entries[1].at("phase")=="worker"&&entries[1].at("main")==false&&entries[1].at("sequence")==0,"worker entries count on their own");
-    need(entries[2].at("phase")=="ui"&&entries[2].at("sequence")==1,"main sequence skips worker entries");
+    need(entries[2].at("phase")=="ui"&&entries[2].at("sequence")==1&&entries[2].at("kind")=="seed"&&entries[2].at("helper")==0xa06770,
+        "seed entry; main sequence skips worker entries");
     const auto& counter=out.at("counters").at(0);
     need(counter.at("name")=="game.default_rng"&&counter.at("changes").at("ui")==2&&counter.at("local_errors")==2,"counter deltas in dump");
     need(out.at("systems").size()==4&&out.at("systems")[2]==0xa413b0,"dump names the system array");
 }
+void check_cost(){
+    t::Cost cost;
+    need(cost.json(1000000).at("share")==0.0&&cost.json(1000000).at("trace_mean_us")==0.0,"empty cost");
+    cost.add(10,1000,4,1);cost.add(30,1000,6,3);
+    const auto out=cost.json(1000000);
+    need(out.at("frames")==2&&out.at("trace_mean_us")==20.0&&out.at("trace_max_us")==30.0&&out.at("frame_mean_us")==1000.0&&out.at("share")==0.02,
+        "cost in microseconds and share of the frame");
+    need(out.at("entries_mean")==5.0&&out.at("walks_mean")==2.0,"entries and stack walks per frame");
+    need(cost.json(0).at("trace_mean_us")==0.0,"unknown counter frequency reports zero time");
+    need(std::string(t::kind_name(t::Kind::Seed))=="seed"&&std::string(t::kind_name(t::Kind::Observe))=="observe","kind names");
+}
 }
 
 int main()try{
-    check_phases();check_sites();check_systems();check_counters();check_ring();check_dump();
+    check_phases();check_sites();check_systems();check_counters();check_ring();check_dump();check_cost();
     std::cout<<checks<<" tick anatomy, counter register and trace ring checks passed\n";return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<"\n";return 1;}

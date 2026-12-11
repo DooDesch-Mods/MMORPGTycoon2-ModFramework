@@ -11,7 +11,8 @@ extern "C" {
 #define MT2FW_MT2_TRACE_PATH_BYTES 520u
 
 /* Phase of the game thread inside one original coreGame::Go. A registered
-   counter that changes during UI, DRAW or PRESENT is logged as a local error. */
+   counter that changes during UI, DRAW or PRESENT while a world is loaded and
+   running is logged and counted as a local error; elsewhere it is noted. */
 typedef enum MT2FW_MT2_TracePhase {
     MT2FW_MT2_TRACE_OUTSIDE=0,
     MT2FW_MT2_TRACE_SYSTEMS=1,

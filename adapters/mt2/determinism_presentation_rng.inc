@@ -172,7 +172,9 @@ core::Selection select_digital(uintptr_t helper,uintptr_t caller,void* source){
 void verify_callers(){
     verify(0x823800,1056,"691c6c37dd91e81a65cc345bb1bff9ceec3a1b161c5eb5c3949757eed1c90bc2");
     verify(0x8496d0,336,"1d769709877af7bc542c2a940cca47628aa5e4ad056516e47a2eedac197fc99d");
-    verify(0xa06510,240,"bc363d294fbe60db8a6d564e9adeea6187051b306efa10c8b88064155fe8da1c");
+    // After rng_trace hooks the seed functions, its install has verified the
+    // original bytes and the Framework hook owns the entry of Seed.
+    if(!rng_trace::seeds_installed)verify(0xa06510,240,"bc363d294fbe60db8a6d564e9adeea6187051b306efa10c8b88064155fe8da1c");
 }
 __declspec(noinline) float get_float(void* source,float limit){
     const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
