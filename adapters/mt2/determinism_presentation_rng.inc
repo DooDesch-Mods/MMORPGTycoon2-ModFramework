@@ -54,6 +54,9 @@ thread_local core::Local character_jump_local;
 core::Counters character_jump_count;
 bool character_jump_installed=false;
 
+core::LoadRule load_rule;
+bool load_rule_installed=false;
+
 std::mutex failure_mutex;
 std::string failure;
 std::mutex building_widget_failure_mutex;
@@ -91,6 +94,14 @@ void verify_digital(){
     verify(0x16f8f0,240,"2612d82a8f6620a8d2e84360783e51d124dcdc71b9a9a76c370c726b6b02997d");
     verify(0x169020,112,"4661bcdd9ba9ff1fe6c65f85621c52cf2d77e9aecee824bfa4ea9e8c6f44a81f");
     verify(0x16fea0,1297,"4afc10b4f638c09826af984a0f8719baefe301c9bf8d80a4631fe4e6e7cec375");
+}
+core::Selection select_load(uintptr_t helper,uintptr_t caller,void* source){
+    if(!load_rule_installed||!load_rule.active())return {source};
+    const auto caller_rva=caller>=image?caller-image:caller;
+    auto* stream=load_rule.select(GetCurrentThreadId(),helper,caller_rva,source,reinterpret_cast<void*>(image+0x1c557a0),
+        [](void* target,uint64_t seed){original_seed(target,seed);});
+    if(!stream)return {source};
+    return {&stream->random,&stream->count};
 }
 core::Selection select_digital(uintptr_t helper,uintptr_t caller,void* source){
     const auto caller_rva=caller>=image?caller-image:0;
@@ -140,7 +151,7 @@ core::Selection select_digital(uintptr_t helper,uintptr_t caller,void* source){
             [](void* target,uint64_t seed){original_seed(target,seed);});
     }
     const auto index=caller>=image?core::digital_site(helper,caller-image):core::digital_site_count;
-    if(!digital_enabled||!armed.load(std::memory_order_acquire)||index==core::digital_site_count)return {source};
+    if(!digital_enabled||!armed.load(std::memory_order_acquire)||index==core::digital_site_count)return select_load(helper,caller,source);
     auto& count=digital_counts[index];++count.matched;
     if(reinterpret_cast<uintptr_t>(source)!=image+0x1c557a0){++count.nondefault;return {source};}
     try{
@@ -226,8 +237,10 @@ void install(const Json& config){
         verify(0x288f0,16,"cdad0737793e845c4cfac4b6dfbf1144119d7cd8d3fa915dbb8fe1cd93be6142");
         verify(0x3a4e50,6816,"2c83236299d0f9f98cda64d612d4ddf02d3aab8b8543e25b6744c2628e56cfc5");
         character_jump_installed=true;
+        // The traced helpers see every Default draw, so the load rule needs them.
+        load_rule_installed=true;
     }
-    if(digital_enabled||puppet_installed||scenery_pattern_installed||character_jump_installed||building_widget_installed)rng_trace::select_source=&select_digital;
+    if(digital_enabled||puppet_installed||scenery_pattern_installed||character_jump_installed||building_widget_installed||load_rule_installed)rng_trace::select_source=&select_digital;
     installed=true;
 }
 void arm(){
@@ -239,7 +252,31 @@ void arm(){
     generation.fetch_add(1,std::memory_order_release);
     armed.store(true,std::memory_order_release);
 }
-void cancel(){armed.store(false,std::memory_order_release);}
+Json load_rule_rows(){
+    Json rows=Json::array();
+    const auto row=[&](const core::LoadStream& stream,bool overflow){rows.push_back({{"helper_rva",stream.helper},{"return_rva",stream.caller},
+        {"overflow",overflow},{"attempted",stream.count.attempted.load()},{"completed",stream.count.completed.load()}});};
+    for(size_t i=0;i<load_rule.used;++i)row(load_rule.streams[i],false);
+    if(load_rule.overflow.count.attempted.load())row(load_rule.overflow,true);
+    return rows;
+}
+// Opens the load window after arm(). The caller is the main thread.
+void begin_load(){
+    if(!load_rule_installed)return;
+    if(!armed.load(std::memory_order_acquire))throw std::runtime_error("Load RNG rule requires armed presentation sources");
+    load_rule.begin(GetCurrentThreadId());
+    runtime->log("steps","info","Load RNG rule active: main-thread Default draws use local streams until the bootstrap hold");
+}
+// Closes the load window and reports which main-thread callers it moved.
+void end_load(){
+    if(!load_rule.active())return;
+    load_rule.end();
+    uint64_t draws=0;for(size_t i=0;i<load_rule.used;++i)draws+=load_rule.streams[i].count.attempted.load();
+    draws+=load_rule.overflow.count.attempted.load();
+    runtime->log("steps",load_rule.overflow_draws?"warn":"info","Load RNG rule closed: draws="+std::to_string(draws)+
+        " pairs="+std::to_string(load_rule.used)+" overflow_draws="+std::to_string(load_rule.overflow_draws)+" rows="+load_rule_rows().dump());
+}
+void cancel(){end_load();armed.store(false,std::memory_order_release);}
 void check_building_widget(){
     {std::lock_guard lock(building_widget_failure_mutex);if(!building_widget_failure.empty())throw std::runtime_error(building_widget_failure);}
     if(building_widget_count.attempted.load()!=building_widget_count.completed.load())
@@ -258,6 +295,7 @@ void check(){
         throw std::runtime_error("Digital RNG call has no confirmed completion; no replay");
     for(const auto& c:counts)if(c.attempted.load()!=c.completed.load())
         throw std::runtime_error("Presentation RNG call has no confirmed completion; no replay");
+    if(!load_rule.complete())throw std::runtime_error("Load RNG call has no confirmed completion; no replay");
 }
 Json status(){
     Json rows=Json::array();
@@ -281,7 +319,8 @@ Json status(){
         {"nondefault",building_widget_count.nondefault.load()},{"initialized",building_widget_count.initialized.load()},
         {"attempted",building_widget_count.attempted.load()},{"completed",building_widget_count.completed.load()}});
     std::string cause;{std::lock_guard lock(failure_mutex);cause=failure;}
-    return {{"installed",installed},{"armed",armed.load()},{"generation",generation.load()},{"error",cause},
+    const Json load={{"installed",load_rule_installed},{"active",load_rule.active()},{"overflow_draws",load_rule.overflow_draws},{"streams",load_rule_rows()}};
+    return {{"installed",installed},{"load_rule",load},{"armed",armed.load()},{"generation",generation.load()},{"error",cause},
         {"digital_enabled",digital_enabled},{"blueprint_puppet_installed",puppet_installed},{"scenery_pattern_installed",scenery_pattern_installed},{"character_jump_installed",character_jump_installed},{"scope","two exact Character jump animation calls; exact Scenery pattern Perlin constructor; exact Blueprint Puppet constructor; two shader constructors; optional seventeen exact visual line/dot/block/camera-target/transition-spin calls in nine functions"},{"sites",rows}};
 }
 }

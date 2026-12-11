@@ -133,6 +133,60 @@ inline unsigned digital_site(uintptr_t helper,uintptr_t caller) noexcept {
     if(helper==0xa068a0&&caller==0x1700aa)return 16;
     return digital_site_count;
 }
+// During world load the loading thread keeps the shared Default source, and
+// main-thread draws from Default move to local streams. Each exact
+// helper/return pair gets its own stream seeded from its RVAs, so a caller
+// whose draw count depends on frame timing cannot shift another caller's
+// values. Exact digital sites and scoped families keep their own sources.
+struct LoadStream {
+    uintptr_t helper=0,caller=0;
+    RandomState random;
+    Counters count;
+};
+struct LoadRule {
+    static constexpr size_t capacity=64;
+    static constexpr uint64_t seed=0x4d54324c4f4144;
+    std::array<LoadStream,capacity> streams{};
+    // Pairs beyond the capacity share this stream and are reported.
+    LoadStream overflow;
+    size_t used=0;
+    uint64_t overflow_draws=0;
+    std::atomic<uint64_t> main_thread{0};
+    bool active() const noexcept {return main_thread.load(std::memory_order_acquire)!=0;}
+    static uint64_t stream_seed(uintptr_t helper,uintptr_t caller) noexcept {return seed^(uint64_t(helper)<<32)^uint64_t(caller);}
+    void begin(uint64_t thread){
+        if(!thread)throw std::runtime_error("Load RNG rule requires the main thread");
+        if(active())throw std::runtime_error("Load RNG rule is already active");
+        for(size_t i=0;i<used;++i)reset(streams[i]);
+        reset(overflow);used=0;overflow_draws=0;
+        main_thread.store(thread,std::memory_order_release);
+    }
+    void end() noexcept {main_thread.store(0,std::memory_order_release);}
+    // Returns the local stream for a main-thread Default draw, else null.
+    // Only the main thread passes the thread check, so the table has one writer.
+    template<class Initialize>
+    LoadStream* select(uint64_t current_thread,uintptr_t helper,uintptr_t caller,const void* source,const void* expected,Initialize&& initialize){
+        const auto main=main_thread.load(std::memory_order_acquire);
+        if(!main||current_thread!=main||source!=expected)return nullptr;
+        LoadStream* stream=nullptr;
+        for(size_t i=0;i<used&&!stream;++i)if(streams[i].helper==helper&&streams[i].caller==caller)stream=&streams[i];
+        if(!stream&&used<capacity){stream=&streams[used++];stream->helper=helper;stream->caller=caller;}
+        if(!stream){stream=&overflow;++overflow_draws;}
+        if(!stream->count.initialized.load()){
+            initialize(&stream->random,stream==&overflow?seed:stream_seed(helper,caller));++stream->count.initialized;
+        }
+        ++stream->count.matched;++stream->count.attempted;return stream;
+    }
+    bool complete() const noexcept {
+        for(size_t i=0;i<used;++i)if(streams[i].count.attempted.load()!=streams[i].count.completed.load())return false;
+        return overflow.count.attempted.load()==overflow.count.completed.load();
+    }
+private:
+    static void reset(LoadStream& stream) noexcept {
+        stream.helper=stream.caller=0;stream.random={};
+        for(auto* value:{&stream.count.matched,&stream.count.nondefault,&stream.count.initialized,&stream.count.attempted,&stream.count.completed})value->store(0);
+    }
+};
 // The original algorithm receives a separate object only at the two shader calls.
 // A failed invocation is never repeated on the gameplay source.
 template<class Initialize,class Original>
