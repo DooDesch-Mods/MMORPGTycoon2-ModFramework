@@ -112,9 +112,9 @@ admission. Do not probe another loader or guess a compatible layout.
 | `activate` | Enter the held session after real bootstrap, matching snapshot identity and peer agreement. |
 | `read` | Copy the local receipt without running native work or repairing state. |
 | `unbind` | Retire callbacks. Keep callback and user storage alive while the result is `BUSY`. |
-| `preflight_exit` | Check admission for a fresh explicit exit. The check does not quit. |
+| `preflight_exit` | Check admission for a fresh explicit exit. The check does not quit. After a failure it also admits the process end. |
 | `snapshot` | Prepare, capture, complete and publish an ordered Save through separate acknowledged operations. |
-| `exit_save` | Retain the matching Quit Save intent or terminal/reload retirement scope. It does not call original Quit. |
+| `exit_save` | Retain the matching Quit Save intent or terminal/reload retirement scope. It does not call original Quit. A terminal exit that cannot reach the title ends the process. |
 
 Callbacks must be synchronous and nonblocking. Preserve the exact owner,
 provider token, session, thread, lease, world epoch, tick and invocation. A
@@ -142,6 +142,19 @@ without borrowing `Next`, advancing simulation or clearing the failed snapshot.
 Terminal retirement refuses an incomplete native async writer. A completed
 capture owner can be retired through the admitted terminal path before the
 original Quit queues its separate autosave.
+
+Every failure has a class, and the class decides the exit:
+
+| Class | Meaning | Exit |
+| --- | --- | --- |
+| No effect | Rejected before any original ran. | Original Quit to the title. |
+| Diverged, quiet | The original returned and the workers are held again, but a proof or later check failed. | Original Quit to the title. |
+| Natively torn | The original raised, the hold is not confirmed or a native mutation is uncertain. | Clean process end. |
+
+The title exit also needs the idle held world that a healthy Quit needs. When
+that world is missing, the terminal Leave ends the process instead. The process
+end waits for a native save that is still writing. Closing the game window ends
+the process in every failed state.
 
 Framework shutdown keeps the native services alive through plugin retirement.
 Native callback storage remains retained while callbacks or unknown outcomes

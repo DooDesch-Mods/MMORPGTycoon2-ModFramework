@@ -13,6 +13,35 @@ bool uuid(const char* value){
     return end&&end!=value&&std::all_of(value,end,[](unsigned char c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_';});
 }
 }
+StepFailureClass classify_step_failure(const StepFailureEvidence& value){
+    if(!value.failed)return StepFailureClass::None;
+    if(value.native_uncertain||(value.original_attempted&&!value.original_returned))return StepFailureClass::NativeTorn;
+    // A returned original is quiet only after the workers are held again.
+    if(value.original_attempted)return value.workers_held?StepFailureClass::DivergedQuiescent:StepFailureClass::NativeTorn;
+    return StepFailureClass::NoEffect;
+}
+StepExitRoute step_exit_route(StepFailureClass value,bool title_ready){
+    if(value==StepFailureClass::None)return StepExitRoute::Ordinary;
+    if(value==StepFailureClass::NativeTorn||!title_ready)return StepExitRoute::ProcessEnd;
+    return StepExitRoute::Title;
+}
+const char* step_failure_name(StepFailureClass value){
+    switch(value){
+    case StepFailureClass::None:return "none";
+    case StepFailureClass::NoEffect:return "no-effect";
+    case StepFailureClass::DivergedQuiescent:return "diverged-quiescent";
+    case StepFailureClass::NativeTorn:return "native-torn";
+    }
+    return "unknown";
+}
+const char* step_exit_route_name(StepExitRoute value){
+    switch(value){
+    case StepExitRoute::Ordinary:return "ordinary";
+    case StepExitRoute::Title:return "title";
+    case StepExitRoute::ProcessEnd:return "process-end";
+    }
+    return "unknown";
+}
 NativeStepKernel::NativeStepKernel(const MT2FW_Host* owner,Inspect inspect,Advance advance,Thread thread)
     :owner_(owner),inspect_(std::move(inspect)),advance_(std::move(advance)),thread_(std::move(thread)){
     require(owner_&&inspect_&&advance_&&thread_,"Native step driver is incomplete");

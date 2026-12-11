@@ -46,7 +46,7 @@ struct Test {
     uint64_t thread=101;
     bool exited=false;
     bool route_ok=true,throw_go=false,throw_finish=false,throw_pause=false,fail_restore=false,
-        omit_timer=false,omit_update=false,duplicate_timer=false,wrong_caller=false,done=false;
+        omit_timer=false,omit_update=false,duplicate_timer=false,wrong_caller=false,done=false,break_postproof=false;
     unsigned go_count=0,timer_count=0,finish_count=0,pause_count=0;
     template<class T>void put(uintptr_t at,T value){const auto* bytes=reinterpret_cast<const unsigned char*>(&value);for(size_t i=0;i<sizeof(T);++i)memory[at+i]=bytes[i];}
     template<class T>T get(uintptr_t at){T value{};auto* bytes=reinterpret_cast<unsigned char*>(&value);for(size_t i=0;i<sizeof(T);++i){auto p=memory.find(at+i);if(p==memory.end())throw std::runtime_error("test missing memory");bytes[i]=p->second;}return value;}
@@ -85,6 +85,8 @@ struct Test {
                 check(get<uint32_t>(game+0x1c)==MT2FW_MT2_STEP_FIXED_DT_BITS,"Remaining original frame sees fixed dt");}
             if(throw_go)throw std::runtime_error("original-go-failed");
             if(!omit_update)driver->after_update(p);
+            // The post-proof after the restored hold reads this witness again.
+            if(break_postproof)observed.witness.fill(0);
         };
         if(c_proof)backend.bootstrap=[this](StepNativeObservation& out){out.resume_workers=observed.resume_workers;out.witness=observed.witness;return true;};
         if(c_proof)driver=std::make_unique<NativeStepDriver>(std::move(backend));
@@ -110,6 +112,23 @@ struct Test {
 };
 }
 int main(){try{
+    {using C=StepFailureClass;using R=StepExitRoute;
+        check(classify_step_failure({})==C::None,"no failure was classified");
+        check(classify_step_failure({true})==C::NoEffect,"rejection before any original was not no-effect");
+        check(classify_step_failure({true,false,false,true})==C::NoEffect,"held rejection before any original was not no-effect");
+        check(classify_step_failure({true,true,false,true})==C::NativeTorn,"unreturned original was not torn");
+        check(classify_step_failure({true,true,true,true})==C::DivergedQuiescent,"returned original with held workers was not quiet");
+        check(classify_step_failure({true,true,true,false})==C::NativeTorn,"returned original without a hold was not torn");
+        check(classify_step_failure({true,false,false,true,true})==C::NativeTorn,"uncertain native mutation was not torn");
+        check(worst_step_failure(C::NoEffect,C::DivergedQuiescent)==C::DivergedQuiescent&&
+            worst_step_failure(C::NativeTorn,C::NoEffect)==C::NativeTorn&&worst_step_failure(C::None,C::None)==C::None,"most severe class did not win");
+        check(step_exit_route(C::None,false)==R::Ordinary&&step_exit_route(C::None,true)==R::Ordinary,"healthy session left the ordinary Quit");
+        for(auto kind:{C::NoEffect,C::DivergedQuiescent}){
+            check(step_exit_route(kind,true)==R::Title,"quiet failure in an idle held world lost the title exit");
+            check(step_exit_route(kind,false)==R::ProcessEnd,"quiet failure without an idle held world had no exit");}
+        check(step_exit_route(C::NativeTorn,true)==R::ProcessEnd&&step_exit_route(C::NativeTorn,false)==R::ProcessEnd,"torn failure ran the original Quit");
+        check(std::string(step_failure_name(C::DivergedQuiescent))=="diverged-quiescent"&&std::string(step_exit_route_name(R::ProcessEnd))=="process-end","failure or route names differ");
+    }
     {namespace poll=mt2fw::mt2::poll_delay;constexpr uintptr_t image=0x100000000;uint32_t observed=0;unsigned calls=0;
         auto original=[&](uint32_t duration){observed=duration;++calls;};
         poll::invoke(100,image+0x52d20d,101,image,original);check(observed==100,"unarmed polling changed duration");
@@ -190,20 +209,30 @@ int main(){try{
         check(!t.driver->inspect(t.observed.identity.owner,t.spec()).bootstrap,"Missing or stale actual bootstrap rejects activation");}
     {Test t;t.freeze();t.thread=102;check(!t.driver->inspect(t.observed.identity.owner,t.spec()).context,"Different thread rejected");}
     {Test t;t.freeze();auto s=t.spec();s.session_provider_token=10;check(!t.driver->inspect(t.observed.identity.owner,s).context,"StepSpec cannot select another token");}
-    {Test t;t.freeze();t.route_ok=false;check(raises([&]{t.advance();},"actual-route-changed")&&t.go_count==0,"Changed route prevents original entry");}
-    for(int failure=0;failure<7;++failure){Test t;t.freeze();std::string cause;
+    {Test t;t.freeze();t.route_ok=false;check(raises([&]{t.advance();},"actual-route-changed")&&t.go_count==0,"Changed route prevents original entry");
+        check(!t.driver->failed()&&t.driver->failure_class()==StepFailureClass::None,"pre-proof rejection recorded a driver failure");}
+    for(int failure=0;failure<7;++failure){Test t;t.freeze();std::string cause;auto expected=StepFailureClass::NativeTorn;
         switch(failure){case 0:t.throw_go=true;cause="original-go-failed";break;case 1:t.throw_finish=true;cause="finish-failed";break;
             case 2:t.wrong_caller=true;cause="Timer caller/count";break;case 3:t.duplicate_timer=true;cause="Timer caller/count";break;
-            case 4:t.omit_timer=true;cause="proof is incomplete";break;case 5:t.omit_update=true;cause="proof is incomplete";break;
+            case 4:t.omit_timer=true;cause="proof is incomplete";expected=StepFailureClass::DivergedQuiescent;break;
+            case 5:t.omit_update=true;cause="proof is incomplete";expected=StepFailureClass::DivergedQuiescent;break;
             case 6:t.throw_pause=true;cause="pause-failed";break;}
         check(raises([&]{t.advance();},cause),"Native failure retains original cause");check(t.driver->failed()&&t.go_count==1&&t.pause_count==1,"Failure pauses once without replay");
+        check(t.driver->failure_class()==expected,"Driver failure class differs from its receipt evidence");
         check(raises([&]{t.advance();},"failed result")&&t.go_count==1,"Failed driver cannot retry original");
         check(t.receipt.original_attempted==1,"Failure retains actual attempt bit");
         if(failure==6)check(t.receipt.original_returned==1&&t.receipt.workers_held==0,"Failed pause retains returned original and unknown hold");
         if(failure==0||failure==1||failure==2||failure==3)check(t.receipt.original_returned==0,"Unreturned original never claims completion");
     }
     {Test t;t.freeze();t.throw_go=t.throw_pause=true;check(raises([&]{t.advance();},"original-go-failed; held restoration failed: pause-failed"),"Cleanup failure preserves both native causes");}
-    {Test t;t.freeze();t.fail_restore=true;check(raises([&]{t.advance();},"restore-write")&&t.pause_count==1&&t.receipt.workers_held==0,"Failed dt restore never repeats Pause or claims complete hold");}
+    {Test t;t.freeze();t.fail_restore=true;check(raises([&]{t.advance();},"restore-write")&&t.pause_count==1&&t.receipt.workers_held==0,"Failed dt restore never repeats Pause or claims complete hold");
+        check(t.driver->failure_class()==StepFailureClass::NativeTorn,"Returned original without a restored hold was not torn");}
+    {Test t;t.freeze();t.break_postproof=true;check(raises([&]{t.advance();},"bootstrap witness"),"Post-proof failure lost its cause");
+        check(t.receipt.original_attempted==1&&t.receipt.original_returned==1&&t.receipt.workers_held==1&&t.pause_count==1,"Post-proof failure changed the returned held receipt");
+        check(t.driver->failure_class()==StepFailureClass::DivergedQuiescent,"Post-proof failure after a held original was not quiet");
+        check(raises([&]{t.driver->reset_after_world_exit();},"verified exited world")&&t.driver->failed(),"Failed driver reset without native exit");
+        t.exited=true;t.driver->reset_after_world_exit();
+        check(!t.driver->failed()&&t.driver->failure_class()==StepFailureClass::None&&!t.driver->frozen(),"Verified world exit kept the failure class");}
     {Test t;t.freeze();t.observed.resume_workers=false;check(raises([&]{t.advance();},"running Task scheduler")&&t.go_count==0,"Original prior-paused state is not silently resumed");}
     {Test t;t.freeze();t.driver->timer_update(reinterpret_cast<void*>(Test::timer),0.5f,0);
         check(t.timer_count==1&&t.get<uint32_t>(Test::game+0x1c)==0x3f000000,"Passive Timer remains original");}

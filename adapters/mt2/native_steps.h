@@ -5,6 +5,24 @@
 #include <string>
 
 namespace mt2fw::mt2 {
+// A failed step keeps one class, and the class decides which exit stays open.
+// NoEffect: no original ran. DivergedQuiescent: the original returned and the
+// workers are held again, but a proof or later check failed. NativeTorn: the
+// original raised, the hold is not confirmed or a native mutation is uncertain.
+enum class StepFailureClass:uint8_t {None,NoEffect,DivergedQuiescent,NativeTorn};
+struct StepFailureEvidence {
+    bool failed=false,original_attempted=false,original_returned=false,workers_held=false,native_uncertain=false;
+};
+StepFailureClass classify_step_failure(const StepFailureEvidence&);
+// Several registers can record one failure; the most severe class wins.
+constexpr StepFailureClass worst_step_failure(StepFailureClass a,StepFailureClass b){return a>b?a:b;}
+// Ordinary: no failure, the healthy Quit rules apply. Title: the original Quit
+// returns the quiet held world to the title. ProcessEnd: the process ends.
+enum class StepExitRoute:uint8_t {Ordinary,Title,ProcessEnd};
+StepExitRoute step_exit_route(StepFailureClass,bool title_ready);
+const char* step_failure_name(StepFailureClass);
+const char* step_exit_route_name(StepExitRoute);
+
 // Framework-owned driver inputs. Plugins cannot supply these through the C API.
 class NativeStepKernel {
 public:
