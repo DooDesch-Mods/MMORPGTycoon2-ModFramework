@@ -23,6 +23,8 @@ using Control=mt2::determinism::Gate;
 Control control;
 // The private lab frame shares this driver's modules, state and Go hook.
 namespace lab {bool enabled();void go(void*);}
+// The one coreGame::Go hook replacement, defined after the lab frame.
+void go_entry(void*);
 void require(bool value,const std::string& cause){if(!value)throw std::runtime_error(cause);}
 template<class T>T read(uintptr_t address){
     T value{};SIZE_T copied=0;
@@ -404,10 +406,6 @@ void configure(){
 }
 #include "native_step_rng_diagnostic.inc"
 #include "native_step_checkpoint.inc"
-void go(void*);
-// The one coreGame::Go entry: the private lab frame while the lab is
-// installed, else the production frame.
-void go_entry(void* game){if(lab::enabled()){lab::go(game);return;}go(game);}
 void go(void* game){
     if(!failure.empty()){terminal_hold(game);return;}
     if(!driver||!driver->frozen()){original_go(game);return;}
@@ -476,4 +474,6 @@ void install(const fs::path& game){
     hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go_entry),reinterpret_cast<void**>(&original_go));installed=true;
 }
 #include "determinism_native.inc"
+// The private lab frame while the lab is installed, else the production frame.
+void go_entry(void* game){if(lab::enabled()){lab::go(game);return;}go(game);}
 }
