@@ -14,9 +14,9 @@ mt2::NativeStepDriver* driver=nullptr;
 MT2FW_MT2_StepReceipt lifecycle{sizeof(lifecycle)};
 mt2::StepNativeObservation bootstrap;
 std::array<uint64_t,4> seeded_words{};
-std::string failure;
-// Class of the runtime failure; the driver and the kernel keep their own.
+// Class of the runtime failure below; the driver and the kernel keep their own.
 mt2::StepFailureClass failure_class=mt2::StepFailureClass::None;
+std::string failure;
 struct Control {
     using Phase=mt2::determinism::Gate::Phase;
     Phase phase=Phase::Passive;
