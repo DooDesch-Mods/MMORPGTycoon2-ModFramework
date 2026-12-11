@@ -4,7 +4,10 @@ namespace step_runtime {
 namespace native=mt2fw::game::native;
 using Go=void(*)(void*);
 using Seed=void(*)(void*,uint64_t);
-Go original_go=nullptr,original_pause=nullptr,original_resume=nullptr;
+// native_go is the hook trampoline. Every caller runs the original Go through
+// traced_go, which opens the tick anatomy frame around it.
+void traced_go(void*);
+Go native_go=nullptr,original_go=&traced_go,original_pause=nullptr,original_resume=nullptr;
 Seed original_seed=nullptr;
 uintptr_t image=0,owner=0,held_tasks=0;
 DWORD thread=0;
@@ -41,6 +44,8 @@ template<class T>void write(uintptr_t address,const T& value){
 uint64_t rva(uintptr_t value){require(value>=image&&value-image<0x2000000,"Step native address lies outside pinned image");return value-image;}
 uint32_t bits(float value){return std::bit_cast<uint32_t>(value);}
 bool building_widget_owner(const void*,std::string&);
+#include "native_tick_trace.inc"
+void traced_go(void* game){trace::GoScope frame(game);native_go(game);}
 // These helpers install accepted caller-filtered presentation routing. Tracing
 // is never started by the production lifecycle.
 #include "determinism_rng_trace.inc"
@@ -258,7 +263,8 @@ void certify(const mt2::StepNativeObservation& observed){
     lifecycle.world_epoch=observed.world_epoch;lifecycle.bootstrap_held=1;lifecycle.bootstrap_coverage=MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS;
     std::copy(bootstrap.witness.begin(),bootstrap.witness.end(),lifecycle.initial_witness_sha256);publish();
 }
-void before_step(const MT2FW_MT2_StepBoundary&){
+void before_step(const MT2FW_MT2_StepBoundary& frame){
+    trace::pending_step=frame.tick;
     snapshot_prepare::before_step();
     held();control.phase=Control::Phase::Stepping;control.entered=true;
     timer_step::frame.game=owner;timer_step::frame.active=true;++timer_step::frame.entered;
@@ -272,6 +278,7 @@ void after_update(void* game){
 }
 __declspec(noinline) void timer(void* receiver,float incoming){
     const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    trace::SystemScope timer_system;
     if(driver&&control.phase==Control::Phase::Stepping)driver->timer_update(receiver,incoming,caller);
     else timer_step::update_call(receiver,incoming,caller);
 }
@@ -408,7 +415,9 @@ void configure(){
     require(engine_thread&&engine_thread==GetCurrentThreadId(),"Step configuration requires actual bound game thread");thread=engine_thread;
     configuration_attempted=true;
     auto backend=mt2::make_native_step_backend(image,executable,*native_routes,
-        {original_go,timer_step::original_update,reinterpret_cast<void*>(&go_entry),reinterpret_cast<void*>(&timer)},before_step);
+        {native_go,timer_step::original_update,reinterpret_cast<void*>(&go_entry),reinterpret_cast<void*>(&timer)},before_step);
+    // The route proof keeps the trampoline; the driver calls Go through the trace.
+    backend.original_go=[](void* game){traced_go(game);};
     snapshot_prepare::install();clock_pause::install();async_save::install();client_periodic_ui::install();
     polling_delay::install();
     const auto native_finish=backend.finish_all;
@@ -468,14 +477,18 @@ void go(void* game){
         // A fully activated world first observes transport at its held boundary.
         // The normal source may require live membership and must run afterward.
         if(lifecycle.bootstrap_held&&receipt.phase==MT2FW_MT2_STEP_HELD){
-            native_steps->boundary();checkpoint(native_steps->snapshot());present();outer_entered=false;return;
+            {trace::Mark command(trace::Phase::Command);native_steps->boundary();}
+            checkpoint(native_steps->snapshot());present();outer_entered=false;return;
         }
         auto observed=driver->observation();
         if(!lifecycle.seed_attempted){seed(observed);native_steps->maintenance();outer_entered=false;present();return;}
         require(lifecycle.seed_returned==1,"Step seed attempt lacks acknowledgement; no replay");
         if(bootstrap.game){
             if(!lifecycle.bootstrap_held&&observed.phase==mt2::StepNativeObservation::Phase::Loaded)certify(observed);
-            if(native_steps->snapshot().phase==MT2FW_MT2_STEP_HELD){native_steps->boundary();checkpoint(native_steps->snapshot());}else native_steps->maintenance();
+            if(native_steps->snapshot().phase==MT2FW_MT2_STEP_HELD){
+                {trace::Mark command(trace::Phase::Command);native_steps->boundary();}
+                checkpoint(native_steps->snapshot());
+            }else native_steps->maintenance();
             present();outer_entered=false;return;
         }
         if(observed.phase==mt2::StepNativeObservation::Phase::Preload){
@@ -504,7 +517,7 @@ void install(const fs::path& game){
     const Json config={{"defer_loading_plans",true},{"task_barrier",true},{"bootstrap_boundary",true},{"presentation_rng",true},{"digital_rng",true},{"rng_trace",true}};
     presentation_rng::building_widget_owner=&building_widget_owner;
     loading_dispatch::install(config);task_boundary::install(config);bootstrap_boundary::install(config);presentation_rng::install(config);rng_trace::install(config);
-    region_rng_load::install();
+    trace::install();region_rng_load::install();
     verify_exit_bodies();
     presentation_rng::verify(0x5d23e0,1568,"756d4c93e9f2df8c7d0e662f656496956fbe2c5f1c58624fb08c1971f63f2523");
     presentation_rng::verify(0x5f2470,1536,"a394eeaaae14b612ed39baa06b28f2fc3ff477e060d2dd70d4b10db482fed591");
@@ -514,7 +527,7 @@ void install(const fs::path& game){
     original_pause=reinterpret_cast<Go>(image+0x52c650);original_resume=reinterpret_cast<Go>(image+0x52c760);original_seed=reinterpret_cast<Seed>(image+0xa06510);
     hook(reinterpret_cast<void*>(image+0x52c760),reinterpret_cast<void*>(&command_hold::resume_entry),reinterpret_cast<void**>(&original_resume));
     hook(reinterpret_cast<void*>(image+0xa413b0),reinterpret_cast<void*>(&timer),reinterpret_cast<void**>(&timer_step::original_update));
-    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go_entry),reinterpret_cast<void**>(&original_go));installed=true;
+    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&go_entry),reinterpret_cast<void**>(&native_go));installed=true;
 }
 #include "determinism_native.inc"
 // The private lab frame while the lab is installed, else the production frame.

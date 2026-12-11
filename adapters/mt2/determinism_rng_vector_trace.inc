@@ -2,6 +2,7 @@
 // Packed Vector2 returns in RAX. Vector3/Color use RCX output, RDX source,
 // shifted remaining arguments and return the original output pointer in RAX.
 // Observation does not select a different source or replace any native body.
+// Each hook also records the call in the tick trace.
 void finish_buffer(size_t ticket,const void* output,size_t bytes) noexcept {
     if(ticket==none)return;
     try{std::lock_guard lock(count_mutex);auto& row=rows[ticket];++row.completed;
@@ -12,42 +13,54 @@ void finish_buffer(size_t ticket,const void* output,size_t bytes) noexcept {
 using Vector2Max=uint64_t(*)(void*,float);
 Vector2Max original_vector2_max=nullptr;
 __declspec(noinline) uint64_t get_vector2_max(void* source,float limit){
-    const auto ticket=begin(0xa06b30,reinterpret_cast<uintptr_t>(_ReturnAddress()),source);
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const auto ticket=begin(0xa06b30,caller,source);
+    trace::DrawScope traced(0xa06b30,caller,source);
     const auto result=original_vector2_max(source,limit);
     finish(ticket,result);return result;
 }
 using Vector2Bounds=uint64_t(*)(void*,const void*,const void*);
 Vector2Bounds original_vector2_bounds=nullptr;
 __declspec(noinline) uint64_t get_vector2_bounds(void* source,const void* low,const void* high){
-    const auto ticket=begin(0xa06e50,reinterpret_cast<uintptr_t>(_ReturnAddress()),source);
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const auto ticket=begin(0xa06e50,caller,source);
+    trace::DrawScope traced(0xa06e50,caller,source);
     const auto result=original_vector2_bounds(source,low,high);
     finish(ticket,result);return result;
 }
 using Vector3Range=void*(*)(void*,void*,float,float);
 Vector3Range original_vector3_range=nullptr;
 __declspec(noinline) void* get_vector3_range(void* output,void* source,float low,float high){
-    const auto ticket=begin(0xa06fe0,reinterpret_cast<uintptr_t>(_ReturnAddress()),source);
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const auto ticket=begin(0xa06fe0,caller,source);
+    trace::DrawScope traced(0xa06fe0,caller,source);
     const auto result=original_vector3_range(output,source,low,high);
     finish_buffer(ticket,output,12);return result;
 }
 using Vector3Max=void*(*)(void*,void*,float);
 Vector3Max original_vector3_max=nullptr;
 __declspec(noinline) void* get_vector3_max(void* output,void* source,float limit){
-    const auto ticket=begin(0xa072c0,reinterpret_cast<uintptr_t>(_ReturnAddress()),source);
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const auto ticket=begin(0xa072c0,caller,source);
+    trace::DrawScope traced(0xa072c0,caller,source);
     const auto result=original_vector3_max(output,source,limit);
     finish_buffer(ticket,output,12);return result;
 }
 using Vector3Bounds=void*(*)(void*,void*,const void*,const void*);
 Vector3Bounds original_vector3_bounds=nullptr;
 __declspec(noinline) void* get_vector3_bounds(void* output,void* source,const void* low,const void* high){
-    const auto ticket=begin(0xa07530,reinterpret_cast<uintptr_t>(_ReturnAddress()),source);
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const auto ticket=begin(0xa07530,caller,source);
+    trace::DrawScope traced(0xa07530,caller,source);
     const auto result=original_vector3_bounds(output,source,low,high);
     finish_buffer(ticket,output,12);return result;
 }
 using Vector2Box=uint64_t(*)(void*,const void*);
 Vector2Box original_vector2_box=nullptr;
 __declspec(noinline) uint64_t get_vector2_box(void* source,const void* box){
-    const auto ticket=begin(0xa07780,reinterpret_cast<uintptr_t>(_ReturnAddress()),source);
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const auto ticket=begin(0xa07780,caller,source);
+    trace::DrawScope traced(0xa07780,caller,source);
     const auto result=original_vector2_box(source,box);
     finish(ticket,result);return result;
 }
@@ -57,20 +70,25 @@ __declspec(noinline) void* get_vector3_box(void* output,void* source,const void*
     const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
     const auto selected=select_source?select_source(0xa078e0,caller,source):Selection{source};
     const auto ticket=begin(0xa078e0,caller,selected.source);
+    trace::DrawScope traced(0xa078e0,caller,selected.source);
     const auto result=original_vector3_box(output,selected.source,box);
     finish_buffer(ticket,output,12);if(selected.count)++selected.count->completed;return result;
 }
 using Color=void*(*)(void*,void*,float,float);
 Color original_color=nullptr;
 __declspec(noinline) void* get_color(void* output,void* source,float low,float high){
-    const auto ticket=begin(0xa07b60,reinterpret_cast<uintptr_t>(_ReturnAddress()),source);
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const auto ticket=begin(0xa07b60,caller,source);
+    trace::DrawScope traced(0xa07b60,caller,source);
     const auto result=original_color(output,source,low,high);
     finish_buffer(ticket,output,16);return result;
 }
 using Vector3Cone=void*(*)(void*,void*,const void*,float);
 Vector3Cone original_vector3_cone=nullptr;
 __declspec(noinline) void* get_vector3_cone(void* output,void* source,const void* direction,float angle){
-    const auto ticket=begin(0xa07e60,reinterpret_cast<uintptr_t>(_ReturnAddress()),source);
+    const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const auto ticket=begin(0xa07e60,caller,source);
+    trace::DrawScope traced(0xa07e60,caller,source);
     const auto result=original_vector3_cone(output,source,direction,angle);
     finish_buffer(ticket,output,12);return result;
 }

@@ -44,6 +44,9 @@ int original(void* source,int limit){++originals;pin_observations=pin_observatio
     auto* state=static_cast<Random*>(source);++state->words[0];return static_cast<int>(state->words[0]%static_cast<uint64_t>(limit));}
 int(*original_int)(void*,int)=original;
 void* fake_return(){return reinterpret_cast<void*>(fake_caller);}
+// Tick trace draw hooks of the real get_int. Every recorded draw must close,
+// also when the original or the trace raises.
+namespace trace {unsigned begins=0,ends=0;void begin_draw(uint32_t,uintptr_t,const void*)noexcept{++begins;}void end_draw()noexcept{++ends;}}
 #define _ReturnAddress fake_return
 #include "preview_get_int_actual.inc"
 #undef _ReturnAddress
@@ -143,5 +146,6 @@ void lifetime(){
         need(!invoke_pod(shared,97,&value)&&value==12&&pin_observations&&shutdowns==1&&!f.plugin.native_pins&&!f.plugin.native_shutdown_pending,"retired plugin shuts down only after original and trace");
         MT2FW_MT2_ServiceV2 stale{};need(native_services->query(&f.plugin.host,2,&stale.v1,sizeof(stale))==MT2FW_MT2_UNAVAILABLE,"retired owner cannot register again");}
 }
-int main()try{basic_api();selections();guards();failures();unwinds();lifetime();std::cout<<checks<<" actual Character preview owner, dispatch, failure and SEH lifetime checks passed\n";return 0;}
+int main()try{basic_api();selections();guards();failures();unwinds();lifetime();
+    need(trace::begins>0&&trace::begins==trace::ends,"tick trace draw scope stayed open");std::cout<<checks<<" actual Character preview owner, dispatch, failure and SEH lifetime checks passed\n";return 0;}
 catch(const std::exception& e){std::cerr<<"Character preview failure after "<<checks<<" checks: "<<e.what()<<'\n';return 1;}

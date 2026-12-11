@@ -6,6 +6,8 @@
 #include "determinism_building_receipt.h"
 #include "determinism_npc_receipt.h"
 #include "determinism_presentation_rng.h"
+#include "determinism_tick_trace.h"
+#include "sdk/native_trace_draft.h"
 #include "game/native_engine.h"
 #include <array>
 #include <atomic>
@@ -62,6 +64,20 @@ bool active();bool enabled();bool allowed(const std::string&);
 Json request(const std::string&,const Json&);void install();
 Json load_status();
 void capture_wait_frame(SDL_Window*);
+}
+namespace step_runtime::trace {
+using Phase=mt2::determinism::tick_trace::Phase;
+Phase current()noexcept;void enter(Phase)noexcept;
+MT2FW_MT2_Result query(const MT2FW_Host*,uint32_t,MT2FW_MT2_TraceDraftV1*,uint32_t);bool retire(Plugin&);
+// Enters a phase now and another one when the scope ends, also on unwind.
+// Without an explicit end phase the previous phase returns.
+struct Mark {
+    Phase after;
+    explicit Mark(Phase now)noexcept:after(current()){enter(now);}
+    Mark(Phase now,Phase then)noexcept:after(then){enter(now);}
+    ~Mark(){enter(after);}
+    Mark(const Mark&)=delete;Mark& operator=(const Mark&)=delete;
+};
 }
 namespace step_runtime {Json rng_diagnostic(const Json&);bool terminal_presenting();void terminal_swap_result(bool);bool native_swap(SDL_Window*);Json presentation_status();void configure();void after_update(void*);void capture(SDL_Window*);void go(void*);void command_call(void*,const void*);void validate_save_mode(void*);void delegate_client_periodic(void*,uintptr_t);void begin_prepared_async(void*,const void*,bool);void returned_prepared_async();int quit_save_route(void*,uint32_t,const std::string&,bool,uintptr_t);}
 std::unique_ptr<Runtime> runtime;
@@ -750,6 +766,9 @@ void diagnostics(bool terminal=false) {
     publish_diagnostic_response();
 }
 void update(void* game,float dt) {
+    // Framework work wraps GameUpdate; Mode, Screen and the late pass follow it.
+    using step_runtime::trace::Phase;
+    step_runtime::trace::Mark update_phase(Phase::Framework,Phase::Ui);
     {std::lock_guard lock(gate);sample_click_native("game_update_entry_after_input");}
     auto native_begin=std::chrono::steady_clock::now();double auxiliary=auxiliary_ms;auxiliary_ms=0;
     bool paired=false;
@@ -776,13 +795,16 @@ void update(void* game,float dt) {
         click_failure();
     }
     auto original_begin=std::chrono::steady_clock::now();
+    step_runtime::trace::enter(Phase::Simulation);
     try{original_update(game,dt);}
     catch(...){std::lock_guard lock(gate);diagnostic_click.fail("Diagnostic click original GameUpdate raised; no replay");click_failure();end_patches(false);if(paired)native_services->end_frame(false);if(shutdown_requested&&!native_services->in_frame())finish_shutdown();throw;}
     auto original_end=std::chrono::steady_clock::now();
     // Original GameUpdate has returned. Keep its successful lifecycle result
     // even if the opt-in task boundary fails before Framework post callbacks.
+    step_runtime::trace::enter(Phase::TaskDrain);
     try{step_runtime::after_update(game);}
     catch(...){std::lock_guard lock(gate);diagnostic_click.fail("Deterministic task boundary failed after original GameUpdate; no replay");click_failure();end_patches(true);if(paired)native_services->end_frame(true);if(shutdown_requested&&!native_services->in_frame())finish_shutdown();throw;}
+    step_runtime::trace::enter(Phase::Framework);
     std::lock_guard lock(gate);
     sample_click_native("original_game_update_return");
     end_patches(true);
@@ -1019,6 +1041,11 @@ extern "C" __declspec(dllexport) MT2FW_MT2_Result MT2FW_CALL MT2FW_MT2_QueryStep
     catch(const std::exception& error){report(std::string("Native recovery discovery failed: ")+error.what());return MT2FW_MT2_FAILED;}
     catch(...){report("Native recovery discovery failed: unknown native exception");return MT2FW_MT2_FAILED;}
 }
+extern "C" __declspec(dllexport) MT2FW_MT2_Result MT2FW_CALL MT2FW_MT2_QueryTraceDraft(const MT2FW_Host* owner,uint32_t version,MT2FW_MT2_TraceDraftV1* output,uint32_t capacity){
+    try{std::lock_guard lock(gate);if(!running)return MT2FW_MT2_UNAVAILABLE;return step_runtime::trace::query(owner,version,output,capacity);}
+    catch(const std::exception& error){report(std::string("Native trace discovery failed: ")+error.what());return MT2FW_MT2_FAILED;}
+    catch(...){report("Native trace discovery failed: unknown native exception");return MT2FW_MT2_FAILED;}
+}
 extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap* receipt) {
     if(runtime||retained_storage){report("Framework runtime is already initialized or retained; restart required");return false;}
     try {
@@ -1064,7 +1091,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         native_routes->catalog("ui.world_marker.draw",0x9d2c30,true);
         mt2::world_markers::configure(*runtime);
         native_ownership=std::make_unique<mt2::NativeOwnership>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)),*native_routes,[](const MT2FW_Host* host){return runtime?runtime->native_plugin(host):nullptr;},mt2::windows_free_backend(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)),fs::path(receipt->game)/"MT2.exe"),reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr))+0x500f1a);
-        runtime->native_retire=[](Plugin& owner){auto markers_ok=mt2::world_markers::retire(owner);auto patches_ok=native_patches->retire(owner);auto ownership_ok=native_ownership->retire(owner);auto routes_ok=native_routes->retire(owner);auto services_ok=native_services->retire(owner);auto steps_ok=!native_steps||native_steps->retire(owner);return markers_ok&&patches_ok&&services_ok&&routes_ok&&ownership_ok&&steps_ok;};
+        runtime->native_retire=[](Plugin& owner){auto markers_ok=mt2::world_markers::retire(owner);auto patches_ok=native_patches->retire(owner);auto ownership_ok=native_ownership->retire(owner);auto routes_ok=native_routes->retire(owner);auto services_ok=native_services->retire(owner);auto steps_ok=!native_steps||native_steps->retire(owner);auto trace_ok=step_runtime::trace::retire(owner);return markers_ok&&patches_ok&&services_ok&&routes_ok&&ownership_ok&&steps_ok&&trace_ok;};
         native_services->reserve("ui.world_marker.draw");
         for(const char* name:{"game.update","title.command","ingame.command","save.command","save.blocking","save.periodic","desktop.launch","desktop.destroy","startmenu.elements","startmenu.select","objects.create","objects.move","objects.remove","sdl.swap","sdl.poll","sdl.hide_cursor","sdl.relative_mouse","physfs.open_read","physfs.open_write","physfs.close","win32.move_file"})native_services->reserve(name);
         mt2::desktop::configure(*runtime,root,[](const std::string& id,bool tools){details_mod=id;developer=tools;menu_state(true);},[]{german=!german;},
@@ -1130,7 +1157,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
                     if(removed!=MH_OK)throw std::runtime_error(std::string("Step hook rollback failed: ")+MH_StatusToString(removed));
                 }
                 framework_hooks.erase(framework_hooks.begin()+mark,framework_hooks.end());
-                step_runtime::rng_trace::installed=false;step_runtime::presentation_rng::installed=false;step_runtime::loading_dispatch::enabled=false;
+                step_runtime::rng_trace::installed=false;step_runtime::rng_trace::seeds_installed=false;step_runtime::presentation_rng::installed=false;step_runtime::loading_dispatch::enabled=false;
                 runtime->log("framework","error",std::string("Step runtime disabled: ")+error.what());
             }
         }

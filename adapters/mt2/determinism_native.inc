@@ -319,10 +319,10 @@ void install(){
     terrain_probe::install(config);
     presentation_rng::install(config);
     wait_render::enabled=config.value("wait_render",false);
-    building_receipt::install(config);npc_receipt::install(config);rng_trace::install(config);
+    building_receipt::install(config);npc_receipt::install(config);rng_trace::install(config);trace::install();
     original_pause=reinterpret_cast<Go>(image+0x52c650);original_resume=reinterpret_cast<Go>(image+0x52c760);
     original_seed=reinterpret_cast<Seed>(image+0xa06510);
     // The one driver entry dispatches to this frame while the lab is installed.
-    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&step_runtime::go_entry),reinterpret_cast<void**>(&original_go));installed=true;
+    hook(reinterpret_cast<void*>(image+0x95f890),reinterpret_cast<void*>(&step_runtime::go_entry),reinterpret_cast<void**>(&native_go));installed=true;
 }
 }
