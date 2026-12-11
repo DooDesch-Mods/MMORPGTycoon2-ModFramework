@@ -17,6 +17,7 @@
 #include "desktop_ui.h"
 #include "world_markers.h"
 #include "document_ui.h"
+#include "ui_overlay.h"
 #include "native_services.h"
 #include "gameplay/context.h"
 #include "native_routes_windows.h"
@@ -562,6 +563,14 @@ Json ui_request(const std::string& op,const Json& args) {
     auto id=args.at("mod_id").get<std::string>();
     if(op=="ui.begin") {
         auto title=args.at("title").get<std::string>();if(title.size()>256)throw std::runtime_error("Window title exceeds 256 bytes");
+        if(ui_overlay::parse(args).overlay){
+            // No mouse position (for example while the window has no mouse) means nothing to anchor;
+            // the caller gets false and skips its content, as for a collapsed window.
+            if(!ImGui::IsMousePosValid())return false;
+            const auto anchor=ui_overlay::at_mouse(ImGui::GetIO().MousePos,ImGui::GetIO().DisplaySize);
+            ImGui::SetNextWindowPos(anchor.position,ImGuiCond_Always,anchor.pivot);
+            return ImGui::Begin((title+"###"+id+":"+title).c_str(),nullptr,ui_overlay::flags);
+        }
         size_t index=0;for(auto& plugin:runtime->plugins()){if(plugin->manifest.id==id)break;if(plugin->manifest.capabilities.contains("ui"))++index;}
         auto display=ImGui::GetIO().DisplaySize;int columns=(std::max)(1,int((display.x-40)/400));
         ImGui::SetNextWindowPos(ImVec2(24+float(index%columns)*400,64+float(index/columns)*210),ImGuiCond_FirstUseEver);

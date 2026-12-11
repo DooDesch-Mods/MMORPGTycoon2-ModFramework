@@ -147,6 +147,11 @@ target_compile_definitions(mt2fw_document_ui_tests PRIVATE WIN32_LEAN_AND_MEAN N
 target_compile_options(mt2fw_document_ui_tests PRIVATE /utf-8)
 target_link_libraries(mt2fw_document_ui_tests PRIVATE mt2fw_core mt2fw_imgui)
 add_test(NAME framework_document_ui COMMAND mt2fw_document_ui_tests)
+add_executable(mt2fw_ui_overlay_tests ../../tests/ui_overlay_tests.cpp)
+target_include_directories(mt2fw_ui_overlay_tests PRIVATE .)
+target_compile_options(mt2fw_ui_overlay_tests PRIVATE /utf-8)
+target_link_libraries(mt2fw_ui_overlay_tests PRIVATE mt2fw_core mt2fw_imgui)
+add_test(NAME framework_ui_overlay COMMAND mt2fw_ui_overlay_tests)
 add_library(mt2fw_loader SHARED "${FRAMEWORK}/src/loader/loader.cpp"
   "${FRAMEWORK}/src/loader/proxy/wsock32_stubs.asm" "${FRAMEWORK}/src/loader/proxy/wsock32_proxy.def")
 target_include_directories(mt2fw_loader PRIVATE "${FRAMEWORK}/include" "${FRAMEWORK}/src/core" "${MT2FW_VENDOR}" "${FRAMEWORK}/src/loader/proxy")
