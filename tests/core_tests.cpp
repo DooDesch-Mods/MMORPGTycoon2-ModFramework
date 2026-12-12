@@ -1,12 +1,15 @@
 #include "mt2fw/core.h"
 #include <fstream>
+#include <algorithm>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 #define CHECK(expression) do { if(!(expression))throw std::runtime_error("Check failed: " #expression); } while(false)
 using namespace mt2fw;
 static int checks=0;
 template<class F> void rejects(F fn){bool rejected=false;try{fn();}catch(const std::exception&){rejected=true;}CHECK(rejected);++checks;}
 static void write(const fs::path& file,const std::string& text){fs::create_directories(file.parent_path());std::ofstream stream(file);stream<<text;CHECK(bool(stream));}
+static std::string text(const fs::path& file){std::ifstream stream(file);return {std::istreambuf_iterator<char>(stream),{}};}
 static Json manifest(const std::string& id){return {{"id",id},{"name",id},{"version","1.0.0"},{"api_version","1.0.0"},{"type","lua"},{"entry","main.lua"},{"capabilities",Json::array({"ui","world.read"})},{"multiplayer","local"}};}
 static void mod(const fs::path& root,const std::string& id,const std::string& script,Json m=Json()) {atomic_json(root/"mods"/id/"mod.json",m.is_null()?manifest(id):m);write(root/"mods"/id/"main.lua",script);}
 int main(){
@@ -90,6 +93,19 @@ int main(){
         marker_owner.manifest.capabilities.insert("world.read");marker_owner.manifest.capabilities.erase("ui");rejects([&]{marker_runtime.request(marker_owner,"ui.world_marker",Json::object());});
         marker_owner.manifest.capabilities.insert("ui");marker_owner.native_loaded=false;rejects([&]{marker_runtime.request(marker_owner,"ui.world_marker",Json::object());});
         marker_owner.native_loaded=true;marker_owner.active=false;rejects([&]{marker_runtime.request(marker_owner,"ui.world_marker",Json::object());});
+        const auto log_root=root/"log-handle";const auto log_file=log_root/"logs/framework.jsonl";
+        {
+            Runtime logger(log_root);
+            logger.log("test","info","first line");
+            CHECK(text(log_file).find("first line")!=std::string::npos);++checks; // on disk while the handle is open
+            logger.log("test","error","second line");const auto both=text(log_file);
+            CHECK(both.find("second line")!=std::string::npos&&std::count(both.begin(),both.end(),'\n')==2);++checks;
+            const std::string long_line(8192,'x');for(int i=0;i<1100;++i)logger.log("test","info",long_line);
+            CHECK(fs::exists(log_root/"logs/framework.previous.jsonl"));CHECK(fs::file_size(log_file)<1024*1024);++checks;
+            logger.log("test","info","after rotation");CHECK(text(log_file).find("after rotation")!=std::string::npos);++checks;
+        }
+        // The runtime closed its handle, so Windows lets the file move.
+        fs::rename(log_file,log_root/"logs/moved.jsonl");CHECK(text(log_root/"logs/moved.jsonl").find("after rotation")!=std::string::npos);++checks;
         std::cout<<"info: "<<checks<<" core assertions passed; evidence="<<root.string()<<"\n";
         return 0;
     }catch(const std::exception& error){std::cerr<<"error: "<<error.what()<<" evidence="<<root.string()<<"\n";return 1;}

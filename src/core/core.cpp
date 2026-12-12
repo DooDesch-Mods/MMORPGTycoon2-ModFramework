@@ -137,14 +137,28 @@ Runtime::Runtime(fs::path root,Adapter adapter):patches([this](const std::string
     if (fs::exists(root_/"settings.json")) settings_=read_json(root_/"settings.json");
     if (!settings_.is_object()) throw std::runtime_error("settings.json must contain an object");
 }
-Runtime::~Runtime() { stop_plugins(); }
+Runtime::~Runtime() { stop_plugins(); std::lock_guard lock(log_gate_); if(log_stream_.is_open())log_stream_.close(); }
 void Runtime::stop_plugins(){for(auto it=plugins_.rbegin();it!=plugins_.rend();++it)deactivate(**it);}
+// Every line is flushed to the OS at once: a step process end calls
+// TerminateProcess, and its last lines must already be in the file. The file
+// is opened once; reopening and querying it per line cost milliseconds.
 void Runtime::log(const std::string& mod,const std::string& level,const std::string& message) {
-    auto bounded=message.substr(0,8192); logs_.push_back({mod,level,bounded}); if(logs_.size()>512)logs_.pop_front();
-    fs::create_directories(root_/"logs"); auto path=root_/"logs"/"framework.jsonl";
-    if (fs::exists(path)&&fs::file_size(path)>8*1024*1024) { auto old=root_/"logs"/"framework.previous.jsonl"; if(fs::exists(old))fs::remove(old); fs::rename(path,old); }
-    std::ofstream stream(path,std::ios::app); stream<<Json({{"mod",mod},{"level",level},{"message",bounded}}).dump()<<'\n';
-    if(!stream)throw std::runtime_error("Cannot append framework log: "+path_text(path));
+    constexpr uintmax_t rotate_bytes=8*1024*1024;
+    auto bounded=message.substr(0,8192); const auto line=Json({{"mod",mod},{"level",level},{"message",bounded}}).dump()+'\n';
+    std::lock_guard lock(log_gate_);
+    logs_.push_back({mod,level,bounded}); if(logs_.size()>512)logs_.pop_front();
+    const auto path=root_/"logs"/"framework.jsonl";
+    if(log_stream_.is_open()&&log_bytes_>rotate_bytes)log_stream_.close();
+    if(!log_stream_.is_open()) {
+        fs::create_directories(root_/"logs");
+        if (fs::exists(path)&&fs::file_size(path)>rotate_bytes) { auto old=root_/"logs"/"framework.previous.jsonl"; if(fs::exists(old))fs::remove(old); fs::rename(path,old); }
+        log_stream_.clear(); log_stream_.open(path,std::ios::app);
+        if(!log_stream_)throw std::runtime_error("Cannot open framework log: "+path_text(path));
+        log_bytes_=fs::file_size(path);
+    }
+    log_stream_<<line; log_stream_.flush();
+    if(!log_stream_){log_stream_.close();throw std::runtime_error("Cannot append framework log: "+path_text(path));}
+    log_bytes_+=line.size();
 }
 std::unique_ptr<Plugin> Runtime::prepare(const Manifest& manifest,const fs::path& directory) {
     if(mod_notice)mod_notice(manifest,"Loading");

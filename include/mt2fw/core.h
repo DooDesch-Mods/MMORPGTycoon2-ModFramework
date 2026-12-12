@@ -4,6 +4,7 @@
 #include "patches.h"
 #include <nlohmann/json.hpp>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
@@ -123,6 +124,11 @@ private:
     std::vector<std::unique_ptr<Plugin>> plugins_;
     std::vector<void*> pinned_modules_;
     std::deque<LogEntry> logs_;
+    // One append handle for logs/framework.jsonl, opened on the first line and
+    // closed with the runtime. log_bytes_ counts the file size for rotation.
+    std::mutex log_gate_;
+    std::ofstream log_stream_;
+    uintmax_t log_bytes_ = 0;
     std::vector<std::string> pending_reload_;
     std::string world_;
     Json settings_ = Json::object();
