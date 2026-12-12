@@ -8,6 +8,10 @@ Runtime 0.6.4 is for game build 26719430. Multiplayer 0.1.0-beta.34 needs this R
 
 Lua API 1.3.0 and native ABI 1 are unchanged. Existing mods keep working.
 
+### Added
+
+- For native plugin authors: the export `MT2FW_MT2_TickPhase` returns the phase of the game frame the calling thread is in, from any thread and without a lock. `MT2FW_MT2_TICK_PHASE_SHARED` names the phases that run the same on every co-op player. The Framework routes world random numbers by the same rule, so a plugin can route its own shared state, such as object IDs, the same way. See the experimental trace docs.
+
 ### Fixed
 
 - After a co-op session error you can leave the game again. Quit and the window close no longer hang: a clean error returns to the title screen, any other error closes the game.
