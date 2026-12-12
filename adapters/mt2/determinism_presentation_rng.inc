@@ -269,7 +269,7 @@ void arm(){
     if(read<uintptr_t>(image+0x1650830)!=image+0x1c557a0)throw std::runtime_error("Presentation RNG arm Default object differs");
     if(digital_enabled)verify_digital();
     generation.fetch_add(1,std::memory_order_release);
-    armed.store(true,std::memory_order_release);
+    armed.store(true,std::memory_order_release);trace::session_armed.store(true,std::memory_order_release);
 }
 Json load_rule_rows(){
     Json rows=Json::array();
@@ -295,7 +295,7 @@ void end_load(){
     runtime->log("steps",load_rule.overflow_draws?"warn":"info","Load RNG rule closed: draws="+std::to_string(draws)+
         " pairs="+std::to_string(load_rule.used)+" overflow_draws="+std::to_string(load_rule.overflow_draws)+" rows="+load_rule_rows().dump());
 }
-void cancel(){end_load();armed.store(false,std::memory_order_release);}
+void cancel(){end_load();armed.store(false,std::memory_order_release);trace::session_armed.store(false,std::memory_order_release);}
 void check_building_widget(){
     {std::lock_guard lock(building_widget_failure_mutex);if(!building_widget_failure.empty())throw std::runtime_error(building_widget_failure);}
     if(building_widget_count.attempted.load()!=building_widget_count.completed.load())

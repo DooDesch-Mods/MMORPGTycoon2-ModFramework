@@ -7,6 +7,7 @@
 #include "determinism_npc_receipt.h"
 #include "determinism_presentation_rng.h"
 #include "determinism_tick_trace.h"
+#include "determinism_task_fence.h"
 #include "sdk/native_trace_draft.h"
 #include "game/native_engine.h"
 #include <array>
