@@ -267,6 +267,12 @@ target_compile_options(mt2fw_tick_clock_phase_tests PRIVATE /W4 /WX /utf-8 /UNDE
 add_test(NAME framework_tick_clock_phase COMMAND mt2fw_tick_clock_phase_tests)
 set_tests_properties(framework_tick_clock_phase PROPERTIES TIMEOUT 10)
 
+add_executable(mt2fw_resync_archive_tests ../../tests/resync_archive_tests.cpp)
+target_include_directories(mt2fw_resync_archive_tests PRIVATE .)
+target_compile_options(mt2fw_resync_archive_tests PRIVATE /W4 /WX /utf-8 /EHsc /UNDEBUG)
+add_test(NAME framework_resync_archive COMMAND mt2fw_resync_archive_tests)
+set_tests_properties(framework_resync_archive PROPERTIES TIMEOUT 10)
+
 add_executable(mt2fw_digital_rng_site_tests ../../tests/digital_rng_site_tests.cpp)
 target_include_directories(mt2fw_digital_rng_site_tests PRIVATE .)
 target_compile_options(mt2fw_digital_rng_site_tests PRIVATE /W4 /WX /utf-8 /EHsc /UNDEBUG)

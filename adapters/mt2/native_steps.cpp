@@ -98,12 +98,15 @@ MT2FW_MT2_Result NativeStepKernel::bind(const MT2FW_MT2_StepSpec* input,MT2FW_MT
         if(!input||input->size!=sizeof(*input)||!input->session||!input->session_provider_token||!input->frozen_peer_mask||
             input->dt_bits!=MT2FW_MT2_STEP_FIXED_DT_BITS||!uuid(input->snapshot_uuid)||!input->boundary||!input->service||!input->proof||!input->save_request||
             std::any_of(std::begin(input->reserved),std::end(input->reserved),[](uint8_t v){return v!=0;}))return reject(MT2FW_MT2_INVALID,"Native step spec fields, fixed dt or callbacks are invalid");
+        if(input->resync&&!resync_record(*input->resync,input->session))return reject(MT2FW_MT2_INVALID,"Native step resync record shape, session or tick is invalid");
         const auto proof=inspect_(owner_,*input);
         if(!proof.owner||!proof.provider||!proof.context)return reject(MT2FW_MT2_UNAVAILABLE,"Native step bridge/provider/session context is unavailable: "+proof.cause);
         if(!proof.exclusive_routes||proof.lab_gate)return reject(MT2FW_MT2_UNAVAILABLE,"Native step Go/Timer owner conflicts with lab or is not exclusive: "+proof.cause);
         if(!proof.thread||proof.thread!=thread_())return reject(MT2FW_MT2_UNAVAILABLE,"Native step bind is outside its Framework game thread");
         require(next_lease_!=std::numeric_limits<uint64_t>::max(),"Native step lease space exhausted");
         spec_=*input;bound_thread_=proof.thread;bound_=true;retiring_=false;cause_.clear();terminal_error_.clear();
+        if(input->resync)resync_=*input->resync;else resync_.reset();
+        spec_.resync=resync_?&*resync_:nullptr;
         receipt_={sizeof(receipt_),MT2FW_MT2_STEP_ARMED};receipt_.lease=next_lease_++;receipt_.session=spec_.session;
         receipt_.thread=bound_thread_;receipt_.dt_bits=spec_.dt_bits;receipt_.actual_role=proof.role;
         return MT2FW_MT2_OK;
@@ -115,6 +118,8 @@ MT2FW_MT2_Result NativeStepKernel::activate(const MT2FW_MT2_StepActivation* star
         if(!start||start->size!=sizeof(*start)||start->reserved||start->lease!=receipt_.lease||start->session!=spec_.session||
             !start->first_tick||start->first_tick==std::numeric_limits<uint64_t>::max()||!uuid(start->snapshot_uuid)||
             std::strcmp(start->snapshot_uuid,spec_.snapshot_uuid)!=0)return reject(MT2FW_MT2_INVALID,"Native step activation session, snapshot, lease or first tick differs");
+        // A resync continues after the Host's captured tick T, never elsewhere.
+        if(resync_&&start->first_tick!=resync_->tick+1)return reject(MT2FW_MT2_INVALID,"Native step resync activation must start at the tick after the captured tick");
         const auto proof=current(false);
         if(!proof.bootstrap||!proof.quiescent||!proof.world_epoch)return reject(MT2FW_MT2_UNAVAILABLE,"Native step bootstrap is not ready: "+proof.cause);
         if(receipt_.bootstrap_held!=1||receipt_.bootstrap_coverage!=MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS)
@@ -304,6 +309,6 @@ bool NativeStepKernel::reset_after_world_exit(){
     if(bound_||entered_||servicing_||receipt_.callbacks_inflight)return false;
     const auto proof=inspect_(owner_,spec_);
     if(!proof.world_exited||!proof.quiescent||thread_()!=bound_thread_)return false;
-    receipt_={sizeof(receipt_),MT2FW_MT2_STEP_PASSIVE};bound_thread_=0;retiring_=exiting_=false;spec_={};cause_.clear();return true;
+    receipt_={sizeof(receipt_),MT2FW_MT2_STEP_PASSIVE};bound_thread_=0;retiring_=exiting_=false;spec_={};resync_.reset();cause_.clear();return true;
 }
 }

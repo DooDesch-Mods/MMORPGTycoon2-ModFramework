@@ -4,9 +4,9 @@ title: Coordinate native multiplayer steps
 
 # Coordinate native multiplayer steps
 
-Framework **0.5.0** includes experimental **Step draft 9**. It gives the supported
-Multiplayer plugin a shared boundary for simulation, saving and leaving a
-session. Lua API **1.3.0** keeps its existing 254 functions, and stable native
+Framework **0.6.5** includes experimental **Step draft 10**. It gives the supported
+Multiplayer plugin a shared boundary for simulation, saving, resyncing and
+leaving a session. Lua API **1.3.0** keeps its existing 254 functions, and stable native
 plugin ABI **1** is unchanged.
 
 This extension is restricted to the exact active `doodesch.multiplayer` native
@@ -67,7 +67,7 @@ The stable ABI, Lua API and experimental draft versions remain unchanged.
 Framework 0.5.4 also adds `MT2FW_MT2_SNAPSHOT_ARM_PERIODIC` with value **7**.
 Its request layout is identical to `ARM`; existing operation values 1 through 6
 remain unchanged. Existing consumers can continue using `ARM`. A consumer of the
-new operation must require Runtime 0.5.4 or later; Step draft 9 availability alone
+new operation must require Runtime 0.5.4 or later; Step draft availability alone
 does not establish support for this additional operation.
 
 Use `ARM_PERIODIC` only for an explicitly identified original Host periodic Save.
@@ -85,6 +85,33 @@ sends the explicit periodic purpose and forwards an automatic Client request to
 the Host. Earlier Multiplayer builds use normal `ARM` and do not acquire this
 Client completion path merely by updating the Runtime.
 
+## Resync from the Host save in Framework 0.6.5
+
+Step draft 10 adds a resync: the Host saves tick T into Framework memory and
+every peer, the Host included, loads the same bytes. Draft 9 consumers must
+move to draft 10; a draft 10 Runtime rejects a version 9 query.
+
+| Method | Intended use |
+| --- | --- |
+| `resync_capture` | Host only. `snapshot` `CAPTURE` at the held completed tick T with a Framework callback. The original async Save writes `user/mt2fw-resync/<nonce>`, outside the player's save folders. `PUMP` and `RELEASE` run through `snapshot` as before. |
+| `resync_collect` | After `PUMP` completes. Reads both files into memory, deletes them and fills `MT2FW_MT2_ResyncRecord`: tick, object ID counter, Default RNG, sizes and SHA-256. `BUSY` while the Save still writes. |
+| `resync_read` | Copies held bytes of the save or meta part from an offset. The bytes stay held until `resync_release`, also after `unbind`. |
+| `resync_stage` | Title mode, no retained lease. Checks both SHA-256 digests and mounts the bytes over `user/save/<world_folder>`. Nothing is written into the save folder. |
+| `resync_release` | Drops held bytes and unmounts staged bytes. |
+
+Set `MT2FW_MT2_StepSpec.resync` to the record to make `bind` a resync load; a
+null record joins as before. `bind` accepts the record only when it matches the
+staged bytes and the session. Before the save is read, the object ID counter is
+set to the record's value, so every peer's load hands out the same IDs. At the
+held zero-step boundary Framework restores the Host's Default RNG and certifies
+schema `mt2-step-bootstrap-v6-resync`, which adds the tick, counter, save digest
+and nonce. The staged bytes are unmounted after the certificate, at `unbind` and
+when the world exits. `activate` requires `first_tick` to be T + 1.
+
+Framework removes leftover files in `mt2fw-resync` folders of the owned profile
+at start and logs their count. It shows no text for a resync; the plugin owns
+what the player sees.
+
 ## Start with the matching header
 
 The source header is
@@ -96,7 +123,7 @@ alongside its dependent native headers. Stable plugin declarations are under
 Read the [machine contract](../public/api/experimental/steps.json) for discovery.
 Use the header as the authority for C declarations, struct sizes and calling
 conventions. The query export is `MT2FW_MT2_QueryStepServiceDraft`; pass
-`MT2FW_MT2_STEP_DRAFT_VERSION`, currently **9**, and exact sizes. The retained
+`MT2FW_MT2_STEP_DRAFT_VERSION`, currently **10**, and exact sizes. The retained
 type name `MT2FW_MT2_StepServiceDraftV1` does not mean query version 1.
 
 Resolve this export from the already loaded Framework. Query with the borrowed
@@ -163,7 +190,7 @@ C interface.
 
 ## Lua and other mods
 
-Step draft 9 does not add raw pointers, seed control or scheduler control to Lua.
+Step draft 10 does not add raw pointers, seed control or scheduler control to Lua.
 Existing local UI mods keep their normal APIs; the Step extension does not grant
 them permission to change a shared world. Use game-thread callbacks for world
 queries and cache their results for render callbacks.

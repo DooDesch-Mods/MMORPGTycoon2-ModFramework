@@ -32,6 +32,7 @@
 #include "native_extensions.h"
 #include "initial_save_path.h"
 #include "native_blocking_save_scope.h"
+#include "resync_archive.h"
 #include "native_client_periodic_state.h"
 #include "diagnostic_click.h"
 #include "diagnostic_click_readback.h"
@@ -80,6 +81,7 @@ struct Mark {
     Mark(const Mark&)=delete;Mark& operator=(const Mark&)=delete;
 };
 }
+namespace step_runtime::resync {Json request(const std::string&,const Json&);void opened(const char*,void*)noexcept;void cleanup();std::optional<std::string> staged_sha(const std::string&);}
 namespace step_runtime {Json rng_diagnostic(const Json&);bool terminal_presenting();void terminal_swap_result(bool);bool native_swap(SDL_Window*);Json presentation_status();void configure();void after_update(void*);void capture(SDL_Window*);void go(void*);void command_call(void*,const void*);void validate_save_mode(void*);void delegate_client_periodic(void*,uintptr_t);void begin_prepared_async(void*,const void*,bool);void returned_prepared_async();int quit_save_route(void*,uint32_t,const std::string&,bool,uintptr_t);}
 std::unique_ptr<Runtime> runtime;
 std::unique_ptr<mt2fw::mt2::NativeServices> native_services;
@@ -204,7 +206,7 @@ fs::path physical_save(const char* name,bool writing) {
     return confined(fs::u8path(base),fs::u8path(relative));
 }
 void* open_read(const char* name) {
-    auto result=original_open_read(name);step_runtime::lab::opened(name,result);return result;
+    auto result=original_open_read(name);step_runtime::lab::opened(name,result);step_runtime::resync::opened(name,result);return result;
 }
 void title_command(void* title,const void* command) {
     if(!running){original_title_command(title,command);return;}
@@ -215,9 +217,13 @@ void title_command(void* title,const void* command) {
             if(value.starts_with("Load ")){
                 std::istringstream input(value);std::string verb,stem,folder;input>>verb>>std::quoted(stem)>>std::quoted(folder);
                 if(!input||stem.find_first_of("/\\:")!=std::string::npos||folder.find_first_of("/\\:")!=std::string::npos)throw std::runtime_error("Invalid native save selection");
-                auto name="user/save/"+folder+"/"+stem+".vrz";auto path=physical_save(name.c_str(),false);
-                if(path.empty()||!fs::is_regular_file(path))throw std::runtime_error("Selected save cannot be resolved in the isolated profile: "+name);
-                auto hash=file_digest(path);std::lock_guard lock(gate);runtime->check_save(hash);
+                auto name="user/save/"+folder+"/"+stem+".vrz";
+                // Staged resync bytes live in a memory archive with no file behind getRealDir.
+                auto hash=step_runtime::resync::staged_sha(name);
+                if(!hash){auto path=physical_save(name.c_str(),false);
+                    if(path.empty()||!fs::is_regular_file(path))throw std::runtime_error("Selected save cannot be resolved in the isolated profile: "+name);
+                    hash=file_digest(path);}
+                std::lock_guard lock(gate);runtime->check_save(*hash);
             }
         }
     }catch(const std::exception& error){std::lock_guard lock(gate);report(std::string("Save load blocked: ")+error.what());menu_state(true);return;}
@@ -758,7 +764,8 @@ void diagnostics(bool terminal=false) {
             auto found=std::find_if(runtime->plugins().begin(),runtime->plugins().end(),[&](auto& p){return p->manifest.id==plugin_id&&p->active;});
             if(found==runtime->plugins().end())throw std::runtime_error("Active diagnostic plugin not found");
             result=runtime->request(**found,args.at("operation"),args.value("arguments",Json::object()));
-        }else result=mt2::diagnostic(op,args);
+        }else if(op.starts_with("resync."))result=step_runtime::resync::request(op,args);
+        else result=mt2::diagnostic(op,args);
         if(op=="engine_status")result["determinism_lab"]=step_runtime::lab::load_status();
         response["ok"]=true;response["result"]=result;
     }catch(const std::exception& error){response["ok"]=false;response["error"]=error.what();}
@@ -1161,6 +1168,8 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         hook(reinterpret_cast<void*>(GetProcAddress(physfs,"PHYSFS_close")),reinterpret_cast<void*>(close_file),reinterpret_cast<void**>(&original_close));
         hook(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"MoveFileExW")),reinterpret_cast<void*>(move_file),reinterpret_cast<void**>(&original_move));
         step_runtime::lab::install();
+        try{step_runtime::resync::cleanup();}
+        catch(const std::exception& error){runtime->log("resync","error",std::string("Resync leftover cleanup failed: ")+error.what());}
         {
             // Step serves the Multiplayer plugin only. When its game code differs, Step stays off and the rest of the Framework runs.
             const auto mark=framework_hooks.size();

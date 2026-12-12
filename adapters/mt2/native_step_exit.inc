@@ -171,7 +171,7 @@ void reset_driver(){
     require(exit_proof().world_exited,"Step reset requires destroyed native world and held idle Title");
     bootstrap_boundary::reveal::restore();
     driver->reset_after_world_exit();
-    region_rng_load::reset();snapshot_prepare::reset();
+    region_rng_load::reset();snapshot_prepare::reset();resync::world_exit();
     recovery_runtime_reset();
     presentation_rng::check();presentation_rng::cancel();
     // All old task ownership has ended through original Deinit/Flush/Finish.
