@@ -8,13 +8,13 @@
 
 Runs community mods such as Multiplayer and Card Vault in **MMORPG Tycoon 2**. **[Install the Runtime](#install)**
 
-Runtime **0.6.3** is for game build **26719430**. Multiplayer **0.1.0-beta.33** needs Runtime **0.6.3**.
+Runtime **0.6.4** is for game build **26719430**. Multiplayer **0.1.0-beta.34** needs Runtime **0.6.4**.
 
 [Install](#install) | [Make your own mod](#make-your-own-mod) | [Feature coverage](#what-can-i-build-today) | [Build and contribute](#for-contributors)
 
 ## Install
 
-Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.6.3.
+Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.6.4.
 
 1. Install the **MMORPG Tycoon 2 Vortex Extension** (https://www.nexusmods.com/site/mods/2465) and restart Vortex.
 2. Install the **Framework Runtime** `MT2Framework-<version>-windows-x64.zip` from https://www.nexusmods.com/mmorpgtycoon2/mods/25 (not the SDK ZIP).
@@ -35,7 +35,7 @@ Build mods with Lua and a text editor, extend them with C++, or bring your own s
 
 Download the separate **MT2Framework-SDK** from [GitHub Releases](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases). It includes the matching Runtime, portable helper, CLI, GLB importer, templates, editor types and offline documentation. Start with **Hello MT2** and the [first mod guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/quickstart.html). Lua needs no compiler or Python installation.
 
-Framework 0.6.3 provides Lua API **1.3.0** with **254 functions**. It opens more of the game to modders: character editors, Dungeon tools, quest utilities, terrain brushes and management mods. These gameplay operations are experimental, and their world-changing actions currently run in singleplayer. Start with the [gameplay guide](docs/experimental/gameplay.md), the [Gameplay API Explorer](examples/gameplay) and the [query recipes](docs/recipes/world-queries.md).
+Framework 0.6.4 provides Lua API **1.3.0** with **254 functions**. It opens more of the game to modders: character editors, Dungeon tools, quest utilities, terrain brushes and management mods. These gameplay operations are experimental, and their world-changing actions currently run in singleplayer. Start with the [gameplay guide](docs/experimental/gameplay.md), the [Gameplay API Explorer](examples/gameplay) and the [query recipes](docs/recipes/world-queries.md).
 
 Give your mod a central Mods entry, native game windows, searchable lists and world dashboards. Use the [complete Lua app examples](docs/recipes/lua-apps.md), or the same [native windows and previews](docs/experimental/native-document-ui.md) from C++. The UI protocol remains experimental.
 
@@ -44,7 +44,7 @@ Give your mod a central Mods entry, native game windows, searchable lists and wo
 <!-- roadmap:start -->
 ## What can I build today?
 
-Included in [Framework 0.6.3](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.6.3). New gameplay tools are experimental. World-changing Lua gameplay operations currently run in singleplayer.
+Included in [Framework 0.6.4](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.6.4). New gameplay tools are experimental. World-changing Lua gameplay operations currently run in singleplayer.
 
 <picture>
   <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/brand/coverage-mobile.svg">
