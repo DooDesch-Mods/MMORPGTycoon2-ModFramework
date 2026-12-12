@@ -128,5 +128,21 @@ class MultiplayerCatalogTests(unittest.TestCase):
         self.assertEqual([row for row in self.targets if row['rva'] == expected['rva']], [expected])
         self.assertEqual(expected['code_guard']['resume_rva'], expected['rva'] + expected['code_guard']['length'])
 
+    def test_preview_id_redirect_has_two_exclusive_pinned_routes(self):
+        # The Multiplayer owner verifies the same body pins before it hooks
+        # (src/game/preview_id_redirect_native.h:53-54).
+        for rva, name, length, sha in [
+                (0x4821c0, 'mp.preview-id-redirect.construct.4821c0', 486,
+                 '327549e3fad881fad80abc3530909a8faa241df5036987d2f0c6935b7e3d12e1'),
+                (0x481f60, 'mp.preview-id-redirect.find.481f60', 164,
+                 'f4623135fdbfb8588e0865c33e38c2f987c67a0b1926b0a12e672f1e0cdcd90f')]:
+            rows = [row for row in self.targets if row['rva'] == rva]
+            self.assertEqual(len(rows), 1)
+            row = rows[0]
+            self.assertEqual(row['name'], name)
+            self.assertIs(row['shared'], False)
+            self.assertEqual(row['body_guard'], {'rva': rva, 'length': length, 'sha256': sha})
+            self.assertEqual(row['code_guard']['resume_rva'], rva + row['code_guard']['length'])
+
 if __name__ == '__main__':
     unittest.main()

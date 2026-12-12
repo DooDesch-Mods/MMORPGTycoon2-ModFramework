@@ -344,3 +344,5 @@ catalog.catalog("framework.step.timer",0xa413b0,true);
 catalog.catalog("framework.step.resume",0x52c760,true);
 catalog.catalog("framework.step.region-rng-constructor",0xa06400,true);
 catalog.catalog("framework.step.region-finish",0x3588f0,true);
+catalog.catalog("mp.preview-id-redirect.construct.4821c0",0x4821c0,false);
+catalog.catalog("mp.preview-id-redirect.find.481f60",0x481f60,false);

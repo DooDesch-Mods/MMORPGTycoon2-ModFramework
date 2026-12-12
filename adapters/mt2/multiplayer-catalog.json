@@ -4197,6 +4197,56 @@
           "site": "adapters/mt2/native_region_rng.inc"
         }
       ]
+    },
+    {
+      "name": "mp.preview-id-redirect.construct.4821c0",
+      "rva": 4727232,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Preview ID redirect: mmoObject constructor takes a local ID outside ordered ticks",
+          "phase": "Preview ID redirect install, bound Mainthread, once per process",
+          "site": "src/game/preview_id_redirect_native.h:53"
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 5,
+        "bytes": "4155415455",
+        "sha256": "c3c75797f038933f55525369c7d690d5ba2dd178dda5e6717f7f88b3221fb6f1",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb",
+        "resume_rva": 4727237
+      },
+      "body_guard": {
+        "rva": 4727232,
+        "length": 486,
+        "sha256": "327549e3fad881fad80abc3530909a8faa241df5036987d2f0c6935b7e3d12e1"
+      }
+    },
+    {
+      "name": "mp.preview-id-redirect.find.481f60",
+      "rva": 4726624,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Preview ID redirect: object lookup rejects a local ID where only shared objects belong",
+          "phase": "Preview ID redirect install, bound Mainthread, once per process",
+          "site": "src/game/preview_id_redirect_native.h:53"
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 7,
+        "bytes": "534531c04885c9",
+        "sha256": "b06454585a8c12098a5579f22edac5d73b561ab5bf1a8db5d221d1167954d6b1",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb",
+        "resume_rva": 4726631
+      },
+      "body_guard": {
+        "rva": 4726624,
+        "length": 164,
+        "sha256": "f4623135fdbfb8588e0865c33e38c2f987c67a0b1926b0a12e672f1e0cdcd90f"
+      }
     }
   ],
   "unresolved": [],
