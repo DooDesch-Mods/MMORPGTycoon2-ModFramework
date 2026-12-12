@@ -117,6 +117,8 @@ void restore(uintptr_t tasks,bool unwinding){
         if(is_plan(selected)&&!read<uint8_t>(selected+0xc)){
             require(open&&!running&&cursor<batch.size()&&batch[cursor]==selected,"Ordered Run selected task lacks ordered admission");
             running=selected;++cursor;++admitted;
+            // Native Retrieve runs on the worker that will Run this plan.
+            presentation_rng::admitted_thread.store(GetCurrentThreadId(),std::memory_order_release);
         }
     }
 }
@@ -124,7 +126,7 @@ void completion(uintptr_t tasks){
     if(running){
         if(contains(entries(tasks,0xa0),running))return;
         require(contains(entries(tasks,0xb8),running),"Ordered Run completed task lost native finished ownership");
-        running=0;++completed;
+        running=0;++completed;presentation_rng::admitted_thread.store(0,std::memory_order_release);
     }
     // Native TaskFinished does not post. One token admits the next frozen plan
     // even when other workers consumed all original tokens while it was held.

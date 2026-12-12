@@ -41,6 +41,22 @@ level and not counted, because workers run at their own timing. A call that is
 still running at a phase boundary names its caller in the window where its
 write lands.
 
+## Random routing
+
+In a running world, solo or in multiplayer, and throughout a multiplayer
+session, a Default RNG draw stays on the shared generator only when it happens
+on the game thread in `SIMULATION` or `TASK_DRAIN`, or on the worker that runs
+the one admitted ToonPlan. Every other draw uses a local generator, one stream
+per helper and caller, reseeded when a session starts. During a world load the
+load rule decides alone: main-thread draws use local streams and the loading
+threads keep the shared generator. A short list of exact call sites stays local
+also inside the shared phases (preview puppets, scenery patterns, character
+jumps, building widgets and the shader calls). In a multiplayer session three
+exact calls that no trace run has shown in a running world also stay local: the
+two camera direction draws and the title transition spin. When a running world ends, the
+trace writes every routing decision per call site, phase and thread to
+`diagnostics/rng-routes-<process>-<n>.json` and logs the totals per phase.
+
 ## Counters
 
 The Framework registers the Default RNG as `game.default_rng` and records every
@@ -58,8 +74,11 @@ plugin that registered them and stop being sampled when it retires.
 `diagnostics/tick-trace-<process>-<n>.json` in the Framework folder. Use reason
 `DIVERGENCE` when peers disagree and `REQUEST` otherwise. The ring holds the
 last 65536 entries. The dump also carries the game-thread time the trace spent
-per frame (`cost`, and `world_cost` for the current running world); the log
-reports the running-world cost when the world ends.
+per frame (`cost`, and `world_cost` for the current running world), split
+into stack walks, log writes and the world check; the log reports the
+running-world cost when the world ends. The trace writes at most two log lines
+per frame and reuses the stack walk of a call site, so its own peak stays
+small.
 
 Compare the dumps of two peers:
 

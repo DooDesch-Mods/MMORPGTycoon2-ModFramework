@@ -4,6 +4,8 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
+#include <tuple>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -111,18 +113,67 @@ inline Json entry_json(const Entry& entry){
 // Game-thread time the trace spends per frame against the whole frame, both
 // in performance-counter ticks.
 // Entries and stack walks per frame show where that time goes.
+// Game-thread trace time of one frame spent in stack walks, log writes and
+// the world state check; each is part of the frame's trace time.
+struct FrameParts {uint64_t walk=0,log=0,world=0;};
 struct Cost {
     uint64_t frames=0,trace=0,frame=0,max=0,entries=0,walks=0;
-    void add(uint64_t trace_ticks,uint64_t frame_ticks,uint64_t frame_entries=0,uint64_t frame_walks=0){
+    FrameParts total,peak;
+    void add(uint64_t trace_ticks,uint64_t frame_ticks,uint64_t frame_entries=0,uint64_t frame_walks=0,FrameParts parts={}){
         ++frames;trace+=trace_ticks;frame+=frame_ticks;max=std::max(max,trace_ticks);entries+=frame_entries;walks+=frame_walks;
+        total.walk+=parts.walk;total.log+=parts.log;total.world+=parts.world;
+        peak.walk=std::max(peak.walk,parts.walk);peak.log=std::max(peak.log,parts.log);peak.world=std::max(peak.world,parts.world);
     }
     Json json(uint64_t frequency)const{
         const auto us=[&](double ticks){return frequency?ticks*1e6/double(frequency):0.0;};
         const auto mean=[&](uint64_t total){return frames?double(total)/double(frames):0.0;};
         return {{"frames",frames},{"trace_mean_us",us(mean(trace))},{"trace_max_us",us(double(max))},
             {"frame_mean_us",us(mean(frame))},{"share",frame?double(trace)/double(frame):0.0},
-            {"entries_mean",mean(entries)},{"walks_mean",mean(walks)}};
+            {"entries_mean",mean(entries)},{"walks_mean",mean(walks)},
+            {"walk_mean_us",us(mean(total.walk))},{"walk_max_us",us(double(peak.walk))},
+            {"log_mean_us",us(mean(total.log))},{"log_max_us",us(double(peak.log))},
+            {"world_mean_us",us(mean(total.world))},{"world_max_us",us(double(peak.world))}};
     }
+};
+
+// Routing decisions for Default RNG draws, per helper, return RVA, phase and
+// thread kind. Worker draws carry Phase::Worker.
+class RouteCensus {
+public:
+    static constexpr size_t capacity=1024;
+    void add(uint32_t helper,uint64_t caller,Phase phase,bool main,bool shared){
+        ++totals_[size_t(phase)][shared?1:0];
+        const auto key=std::make_tuple(helper,caller,uint8_t(phase),main,shared);
+        const auto found=rows_.find(key);
+        if(found!=rows_.end()){++found->second;return;}
+        if(rows_.size()>=capacity){++overflow_;return;}
+        rows_.emplace(key,1);
+    }
+    uint64_t total(Phase phase,bool shared)const{return totals_[size_t(phase)][shared?1:0];}
+    uint64_t overflow()const{return overflow_;}
+    size_t rows()const{return rows_.size();}
+    bool empty()const{return rows_.empty()&&!overflow_;}
+    void clear(){rows_.clear();overflow_=0;totals_={};}
+    // Draw counts per phase and route, without the call sites.
+    Json summary()const{
+        Json phases=Json::object();
+        for(size_t phase=0;phase<phase_count;++phase)
+            if(totals_[phase][0]||totals_[phase][1])phases[phase_name(Phase(phase))]={{"shared",totals_[phase][1]},{"local",totals_[phase][0]}};
+        return {{"phases",phases},{"sites",rows_.size()},{"overflow",overflow_}};
+    }
+    Json json()const{
+        auto out=summary();Json rows=Json::array();
+        for(const auto& [key,count]:rows_){
+            const auto& [helper,caller,phase,main,shared]=key;
+            rows.push_back({{"helper_rva",helper},{"return_rva",caller},{"phase",phase_name(Phase(phase))},
+                {"thread",main?"game":"worker"},{"route",shared?"shared":"local"},{"count",count}});
+        }
+        out["rows"]=std::move(rows);return out;
+    }
+private:
+    std::map<std::tuple<uint32_t,uint64_t,uint8_t,bool,bool>,uint64_t> rows_;
+    std::array<std::array<uint64_t,2>,phase_count> totals_{};
+    uint64_t overflow_=0;
 };
 
 // Fixed-size ring. The oldest entry is overwritten when it is full.

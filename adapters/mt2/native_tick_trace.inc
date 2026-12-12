@@ -10,8 +10,13 @@ static_assert(sizeof(MT2FW_MT2_TraceDraftV1)==48&&sizeof(MT2FW_MT2_TraceCounter)
     sizeof(MT2FW_MT2_TraceState)==48&&sizeof(MT2FW_MT2_TraceDump)==808,"Trace draft layout differs from its machine contract");
 constexpr uintptr_t default_rng_rva=0x1c557a0;
 constexpr uintptr_t timer_update_rva=0xa413b0;
-// Stack walks per frame for draws whose callee is not known from a hook.
-constexpr uint32_t walk_budget=64;
+// Stack walks per frame for draws whose callee is not known from a hook or
+// from an earlier walk of the same phase, caller and helper.
+constexpr uint32_t walk_budget=16;
+constexpr size_t walk_cache_limit=4096;
+// Trace log lines written per frame. Each line opens and appends the log file,
+// so a burst of first reports would stall one frame; the rest waits in order.
+constexpr size_t log_budget=2,backlog_limit=1024;
 // Distinct log lines per world state: running-world errors keep their own
 // budget, so title-screen notes cannot use it up.
 constexpr size_t report_limit=256;
@@ -39,9 +44,22 @@ std::map<const Plugin*,std::unique_ptr<Owner>> owners;
 // totals over all frames and over the current running world.
 uint64_t frame_trace_ticks=0,frame_start=0,frequency=0;
 tt::Cost cost,world_cost;
+tt::FrameParts frame_parts;
 bool world_state_reported=false;
+std::map<std::tuple<uint8_t,uint64_t,uint32_t>,std::pair<tt::Site,int32_t>> walk_cache;
+// Game-thread phase and world state for lock-free reads by the RNG routing on
+// any thread. live_epoch counts entries into a running world.
+std::atomic<uint8_t> published_phase{uint8_t(Phase::Outside)};
+std::atomic<bool> published_live{false};
+std::atomic<uint64_t> live_epoch{0};
+// Routing decisions of the current running world or session.
+std::mutex census_gate;
+tt::RouteCensus census;
+uint64_t censuses=0;
 
 struct Message {const char* level="error";std::string text;};
+std::deque<Message> backlog;
+uint64_t log_dropped=0;
 // The trace reads game memory several times per frame, so it copies under SEH
 // instead of one ReadProcessMemory system call per read. A fault returns false.
 bool copy_guarded(void* out,const void* source,size_t bytes)noexcept{
@@ -107,7 +125,44 @@ void collect(const tt::Sample& sample,std::vector<Message>& messages){
             verdict(found.live)});
     }
 }
-void flush(const std::vector<Message>& messages){for(const auto& message:messages)runtime->log("trace",message.level,message.text);}
+// Callers hold gate.
+void queue(Message message){
+    if(message.text.empty())return;
+    if(backlog.size()>=backlog_limit){++log_dropped;return;}
+    backlog.push_back(std::move(message));
+}
+void queue(std::vector<Message>& messages){for(auto& message:messages)queue(std::move(message));}
+// Writes up to limit queued lines on the game thread, oldest first.
+void drain(size_t limit){
+    const auto start=ticks();
+    std::vector<Message> lines;uint64_t dropped=0;
+    {
+        std::lock_guard lock(gate);
+        while(!backlog.empty()&&lines.size()<limit){lines.push_back(std::move(backlog.front()));backlog.pop_front();}
+        if(backlog.empty())dropped=std::exchange(log_dropped,0);
+    }
+    for(const auto& line:lines)runtime->log("trace",line.level,line.text);
+    if(dropped)runtime->log("trace","warn","Trace log backlog was full; dropped lines="+std::to_string(dropped));
+    frame_parts.log+=ticks()-start;
+}
+Phase phase_now()noexcept{return Phase(published_phase.load(std::memory_order_acquire));}
+bool world_live()noexcept{return published_live.load(std::memory_order_acquire);}
+void note_route(uint32_t helper,uint64_t caller,Phase phase,bool main,bool shared)noexcept{
+    try{std::lock_guard lock(census_gate);census.add(helper,caller,phase,main,shared);}
+    catch(...){hook_failures.fetch_add(1);}
+}
+// Writes the census of the running world that just ended next to the dumps
+// and logs its per-phase totals.
+void write_census(){
+    Json artifact;
+    {std::lock_guard lock(census_gate);if(census.empty())return;artifact=census.json();census.clear();}
+    try{
+        const auto path=root/"diagnostics"/("rng-routes-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(++censuses)+".json");
+        fs::create_directories(path.parent_path());atomic_json(path,artifact);
+        artifact.erase("rows");
+        runtime->log("trace","info","RNG routing of the running world "+artifact.dump()+" path="+path.string());
+    }catch(const std::exception& error){runtime->log("trace","error",std::string("RNG routing census write failed: ")+error.what());}
+}
 
 Phase current()noexcept{
     if(!installed)return Phase::Outside;
@@ -118,8 +173,8 @@ void enter(Phase next)noexcept{
     Timed timed;
     try{
         std::vector<Message> messages;
-        {std::lock_guard lock(gate);collect(tracker.enter(next,read_bytes),messages);}
-        flush(messages);
+        std::lock_guard lock(gate);collect(tracker.enter(next,read_bytes),messages);queue(messages);
+        published_phase.store(uint8_t(next),std::memory_order_release);
     }catch(const std::exception& error){log_once_failure(std::string("Trace phase change failed: ")+error.what());}
     catch(...){log_once_failure("Trace phase change raised an unknown exception");}
 }
@@ -161,23 +216,31 @@ struct GoScope {
             tt::Systems systems;
             try{systems=read_systems(reinterpret_cast<uintptr_t>(game));}
             catch(const std::exception& error){log_once_failure(std::string("Trace system array read failed: ")+error.what());}
+            const auto world_start=ticks();
             const bool live=world_running(reinterpret_cast<uintptr_t>(game));
             const auto now=ticks();
-            std::vector<Message> messages;
+            frame_parts.world+=now-world_start;
+            std::vector<Message> messages;bool ended=false;
             {
                 std::lock_guard lock(gate);previous=tracker.phase();
                 collect(tracker.begin_go(std::exchange(pending_step,0),systems,read_bytes),messages);
+                // The frame that ends here is charged with its own trace time;
+                // this Go entry's time so far opens the next frame.
                 if(frame_start){
-                    cost.add(frame_trace_ticks,now-frame_start,frame_entries,walks);
-                    if(tracker.live())world_cost.add(frame_trace_ticks,now-frame_start,frame_entries,walks);
+                    cost.add(frame_trace_ticks,now-frame_start,frame_entries,walks,frame_parts);
+                    if(tracker.live())world_cost.add(frame_trace_ticks,now-frame_start,frame_entries,walks,frame_parts);
                 }
-                walks=0;frame_entries=0;
-                if(!tracker.live()&&live)world_cost={};
-                if(tracker.live()&&!live)messages.push_back({"info","Tick trace cost of the running world "+world_cost.json(frequency).dump()});
-                tracker.set_live(live);
+                walks=0;frame_entries=0;frame_parts={};
+                if(!tracker.live()&&live){world_cost={};live_epoch.fetch_add(1,std::memory_order_acq_rel);}
+                if(tracker.live()&&!live){messages.push_back({"info","Tick trace cost of the running world "+world_cost.json(frequency).dump()});ended=true;}
+                tracker.set_live(live);queue(messages);
             }
+            published_live.store(live,std::memory_order_release);
+            published_phase.store(uint8_t(Phase::Systems),std::memory_order_release);
             frame_start=now;frame_trace_ticks=0;
-            open=true;flush(messages);
+            open=true;
+            if(ended)write_census();
+            drain(log_budget);
         }catch(const std::exception& error){log_once_failure(std::string("Trace Go entry failed: ")+error.what());}
         catch(...){log_once_failure("Trace Go entry raised an unknown exception");}
     }
@@ -214,8 +277,14 @@ uintptr_t function_begin(void* address){
 // first pass when no hook named it, or Mode, Screen or the late pass in Ui.
 void attribute(tt::Entry& entry){
     if(!(entry.phase==Phase::Systems&&entry.system<0)&&entry.phase!=Phase::Ui)return;
+    const auto key=std::make_tuple(uint8_t(entry.phase),entry.caller,entry.helper);
+    if(entry.caller){
+        const auto cached=walk_cache.find(key);
+        if(cached!=walk_cache.end()){entry.site=cached->second.first;entry.system=cached->second.second;return;}
+    }
     if(walks>=walk_budget){++walks_skipped;return;}
     ++walks;
+    const auto start=ticks();
     std::array<void*,32> frames{};
     const auto count=CaptureStackBackTrace(1,DWORD(frames.size()),frames.data(),nullptr);
     std::array<uint64_t,32> rvas{};
@@ -224,6 +293,9 @@ void attribute(tt::Entry& entry){
     entry.site=found.site;
     if(found.site==tt::Site::SystemPass&&found.frame>0)
         entry.system=tracker.systems().index_of(image_rva(function_begin(frames[found.frame-1])));
+    // A draw site is reached through one Go callee; later draws reuse the walk.
+    if(entry.caller&&walk_cache.size()<walk_cache_limit)walk_cache.emplace(key,std::make_pair(entry.site,entry.system));
+    frame_parts.walk+=ticks()-start;
 }
 Message local_error(const tt::Entry& entry,uintptr_t caller){
     if(!first_report(entry.counter,entry.phase,entry.site,entry.caller,entry.live))return {};
@@ -239,19 +311,17 @@ void begin_draw(uint32_t helper,uintptr_t caller,const void* source,Kind kind=Ki
         const bool main=on_game_thread();
         std::array<uint64_t,4> state{};int32_t extra=0;
         std::memcpy(state.data(),source,sizeof(state));std::memcpy(&extra,static_cast<const uint8_t*>(source)+0x20,sizeof(extra));
-        Message message;
+        std::lock_guard lock(gate);
         {
-            std::lock_guard lock(gate);
             auto entry=tracker.stamp(main);
             entry.kind=kind;entry.counter=default_counter;entry.helper=helper;entry.caller=image_rva(caller);
             entry.thread=GetCurrentThreadId();entry.state=state;entry.extra=extra;
             if(main)attribute(entry);
             pending_caller=entry.caller?entry.caller:caller;pending_note=true;pending_main=main;
             tracker.counters.begin_call(default_counter,pending_caller,main);
-            if(main&&tt::local_only(entry.phase))message=local_error(entry,caller);
+            if(main&&tt::local_only(entry.phase))queue(local_error(entry,caller));
             tracker.push(entry);++frame_entries;
         }
-        if(!message.text.empty())runtime->log("trace",message.level,message.text);
     }catch(const std::exception& error){log_once_failure(std::string("Trace draw record failed: ")+error.what());}
     catch(...){log_once_failure("Trace draw record raised an unknown exception");}
 }
@@ -280,6 +350,8 @@ DumpResult dump(const std::string& reason){
         artifact["process_id"]=GetCurrentProcessId();
         artifact["walks_skipped"]=walks_skipped;artifact["reports_suppressed"]=reports_suppressed;artifact["hook_failures"]=hook_failures.load();
         artifact["cost"]=cost.json(frequency);artifact["world_cost"]=world_cost.json(frequency);
+        artifact["log_backlog"]=backlog.size();artifact["walk_cache"]=walk_cache.size();
+        {std::lock_guard census_lock(census_gate);artifact["routes"]=census.json();}
         result.frame=tracker.frame();result.retained=tracker.ring().size();result.overwritten=tracker.ring().overwritten();
         result.path=root/"diagnostics"/("tick-trace-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(++dumps)+".json");
     }
@@ -316,7 +388,7 @@ MT2FW_MT2_Result MT2FW_CALL observe(void* context,uint32_t id,uint64_t value_bef
     try{
         auto* value=owner(context);
         if(!value)return MT2FW_MT2_UNAVAILABLE;
-        const bool main=on_game_thread();Message message;
+        const bool main=on_game_thread();
         {
             std::lock_guard lock(gate);
             if(!tracker.counters.valid(id,value->plugin))return MT2FW_MT2_INVALID;
@@ -324,11 +396,10 @@ MT2FW_MT2_Result MT2FW_CALL observe(void* context,uint32_t id,uint64_t value_bef
             entry.kind=Kind::Observe;entry.counter=id;entry.caller=image_rva(uintptr_t(caller));entry.thread=GetCurrentThreadId();entry.state[0]=value_before;
             tracker.counters.note_caller(id,entry.caller?entry.caller:caller,main);
             if(main&&tt::local_only(entry.phase)&&first_report(id,entry.phase,tt::Site::None,entry.caller,entry.live))
-                message={level(entry.live),"Shared counter "+tracker.counters.items()[id].name+" changed during local phase "+tt::phase_name(entry.phase)+
-                    " frame="+std::to_string(entry.frame)+" caller="+(entry.caller?"rva "+hex(entry.caller):hex(caller))+verdict(entry.live)};
+                queue({level(entry.live),"Shared counter "+tracker.counters.items()[id].name+" changed during local phase "+tt::phase_name(entry.phase)+
+                    " frame="+std::to_string(entry.frame)+" caller="+(entry.caller?"rva "+hex(entry.caller):hex(caller))+verdict(entry.live)});
             tracker.push(entry);++frame_entries;
         }
-        if(!message.text.empty())runtime->log("trace",message.level,message.text);
         return MT2FW_MT2_OK;
     }catch(const std::exception& error){log_once_failure(std::string("Trace observation failed: ")+error.what());return MT2FW_MT2_FAILED;}
     catch(...){log_once_failure("Trace observation raised an unknown exception");return MT2FW_MT2_FAILED;}

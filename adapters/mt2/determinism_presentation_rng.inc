@@ -9,7 +9,7 @@ std::atomic<bool> armed=false;
 std::atomic<uint64_t> generation=0;
 bool installed=false,digital_enabled=false;
 std::array<core::Counters,core::digital_site_count> digital_counts;
-constexpr std::array<const char*,core::digital_site_count> digital_names={"dottedDirection","dottedLength","solidDirection","solidLength","lineDepth","lineXY","dotRefresh","dotOffset","blockInnerRadius","blockRingXY","blockRingDepth","blockXY","blockDepth","cameraRotationTarget","cameraDirectionX","cameraDirectionY","transitionSpin"};
+constexpr std::array<const char*,core::digital_site_count> digital_names={"cameraDirectionX","cameraDirectionY","transitionSpin"};
 std::array<core::Counters,2> counts;
 thread_local core::Local local;
 thread_local core::Local building_widget_local;
@@ -56,6 +56,10 @@ bool character_jump_installed=false;
 
 core::LoadRule load_rule;
 bool load_rule_installed=false;
+// Worker thread that runs the one ToonPlan admitted by ordered_run, else 0.
+std::atomic<DWORD> admitted_thread{0};
+thread_local core::PhaseStreams phase_streams;
+std::atomic<uint64_t> phase_local_draws{0},phase_shared_draws{0};
 
 std::mutex failure_mutex;
 std::string failure;
@@ -84,19 +88,32 @@ void verify(uintptr_t offset,size_t size,const char* expected){
         throw std::runtime_error("Presentation RNG code read failed rva="+std::to_string(offset));
     if(digest(bytes)!=expected)throw std::runtime_error("Presentation RNG original code differs rva="+std::to_string(offset));
 }
+// The two functions that hold the remaining exact visual calls.
 void verify_digital(){
-    verify(0x16fac0,432,"20e8bebe65da285f929449f89b763e5afe4e19a10f61c7d18b1a5eb24f323fc2");
     verify(0x170eb0,2608,"01960afef08d26d400395426e7a2a96690d57145f83ffec40edc1f82b7bc0db5");
-    verify(0x16d830,1760,"a6166024bd3173e40ec626688af27c01752ecd87f2f03f9a97e07e25c487ce93");
-    verify(0x16e3f0,208,"1c3ac6900715f0dc752d25b111d2f42d123c40dac632c221702cd30b004b274b");
-    verify(0x16e4c0,3040,"4bfce55dba844b51b5d96183bac758e537d147b9c208188ab2e18f13efa889c2");
-    verify(0x17a610,3856,"70d7feb2b3e47993fa8b2191493ffe58f02087af0dc83deebfaa1da038241132");
-    verify(0x16f8f0,240,"2612d82a8f6620a8d2e84360783e51d124dcdc71b9a9a76c370c726b6b02997d");
-    verify(0x169020,112,"4661bcdd9ba9ff1fe6c65f85621c52cf2d77e9aecee824bfa4ea9e8c6f44a81f");
     verify(0x16fea0,1297,"4afc10b4f638c09826af984a0f8719baefe301c9bf8d80a4631fe4e6e7cec375");
 }
+// Phase rule: see core::shared_draw. Applies in a running world (solo too, so
+// a single game shows the routing) and throughout an armed session.
+core::Selection select_phase(uintptr_t helper,uintptr_t caller,void* source){
+    if(reinterpret_cast<uintptr_t>(source)!=image+0x1c557a0)return {source};
+    const bool session=armed.load(std::memory_order_acquire);
+    if(!session&&!trace::world_live())return {source};
+    const bool main=trace::on_game_thread();
+    const auto phase=main?trace::phase_now():trace::Phase::Worker;
+    const bool shared=core::shared_draw(main,phase==trace::Phase::Simulation||phase==trace::Phase::TaskDrain,
+        !main&&admitted_thread.load(std::memory_order_acquire)==GetCurrentThreadId());
+    const auto caller_rva=caller>=image?caller-image:caller;
+    trace::note_route(uint32_t(helper),caller_rva,phase,main,shared);
+    if(shared){++phase_shared_draws;return {source};}
+    const auto epoch=session?generation.load(std::memory_order_acquire):trace::live_epoch.load(std::memory_order_acquire);
+    auto& stream=phase_streams.select(epoch,helper,caller_rva,[](void* target,uint64_t seed){original_seed(target,seed);});
+    ++phase_local_draws;return {&stream.random,nullptr};
+}
+// During the load window the load rule decides alone: main-thread draws use
+// local streams and the loading threads keep the shared source.
 core::Selection select_load(uintptr_t helper,uintptr_t caller,void* source){
-    if(!load_rule_installed||!load_rule.active())return {source};
+    if(!load_rule_installed||!load_rule.active())return select_phase(helper,caller,source);
     const auto caller_rva=caller>=image?caller-image:caller;
     auto* stream=load_rule.select(GetCurrentThreadId(),helper,caller_rva,source,reinterpret_cast<void*>(image+0x1c557a0),
         [](void* target,uint64_t seed){original_seed(target,seed);});
@@ -322,7 +339,8 @@ Json status(){
         {"attempted",building_widget_count.attempted.load()},{"completed",building_widget_count.completed.load()}});
     std::string cause;{std::lock_guard lock(failure_mutex);cause=failure;}
     const Json load={{"installed",load_rule_installed},{"active",load_rule.active()},{"overflow_draws",load_rule.overflow_draws},{"streams",load_rule_rows()}};
-    return {{"installed",installed},{"load_rule",load},{"armed",armed.load()},{"generation",generation.load()},{"error",cause},
-        {"digital_enabled",digital_enabled},{"blueprint_puppet_installed",puppet_installed},{"scenery_pattern_installed",scenery_pattern_installed},{"character_jump_installed",character_jump_installed},{"scope","two exact Character jump animation calls; exact Scenery pattern Perlin constructor; exact Blueprint Puppet constructor; two shader constructors; optional seventeen exact visual line/dot/block/camera-target/transition-spin calls in nine functions"},{"sites",rows}};
+    const Json phase={{"shared_draws",phase_shared_draws.load()},{"local_draws",phase_local_draws.load()},{"admitted_thread",admitted_thread.load()}};
+    return {{"installed",installed},{"load_rule",load},{"phase_rule",phase},{"armed",armed.load()},{"generation",generation.load()},{"error",cause},
+        {"digital_enabled",digital_enabled},{"blueprint_puppet_installed",puppet_installed},{"scenery_pattern_installed",scenery_pattern_installed},{"character_jump_installed",character_jump_installed},{"scope","two exact Character jump animation calls; exact Scenery pattern Perlin constructor; exact Blueprint Puppet constructor; two shader constructors; optional three exact camera-direction/transition-spin calls in two functions; phase rule for every other Default draw in a running world or session"},{"sites",rows}};
 }
 }

@@ -186,6 +186,24 @@ void check_cost(){
         "cost in microseconds and share of the frame");
     need(out.at("entries_mean")==5.0&&out.at("walks_mean")==2.0,"entries and stack walks per frame");
     need(cost.json(0).at("trace_mean_us")==0.0,"unknown counter frequency reports zero time");
+    t::Cost parts;parts.add(10,1000,0,0,{4,2,1});parts.add(30,1000,0,0,{8,0,3});
+    const auto split=parts.json(1000000);
+    need(split.at("walk_mean_us")==6.0&&split.at("walk_max_us")==8.0&&split.at("log_mean_us")==1.0&&split.at("log_max_us")==2.0&&
+        split.at("world_mean_us")==2.0&&split.at("world_max_us")==3.0,"walk, log and world parts of the trace time");
+    t::RouteCensus census;
+    need(census.empty()&&census.summary().at("phases").empty(),"empty census");
+    census.add(0xa068a0,0x16e430,t::Phase::Ui,true,false);census.add(0xa068a0,0x16e430,t::Phase::Ui,true,false);
+    census.add(0xa06a60,0x3a6277,t::Phase::Simulation,true,true);census.add(0xa06600,0x42ed42,t::Phase::Worker,false,false);
+    need(census.total(t::Phase::Ui,false)==2&&census.total(t::Phase::Simulation,true)==1&&census.total(t::Phase::Worker,false)==1&&census.rows()==3,
+        "census counts per phase, route and site");
+    const auto routes=census.json();
+    need(routes.at("phases").at("ui").at("local")==2&&routes.at("phases").at("simulation").at("shared")==1&&routes.at("rows").size()==3,"census summary and rows");
+    bool listed=false;
+    for(const auto& row:routes.at("rows"))listed=listed||(row.at("return_rva")==0x16e430&&row.at("phase")=="ui"&&row.at("thread")=="game"&&row.at("route")=="local"&&row.at("count")==2);
+    need(listed,"census row names site, phase, thread and route");
+    for(uint64_t i=0;i<t::RouteCensus::capacity+5;++i)census.add(0xa06920,0x500000+i,t::Phase::Draw,true,false);
+    need(census.rows()==t::RouteCensus::capacity&&census.overflow()==8&&census.total(t::Phase::Draw,false)==t::RouteCensus::capacity+5,"census row limit counts the rest");
+    census.clear();need(census.empty(),"cleared census");
     need(std::string(t::kind_name(t::Kind::Seed))=="seed"&&std::string(t::kind_name(t::Kind::Observe))=="observe","kind names");
 }
 }
