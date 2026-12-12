@@ -22,7 +22,7 @@ Use the version matching the installed framework. World mutations need confirmed
 - [API reference](reference/index.md): generated public functions.
 - [Events](reference/events.md): exact event payload types.
 - [Experimental patches](experimental/patches.md): named targets, ordering and typed changes.
-- [Native Step SDK](experimental/steps.md): experimental draft 9, restricted native multiplayer lifecycle and Save coordination.
+- [Native Step SDK](experimental/steps.md): experimental draft 10, restricted native multiplayer lifecycle, Save coordination and resync.
 - [Step machine contract](api/experimental/steps.json): exact header, version, methods and ownership.
 - [Step recovery extension](experimental/step-recovery.md): optional exact-version native interruption and fresh capture extension included in Framework 0.5.0; availability does not establish game or Multiplayer compatibility.
 - [Recovery machine contract](api/experimental/step-recovery.json): frozen processes, single-use operations and retirement boundaries.

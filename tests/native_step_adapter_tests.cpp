@@ -1,3 +1,4 @@
+#include <cstring>
 #include "native_step_adapter.h"
 #include <iostream>
 #include <stdexcept>
@@ -53,7 +54,8 @@ struct Fixture {
             return next(context,frame->invocation,&out)==MT2FW_MT2_OK?MT2FW_MT2_STEP_COMPLETED:MT2FW_MT2_STEP_STOP_UNKNOWN;
         };
     }
-    void configure(){check(adapter.configure({[this](auto*,const auto& spec){NativeStepKernel::Proof p;p.context=p.exclusive_routes=p.quiescent=true;
+    struct ResyncCalls {int binds=0,unbinds=0,stages=0,releases=0,reads=0,collects=0;const MT2FW_MT2_ResyncRecord* last=nullptr;bool throw_bind=false;} resync;
+    NativeStepAdapter::Driver driver(){return NativeStepAdapter::Driver{[this](auto*,const auto& spec){NativeStepKernel::Proof p;p.context=p.exclusive_routes=p.quiescent=true;
         MT2FW_MT2_StepProofQuery q{sizeof(q),MT2FW_MT2_STEP_DRAFT_VERSION,11,provider_token,7};MT2FW_MT2_StepProofReply r{};r.size=sizeof(r);
         expected_proof_pins=plugin->native_pins+1;const auto result=spec.proof(spec.proof_user,&q,&r);
         if(result!=MT2FW_MT2_OK||r.size!=sizeof(r)){p.context=false;p.cause=r.cause[0]?r.cause:"proof size differs";return p;}
@@ -63,7 +65,14 @@ struct Fixture {
         check(api.read(api.context,frame.lease,&fresh)==MT2FW_MT2_OK&&fresh.phase==MT2FW_MT2_STEP_ENTERED&&fresh.original_attempted==1&&fresh.original_returned==0,"adapter nested original-running read failed");
         check(fresh.lease==frame.lease&&fresh.session==frame.session&&fresh.world_epoch==frame.world_epoch&&fresh.tick==frame.tick&&fresh.invocation==frame.invocation&&fresh.thread==frame.thread&&fresh.actual_role==MT2FW_MT2_SESSION_CLIENT,"adapter nested read identity differs");
         out.original_returned=1;out.timer_calls=1;out.workers_held=1;
-    },[this]{NativeStepKernel::Proof p;p.world_exited=exit_proven;p.quiescent=true;p.thread=thread;return p;},[this]{++resets;}}),"driver configure failed");}
+    },[this]{NativeStepKernel::Proof p;p.world_exited=exit_proven;p.quiescent=true;p.thread=thread;return p;},[this]{++resets;}};}
+    void configure(){check(adapter.configure(driver()),"driver configure failed");}
+    void configure_resync(){auto d=driver();
+        d.resync={[this](const auto&){},[this](auto&){++resync.collects;return true;},
+            [this](uint32_t,uint64_t,void*,uint64_t){++resync.reads;return uint64_t(3);},[this](const auto&){++resync.stages;},
+            [this]{++resync.releases;},[this](const MT2FW_MT2_ResyncRecord* r){++resync.binds;resync.last=r;if(resync.throw_bind&&r)throw std::runtime_error("staged bytes differ");},
+            [this]{++resync.unbinds;}};
+        check(adapter.configure(std::move(d)),"resync driver configure failed");}
     void bind(){check(adapter.query(&plugin->host,MT2FW_MT2_STEP_DRAFT_VERSION,&api,sizeof(api))==MT2FW_MT2_OK,"adapter query failed");check(api.bind(api.context,&spec,&receipt)==MT2FW_MT2_OK,"adapter bind failed");
         if(bootstrap){auto life=MT2FW_MT2_StepReceipt{sizeof(MT2FW_MT2_StepReceipt)};life.generation=1;
             life.seed_attempted=life.seed_returned=life.bootstrap_held=life.workers_held=1;life.world_epoch=native_epoch;
@@ -72,7 +81,39 @@ struct Fixture {
     MT2FW_MT2_Result activate(){MT2FW_MT2_StepActivation a{};a.size=sizeof(a);a.lease=receipt.lease;a.session=11;a.world_epoch=native_epoch;a.first_tick=1;
         std::memcpy(a.snapshot_uuid,"snapshot-1",sizeof("snapshot-1"));a.initial_witness_sha256[0]=42;return api.activate(api.context,&a,&receipt);}
 };
+MT2FW_MT2_ResyncRecord resync_record_for(uint64_t session){
+    MT2FW_MT2_ResyncRecord r{};r.size=sizeof(r);r.version=MT2FW_MT2_RESYNC_RECORD_VERSION;r.session=session;r.world_epoch=9;r.tick=41;
+    r.save_bytes=10;r.meta_bytes=4;r.save_sha256[0]=1;r.meta_sha256[0]=2;std::memcpy(r.nonce,"7b2e9c1a-4d3f-4e8b-9a6c-1f0e2d3c4b5a",37);return r;
+}
 int main(){try{
+    {Fixture f;f.configure();check(f.adapter.query(&f.plugin->host,MT2FW_MT2_STEP_DRAFT_VERSION,&f.api,sizeof(f.api))==MT2FW_MT2_OK,"query failed");
+        check(f.api.resync_capture&&f.api.resync_collect&&f.api.resync_read&&f.api.resync_stage&&f.api.resync_release,"draft 10 resync slots missing");
+        auto r=resync_record_for(11);f.spec.resync=&r;
+        check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_UNAVAILABLE&&f.originals==0,"resync bind admitted without a runtime resync driver");
+        MT2FW_MT2_ResyncStage stage{sizeof(stage),0,&r,"MP Test","autosave","0123456789","meta"};
+        check(f.api.resync_stage(f.api.context,&stage)==MT2FW_MT2_UNAVAILABLE,"resync stage admitted without a runtime resync driver");
+        uint64_t written=9;char buffer[4];
+        check(f.api.resync_read(f.api.context,0,0,buffer,sizeof(buffer),&written)==MT2FW_MT2_UNAVAILABLE&&written==0,"resync read admitted without a runtime resync driver");
+        check(f.api.resync_release(f.api.context)==MT2FW_MT2_UNAVAILABLE,"resync release admitted without a runtime resync driver");}
+    {Fixture f;f.configure_resync();check(f.adapter.query(&f.plugin->host,MT2FW_MT2_STEP_DRAFT_VERSION,&f.api,sizeof(f.api))==MT2FW_MT2_OK,"query failed");
+        auto r=resync_record_for(11);MT2FW_MT2_ResyncStage stage{sizeof(stage),0,&r,"MP Test","autosave","0123456789","meta"};
+        check(f.api.resync_stage(f.api.context,&stage)==MT2FW_MT2_OK&&f.resync.stages==1,"title resync stage was not routed");
+        auto bad=stage;bad.size=1;check(f.api.resync_stage(f.api.context,&bad)==MT2FW_MT2_INVALID&&f.resync.stages==1,"unsized resync stage routed");
+        uint64_t written=0;char buffer[4];
+        check(f.api.resync_read(f.api.context,0,0,buffer,sizeof(buffer),&written)==MT2FW_MT2_OK&&written==3&&f.resync.reads==1,"resync read was not routed");
+        check(f.api.resync_read(f.api.context,0,0,nullptr,4,&written)==MT2FW_MT2_INVALID&&f.resync.reads==1,"resync read without a buffer routed");
+        f.resync.throw_bind=true;f.spec.resync=&r;
+        check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_INVALID&&!f.adapter.retained()&&std::strstr(f.receipt.cause,"staged bytes differ"),"resync bind kept a record its staged bytes reject");
+        f.resync.throw_bind=false;auto foreign=resync_record_for(12);f.spec.resync=&foreign;
+        check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_INVALID&&f.resync.last==nullptr&&!f.adapter.retained(),"kernel-rejected resync record stayed with the runtime");
+        f.spec.resync=&r;check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_OK&&f.resync.last==&r,"resync bind did not hand its record to the runtime");
+        check(f.api.resync_stage(f.api.context,&stage)==MT2FW_MT2_BUSY&&f.resync.stages==1,"resync stage admitted while a lease is retained");
+        check(f.api.resync_release(f.api.context)==MT2FW_MT2_BUSY&&f.resync.releases==0,"resync release admitted while a lease is retained");
+        MT2FW_MT2_ResyncRecord out{};out.size=sizeof(out);
+        check(f.api.resync_collect(f.api.context,f.receipt.lease,&out,&f.receipt)==MT2FW_MT2_FAILED&&f.resync.collects==0,"Client collected Host resync bytes");
+        check(f.api.unbind(f.api.context,f.receipt.lease,&f.receipt)==MT2FW_MT2_OK&&f.resync.unbinds==1,"unbind did not clear the runtime resync record");}
+    {Fixture f;f.configure_resync();check(f.adapter.query(&f.plugin->host,MT2FW_MT2_STEP_DRAFT_VERSION,&f.api,sizeof(f.api))==MT2FW_MT2_OK,"query failed");
+        check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_OK&&f.resync.binds==1&&f.resync.last==nullptr,"join bind did not clear the runtime resync record");}
     {Fixture f;f.configure();f.spec.save_request=nullptr;
         check(f.adapter.query(&f.plugin->host,MT2FW_MT2_STEP_DRAFT_VERSION,&f.api,sizeof(f.api))==MT2FW_MT2_OK,"draft 9 query failed");
         check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_INVALID&&f.originals==0,"missing draft 9 Save callback admitted");}

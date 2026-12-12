@@ -4,7 +4,7 @@ title: Recover an interrupted original process cohort
 
 # Recover an interrupted original process cohort
 
-The optional native **Step recovery draft 1** is separate from Step draft 9.
+The optional native **Step recovery draft 1** is separate from Step draft 10.
 Framework 0.5.0 includes this optional extension. Query
 `MT2FW_MT2_QueryStepRecoveryDraft` with exact draft version **1** and sizes.
 An absent export or an unavailable implementation grants no recovery authority.

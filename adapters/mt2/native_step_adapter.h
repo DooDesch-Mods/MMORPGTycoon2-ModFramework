@@ -17,6 +17,18 @@ public:
         std::function<void(uint32_t,const std::string&)> exit_save;
         std::function<void(const MT2FW_Host*,const MT2FW_MT2_StepSpec&,MT2FW_MT2_StepProofFn,void*)> recovery_local;
         NativeStepRecovery::Driver recovery;
+        // Resync bytes live in the Framework runtime; the adapter checks owner,
+        // lease and role. bind receives the record (null for a join) before the
+        // kernel accepts it; unbind and a rejected bind clear it again.
+        struct Resync {
+            std::function<void(const MT2FW_MT2_SnapshotRequest&)> capture;
+            std::function<bool(MT2FW_MT2_ResyncRecord&)> collect;
+            std::function<uint64_t(uint32_t,uint64_t,void*,uint64_t)> read;
+            std::function<void(const MT2FW_MT2_ResyncStage&)> stage;
+            std::function<void()> release;
+            std::function<void(const MT2FW_MT2_ResyncRecord*)> bind;
+            std::function<void()> unbind;
+        } resync;
     };
     NativeStepAdapter(Runtime& runtime,NativePatches& patches,NativeStepKernel::Thread thread,NativeStepKernel::Thread bound,std::function<bool()> lab)
         :runtime_(runtime),patches_(patches),thread_(std::move(thread)),bound_(std::move(bound)),lab_(std::move(lab)){}
@@ -84,6 +96,12 @@ private:
     }
     MT2FW_MT2_Result snapshot(const MT2FW_MT2_SnapshotRequest*,MT2FW_MT2_SnapshotCaptureFn,void*,MT2FW_MT2_StepReceipt*);
     MT2FW_MT2_Result bind(const MT2FW_MT2_StepSpec*,MT2FW_MT2_StepReceipt*);
+    MT2FW_MT2_Result resync_capture(const MT2FW_MT2_SnapshotRequest*,MT2FW_MT2_StepReceipt*);
+    MT2FW_MT2_Result resync_collect(uint64_t,MT2FW_MT2_ResyncRecord*,MT2FW_MT2_StepReceipt*);
+    MT2FW_MT2_Result resync_local(const std::function<void()>&);
+    bool resync_ready()const;
+    static MT2FW_MT2_Result MT2FW_CALL resync_capture_call(void*,char*,uint32_t);
+    const MT2FW_MT2_SnapshotRequest* resync_request_=nullptr;
     static MT2FW_MT2_Result MT2FW_CALL service(void*,const MT2FW_MT2_StepReceipt*);
     static MT2FW_MT2_Result MT2FW_CALL recovery_proof(void*,const MT2FW_MT2_StepProofQuery*,MT2FW_MT2_StepProofReply*);
     static MT2FW_MT2_Result MT2FW_CALL proof_call(void*,const MT2FW_MT2_StepProofQuery*,MT2FW_MT2_StepProofReply*);

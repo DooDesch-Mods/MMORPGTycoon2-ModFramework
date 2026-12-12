@@ -73,14 +73,34 @@ struct Fixture {
             life.generation=1;life.seed_attempted=life.seed_returned=life.bootstrap_held=life.workers_held=1;
             life.world_epoch=proof.world_epoch;life.bootstrap_coverage=MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS;life.initial_witness_sha256[0]=42;
             kernel.lifecycle(life);check(api.read(api.context,receipt.lease,&receipt)==MT2FW_MT2_OK,"synthetic covered bootstrap read");}return result;}
-    MT2FW_MT2_Result activate(){
-        MT2FW_MT2_StepActivation a{};a.size=sizeof(a);a.lease=receipt.lease;a.session=11;a.world_epoch=9;a.first_tick=1;
+    MT2FW_MT2_Result activate(uint64_t first_tick=1){
+        MT2FW_MT2_StepActivation a{};a.size=sizeof(a);a.lease=receipt.lease;a.session=11;a.world_epoch=9;a.first_tick=first_tick;
         std::memcpy(a.snapshot_uuid,"snapshot-1",sizeof("snapshot-1"));a.initial_witness_sha256[0]=42;
         return api.activate(api.context,&a,&receipt);
     }
     void ready(){check(bind()==MT2FW_MT2_OK,"bind failed");check(activate()==MT2FW_MT2_OK,"activate failed");}
 };
+MT2FW_MT2_ResyncRecord resync_record_for(uint64_t session){
+    MT2FW_MT2_ResyncRecord r{};r.size=sizeof(r);r.version=MT2FW_MT2_RESYNC_RECORD_VERSION;r.session=session;r.world_epoch=9;r.tick=41;
+    r.save_bytes=10;r.meta_bytes=4;r.save_sha256[0]=1;r.meta_sha256[0]=2;std::memcpy(r.nonce,"7b2e9c1a-4d3f-4e8b-9a6c-1f0e2d3c4b5a",37);return r;
+}
 int main(){try{
+    {auto r=resync_record_for(11);check(resync_record(r,11),"valid resync record rejected");
+        auto bad=r;bad.session=12;check(!resync_record(bad,11),"foreign-session resync record accepted");
+        bad=r;bad.tick=0;check(!resync_record(bad,11),"resync record without a completed tick accepted");
+        bad=r;bad.tick=UINT64_MAX-1;check(!resync_record(bad,11),"resync record without a following tick accepted");
+        bad=r;bad.save_bytes=0;check(!resync_record(bad,11),"empty resync save accepted");
+        bad=r;bad.save_sha256[0]=0;check(!resync_record(bad,11),"resync record without a save digest accepted");
+        bad=r;bad.nonce[3]='X';check(!resync_record(bad,11),"non-canonical resync nonce accepted");
+        bad=r;bad.nonce[36]='0';check(!resync_record(bad,11),"unterminated resync nonce accepted");
+        bad=r;bad.version=2;check(!resync_record(bad,11),"unknown resync record version accepted");
+        bad=r;bad.reserved1[0]=1;check(!resync_record(bad,11),"resync record with reserved bytes accepted");}
+    {Fixture f;auto r=resync_record_for(12);f.spec.resync=&r;check(f.bind()==MT2FW_MT2_INVALID&&!f.kernel.held(),"foreign-session resync bind admitted");}
+    {Fixture f;auto r=resync_record_for(11);f.spec.resync=&r;check(f.bind()==MT2FW_MT2_OK,"resync bind failed");
+        r.tick=7;  // the kernel keeps its own copy from bind
+        check(f.activate(1)==MT2FW_MT2_INVALID&&std::strstr(f.receipt.cause,"captured tick"),"resync activation away from T+1 admitted");
+        check(f.activate(8)==MT2FW_MT2_INVALID,"resync activation followed the caller's later record change");
+        check(f.activate(42)==MT2FW_MT2_OK&&f.receipt.tick==42&&f.receipt.completed_tick==41,"resync activation at T+1 failed");}
     {Fixture f;f.spec.save_request=nullptr;check(f.bind()==MT2FW_MT2_INVALID&&f.originals==0,"missing draft 9 Save callback admitted");}
     check(!step_pins::select_step_owner(true,false),"lab ownership selector changed");
     check(step_pins::select_step_owner(false,true),"step owner not selected");

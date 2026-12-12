@@ -53,7 +53,7 @@ MT2FW_MT2_Result NativeStepAdapter::query(const MT2FW_Host* host,uint32_t versio
         [](void* p,const MT2FW_MT2_StepSpec* s,MT2FW_MT2_StepReceipt* r){if(!p)return MT2FW_MT2_INVALID;auto& a=*static_cast<NativeStepAdapter*>(p);return a.guard([&]{return a.bind(s,r);},r);},
         [](void* p,const MT2FW_MT2_StepActivation* s,MT2FW_MT2_StepReceipt* r){if(!p)return MT2FW_MT2_INVALID;auto& a=*static_cast<NativeStepAdapter*>(p);return a.guard([&]{if(!a.current())return MT2FW_MT2_UNAVAILABLE;return a.api_.activate(a.api_.context,s,r);},r);},
         [](void* p,uint64_t lease,MT2FW_MT2_StepReceipt* r){if(!p)return MT2FW_MT2_INVALID;auto& a=*static_cast<NativeStepAdapter*>(p);return a.guard([&]{return a.api_.read(a.api_.context,lease,r);},r);},
-        [](void* p,uint64_t lease,MT2FW_MT2_StepReceipt* r){if(!p)return MT2FW_MT2_INVALID;auto& a=*static_cast<NativeStepAdapter*>(p);return a.guard([&]{if(a.save_inflight_||a.recovery_callbacks_inflight_)return MT2FW_MT2_BUSY;auto result=a.api_.unbind(a.api_.context,lease,r);if(result==MT2FW_MT2_OK){a.callbacks_retired_=true;if(a.recovery_)a.recovery_->detach();}return result;},r);},
+        [](void* p,uint64_t lease,MT2FW_MT2_StepReceipt* r){if(!p)return MT2FW_MT2_INVALID;auto& a=*static_cast<NativeStepAdapter*>(p);return a.guard([&]{if(a.save_inflight_||a.recovery_callbacks_inflight_)return MT2FW_MT2_BUSY;auto result=a.api_.unbind(a.api_.context,lease,r);if(result==MT2FW_MT2_OK){a.callbacks_retired_=true;if(a.recovery_)a.recovery_->detach();if(a.driver_.resync.unbind)a.driver_.resync.unbind();}return result;},r);},
         [](void* p,uint64_t lease,MT2FW_MT2_StepReceipt* r){
             if(!p||!r||r->size!=sizeof(*r))return MT2FW_MT2_INVALID;
             auto& a=*static_cast<NativeStepAdapter*>(p);
@@ -82,6 +82,29 @@ MT2FW_MT2_Result NativeStepAdapter::query(const MT2FW_Host* host,uint32_t versio
                 a.kernel_->validate_native_exit_request();a.driver_.exit_save(operation,std::string(nonce,length));
                 return MT2FW_MT2_OK;
             },r);
+        },
+        [](void* p,const MT2FW_MT2_SnapshotRequest* request,MT2FW_MT2_StepReceipt* r){
+            if(!p)return MT2FW_MT2_INVALID;return static_cast<NativeStepAdapter*>(p)->resync_capture(request,r);
+        },
+        [](void* p,uint64_t lease,MT2FW_MT2_ResyncRecord* record,MT2FW_MT2_StepReceipt* r){
+            if(!p)return MT2FW_MT2_INVALID;return static_cast<NativeStepAdapter*>(p)->resync_collect(lease,record,r);
+        },
+        [](void* p,uint32_t part,uint64_t offset,void* buffer,uint64_t capacity,uint64_t* written){
+            if(!p||!written||(!buffer&&capacity))return MT2FW_MT2_INVALID;
+            auto& a=*static_cast<NativeStepAdapter*>(p);*written=0;
+            return a.resync_local([&]{*written=a.driver_.resync.read(part,offset,buffer,capacity);});
+        },
+        [](void* p,const MT2FW_MT2_ResyncStage* stage){
+            if(!p||!stage||stage->size!=sizeof(*stage)||stage->reserved)return MT2FW_MT2_INVALID;
+            auto& a=*static_cast<NativeStepAdapter*>(p);
+            if(a.retained())return MT2FW_MT2_BUSY;
+            return a.resync_local([&]{a.driver_.resync.stage(*stage);});
+        },
+        [](void* p){
+            if(!p)return MT2FW_MT2_INVALID;
+            auto& a=*static_cast<NativeStepAdapter*>(p);
+            if(a.retained())return MT2FW_MT2_BUSY;
+            return a.resync_local([&]{a.driver_.resync.release();});
         }};
     return MT2FW_MT2_OK;
 }
@@ -149,9 +172,60 @@ MT2FW_MT2_Result NativeStepAdapter::bind(const MT2FW_MT2_StepSpec* input,MT2FW_M
     const auto previous=callbacks_;const bool retired=callbacks_retired_;callbacks_=*input;callbacks_retired_=false;
     const auto prior_framework=framework_epoch_,prior_native=native_epoch_;
     framework_epoch_=native_epoch_=0;
+    // The runtime checks the record against its staged bytes before the kernel
+    // copies it; a rejected bind leaves neither holding it.
+    if(driver_.resync.bind){
+        const auto staged=guard([&]{driver_.resync.bind(input->resync);return MT2FW_MT2_OK;},out);
+        if(staged!=MT2FW_MT2_OK){callbacks_=previous;callbacks_retired_=retired;framework_epoch_=prior_framework;native_epoch_=prior_native;return MT2FW_MT2_INVALID;}
+    }else if(input->resync){callbacks_=previous;callbacks_retired_=retired;framework_epoch_=prior_framework;native_epoch_=prior_native;return MT2FW_MT2_UNAVAILABLE;}
     const auto result=api_.bind(api_.context,&proxy,out);
-    if(result!=MT2FW_MT2_OK){callbacks_=previous;callbacks_retired_=retired;framework_epoch_=prior_framework;native_epoch_=prior_native;}
+    if(result!=MT2FW_MT2_OK){
+        callbacks_=previous;callbacks_retired_=retired;framework_epoch_=prior_framework;native_epoch_=prior_native;
+        if(driver_.resync.bind)guard([&]{driver_.resync.bind(nullptr);return MT2FW_MT2_OK;},out);
+    }
     return result;
+}
+bool NativeStepAdapter::resync_ready()const{
+    const auto& r=driver_.resync;
+    return r.capture&&r.collect&&r.read&&r.stage&&r.release&&r.bind&&r.unbind;
+}
+// Owner-scoped resync calls outside the lease: read, stage and release.
+MT2FW_MT2_Result NativeStepAdapter::resync_local(const std::function<void()>& call){
+    if(!current())return MT2FW_MT2_UNAVAILABLE;
+    if(!resync_ready())return MT2FW_MT2_UNAVAILABLE;
+    if(proof_inflight_||snapshot_inflight_||save_inflight_)return MT2FW_MT2_BUSY;
+    try{call();return MT2FW_MT2_OK;}
+    catch(const std::exception& error){reject(std::string("Resync request rejected: ")+error.what());return MT2FW_MT2_INVALID;}
+    catch(...){reject("Resync request raised an unknown exception","error");return MT2FW_MT2_FAILED;}
+}
+// The Host's capture is snapshot CAPTURE with the Framework's own callback, so
+// it keeps the exact held completed-tick boundary, Host role and certificate.
+MT2FW_MT2_Result NativeStepAdapter::resync_capture(const MT2FW_MT2_SnapshotRequest* request,MT2FW_MT2_StepReceipt* out){
+    if(!out||out->size<sizeof(*out))return MT2FW_MT2_INVALID;
+    if(!request||request->size!=sizeof(*request)||request->operation!=MT2FW_MT2_SNAPSHOT_CAPTURE)return MT2FW_MT2_INVALID;
+    if(!resync_ready())return MT2FW_MT2_UNAVAILABLE;
+    resync_request_=request;
+    struct Clear{const MT2FW_MT2_SnapshotRequest*& value;~Clear(){value=nullptr;}}clear{resync_request_};
+    return snapshot(request,resync_capture_call,this,out);
+}
+MT2FW_MT2_Result MT2FW_CALL NativeStepAdapter::resync_capture_call(void* user,char* cause,uint32_t capacity){
+    auto& a=*static_cast<NativeStepAdapter*>(user);
+    auto report=[&](const char* text){if(cause&&capacity){const auto n=std::min<size_t>(std::strlen(text),capacity-1);std::memcpy(cause,text,n);cause[n]=0;}};
+    try{
+        if(!a.resync_request_)throw std::runtime_error("Resync capture callback lacks its request");
+        a.driver_.resync.capture(*a.resync_request_);return MT2FW_MT2_OK;
+    }catch(const std::exception& error){report(error.what());return MT2FW_MT2_FAILED;}
+    catch(...){report("Resync capture raised an unknown exception");return MT2FW_MT2_FAILED;}
+}
+MT2FW_MT2_Result NativeStepAdapter::resync_collect(uint64_t lease,MT2FW_MT2_ResyncRecord* record,MT2FW_MT2_StepReceipt* out){
+    if(!record||record->size!=sizeof(*record))return MT2FW_MT2_INVALID;
+    return guard([&]{
+        if(!current()||callbacks_retired_||!resync_ready()||!kernel_)return MT2FW_MT2_UNAVAILABLE;
+        if(proof_inflight_||snapshot_inflight_||save_inflight_)return MT2FW_MT2_BUSY;
+        const auto result=api_.read(api_.context,lease,out);if(result!=MT2FW_MT2_OK)return result;
+        if(out->actual_role!=MT2FW_MT2_SESSION_HOST)throw std::runtime_error("Resync collect requires the Host owner");
+        return driver_.resync.collect(*record)?MT2FW_MT2_OK:MT2FW_MT2_BUSY;
+    },out);
 }
 MT2FW_MT2_Result MT2FW_CALL NativeStepAdapter::proof_call(void* context,const MT2FW_MT2_StepProofQuery* query,MT2FW_MT2_StepProofReply* out){
     if(!context||!query||!out||query->size!=sizeof(*query)||query->version!=MT2FW_MT2_STEP_DRAFT_VERSION||out->size!=sizeof(*out))return MT2FW_MT2_INVALID;

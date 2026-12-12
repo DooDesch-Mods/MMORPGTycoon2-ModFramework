@@ -1,24 +1,28 @@
 {
   "contract": "mt2-native-steps",
-  "version": 9,
+  "version": 10,
   "stability": "experimental",
   "minimum_framework_version": "0.5.0",
   "stable_lua_api": "1.3.0",
   "stable_native_abi": 1,
   "documentation": "experimental/steps.html",
   "header": "adapters/mt2/sdk/native_steps_draft.h",
-  "header_sha256": "4d20374b12f4e93a89fe36a37da174a7e6dcb62b9ca3899f5e3293916d40f9c4",
+  "header_sha256": "ce2d4e78c173bcfd63e228a8c1e494d9deae7eb1ae74ed59bd8853d0ffb6e5f2",
   "export": "MT2FW_MT2_QueryStepServiceDraft",
   "service_type": "MT2FW_MT2_StepServiceDraftV1",
   "owner": "Exact active doodesch.multiplayer native plugin and its registered session provider",
   "thread": "Bound game thread; callbacks must not block",
   "layouts_windows_x64": {
-    "service_bytes": 72,
-    "spec_bytes": 152,
+    "service_bytes": 112,
+    "spec_bytes": 160,
     "exit_save_offset": 64,
     "snapshot_request_bytes": 128,
     "snapshot_nonce_offset": 56,
-    "snapshot_witness_offset": 96
+    "snapshot_witness_offset": 96,
+    "spec_resync_offset": 152,
+    "resync_capture_offset": 72,
+    "resync_record_bytes": 200,
+    "resync_stage_bytes": 48
   },
   "functions": {
     "bind": {
@@ -48,6 +52,26 @@
     "exit_save": {
       "effect": "Retain a healthy Quit Save intent or an explicit terminal/reload retirement scope; does not call original Quit",
       "requires": "Exact lease, phase, owner and matching publication/retirement acknowledgement"
+    },
+    "resync_capture": {
+      "effect": "Host snapshot CAPTURE with a Framework callback: the original async Save writes user/mt2fw-resync/<nonce> and the record keeps tick, object ID counter and Default RNG",
+      "requires": "Exact held completed-tick service, Host role and snapshot certificate"
+    },
+    "resync_collect": {
+      "effect": "Read the finished Save into Framework memory, delete its files and fill the resync record",
+      "requires": "Current lease, Host role and completed native Save; BUSY while it still writes"
+    },
+    "resync_read": {
+      "effect": "Copy held resync bytes of one part from an offset",
+      "requires": "Current owner and held bytes"
+    },
+    "resync_stage": {
+      "effect": "Mount verified resync bytes over user/save/<world_folder> for the next load",
+      "requires": "Title mode, no retained lease, matching SHA-256 digests and record"
+    },
+    "resync_release": {
+      "effect": "Drop held bytes and unmount staged bytes",
+      "requires": "Current owner, no retained lease and no Save still writing"
     }
   },
   "phases": [
@@ -70,7 +94,8 @@
     "A failed service can maintain local UI and perform admitted retirement without advancing simulation or clearing the original failure",
     "Native async Save completion and companion/peer publication are separate acknowledgements",
     "This native extension adds no Lua functions or local-mod write permissions",
-    "ARM_PERIODIC 7 preserves the exact original Host periodic Save purpose; only its confirmed released certificate may complete a retained Client periodic UI request"
+    "ARM_PERIODIC 7 preserves the exact original Host periodic Save purpose; only its confirmed released certificate may complete a retained Client periodic UI request",
+    "A resync record binds only the staged bytes it describes; activate after a resync starts at the captured tick plus one"
   ],
   "snapshot_operations": {
     "ARM": 1,
@@ -82,6 +107,7 @@
     "ARM_PERIODIC": 7
   },
   "operation_minimum_framework_version": {
-    "ARM_PERIODIC": "0.5.4"
+    "ARM_PERIODIC": "0.5.4",
+    "resync": "0.6.5"
   }
 }
