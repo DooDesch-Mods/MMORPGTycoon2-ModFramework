@@ -108,29 +108,19 @@ Selection select_character_jump(bool armed,uint64_t generation,uintptr_t helper,
     ++count.attempted;return {&local.random,&count};
 }
 
-// Each return address is paired with its exact helper; nearby or unknown calls
-// retain their receiver. The packed vector helper consumes two transitions.
-// The title transition picks its spin direction (+/- pi/2) on the main thread
-// while the loading worker draws world content from the same Default source.
-constexpr unsigned digital_site_count=17;
+// Exception list of the phase rule: exact visual calls that no trace run has
+// shown in a running world, so the rule is not proven to cover them. Each
+// return address is paired with its exact helper; nearby or unknown calls
+// retain their receiver. The title transition picks its spin direction
+// (+/- pi/2) on the main thread while the loading worker draws world content
+// from the same Default source. The line, dot, block and camera-target calls
+// of the visual helpers ran only in UI and Framework phases in the trace runs,
+// where the phase rule gives them local streams.
+constexpr unsigned digital_site_count=3;
 inline unsigned digital_site(uintptr_t helper,uintptr_t caller) noexcept {
-    if(helper==0xa068a0&&caller==0x16e430)return 0;
-    if(helper==0xa06920&&caller==0x16ead8)return 1;
-    if(helper==0xa068a0&&caller==0x17ab71)return 2;
-    if(helper==0xa06920&&caller==0x17ab59)return 3;
-    if(helper==0xa069b0&&caller==0x16f919)return 4;
-    if(helper==0xa06cb0&&caller==0x16f934)return 5;
-    if(helper==0xa06a60&&caller==0x169073)return 6;
-    if(helper==0xa068a0&&caller==0x16db97)return 7;
-    if(helper==0xa06a60&&caller==0x16fafe)return 8;
-    if(helper==0xa06cb0&&caller==0x16fb19)return 9;
-    if(helper==0xa06a60&&caller==0x16fb36)return 10;
-    if(helper==0xa06cb0&&caller==0x16fbcf)return 11;
-    if(helper==0xa06a60&&caller==0x16fbec)return 12;
-    if(helper==0xa06a60&&caller==0x1715d7)return 13;
-    if(helper==0xa06a60&&caller==0x171829)return 14;
-    if(helper==0xa06a60&&caller==0x171844)return 15;
-    if(helper==0xa068a0&&caller==0x1700aa)return 16;
+    if(helper==0xa06a60&&caller==0x171829)return 0;
+    if(helper==0xa06a60&&caller==0x171844)return 1;
+    if(helper==0xa068a0&&caller==0x1700aa)return 2;
     return digital_site_count;
 }
 // During world load the loading thread keeps the shared Default source, and
@@ -180,6 +170,48 @@ struct LoadRule {
     bool complete() const noexcept {
         for(size_t i=0;i<used;++i)if(streams[i].count.attempted.load()!=streams[i].count.completed.load())return false;
         return overflow.count.attempted.load()==overflow.count.completed.load();
+    }
+private:
+    static void reset(LoadStream& stream) noexcept {
+        stream.helper=stream.caller=0;stream.random={};
+        for(auto* value:{&stream.count.matched,&stream.count.nondefault,&stream.count.initialized,&stream.count.attempted,&stream.count.completed})value->store(0);
+    }
+};
+// Outside the load window, in a running world or an armed session, a Default
+// draw stays on the shared source only on the game thread inside GameUpdate or
+// the task drain, or on the worker running the one admitted ToonPlan. Every
+// other draw (Ui, Draw, Present, the system pass, workers at their own timing)
+// uses a local stream.
+inline bool shared_draw(bool game_thread,bool simulation_or_drain,bool admitted_worker) noexcept {
+    return game_thread?simulation_or_drain:admitted_worker;
+}
+// One local stream per exact helper/return pair on each thread, seeded from
+// the pair, so peers that make the same calls draw the same values and one
+// caller's draw count cannot shift another caller. A new epoch (session arm,
+// or a new running world outside a session) reseeds every stream.
+struct PhaseStreams {
+    static constexpr size_t capacity=64;
+    static constexpr uint64_t seed=0x4d543250484153;
+    std::array<LoadStream,capacity> streams{};
+    LoadStream overflow;
+    size_t used=0;
+    uint64_t epoch=0,overflow_draws=0;
+    static uint64_t stream_seed(uintptr_t helper,uintptr_t caller) noexcept {return seed^(uint64_t(helper)<<32)^uint64_t(caller);}
+    template<class Initialize>
+    LoadStream& select(uint64_t current_epoch,uintptr_t helper,uintptr_t caller,Initialize&& initialize){
+        if(!current_epoch)throw std::runtime_error("Phase RNG epoch is zero");
+        if(epoch!=current_epoch){
+            for(size_t i=0;i<used;++i)reset(streams[i]);
+            reset(overflow);used=0;overflow_draws=0;epoch=current_epoch;
+        }
+        LoadStream* stream=nullptr;
+        for(size_t i=0;i<used&&!stream;++i)if(streams[i].helper==helper&&streams[i].caller==caller)stream=&streams[i];
+        if(!stream&&used<capacity){stream=&streams[used++];stream->helper=helper;stream->caller=caller;}
+        if(!stream){stream=&overflow;++overflow_draws;}
+        if(!stream->count.initialized.load()){
+            initialize(&stream->random,stream==&overflow?seed:stream_seed(helper,caller));++stream->count.initialized;
+        }
+        ++stream->count.matched;++stream->count.attempted;return *stream;
     }
 private:
     static void reset(LoadStream& stream) noexcept {
