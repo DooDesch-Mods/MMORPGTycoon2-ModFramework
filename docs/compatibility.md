@@ -4,7 +4,7 @@ title: Compatibility and status
 
 # Compatibility and status
 
-Framework Runtime **0.6.3** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer **0.1.0-beta.33** needs Runtime **0.6.3**. On this game build, **0.6.3** is the minimum Framework version for Multiplayer.
+Framework Runtime **0.6.4** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer **0.1.0-beta.34** needs Runtime **0.6.4**. On this game build, **0.6.4** is the minimum Framework version for Multiplayer.
 
 Framework **0.4.0** and later provide Lua API **1.3.0** and native ABI **1**. The adapter targets this MT2 executable (Steam build 26719430):
 
@@ -50,7 +50,7 @@ The empty-core p95 measured 0.3478 ms over 2048 samples in the retained paused f
 - Selected objects expose verified public handle/position information, not arbitrary native properties.
 - Root-world building references can persist; unsupported targets are rejected.
 - Native plugins are not unloaded during a session. Native memory faults can terminate the game.
-- Multiplayer is an Early Beta and needs Framework 0.6.3 or later on game build 26719430. Every player needs the same Multiplayer and Runtime version. Check the [Multiplayer feature overview](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer#what-works-in-co-op) for the supported co-op scenarios. General Lua gameplay writes remain singleplayer-only.
+- Multiplayer is an Early Beta and needs Framework 0.6.4 or later on game build 26719430. Every player needs the same Multiplayer and Runtime version. Check the [Multiplayer feature overview](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer#what-works-in-co-op) for the supported co-op scenarios. General Lua gameplay writes remain singleplayer-only.
 
 ## Experimental patches in 0.2.0
 

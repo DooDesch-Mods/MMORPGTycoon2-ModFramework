@@ -2,6 +2,27 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.6.4
+
+Runtime 0.6.4 is for game build 26719430. Multiplayer 0.1.0-beta.34 needs this Runtime.
+
+Lua API 1.3.0 and native ABI 1 are unchanged. Existing mods keep working.
+
+### Added
+
+- For native plugin authors: the export `MT2FW_MT2_TickPhase` returns the phase of the game frame the calling thread is in, from any thread and without a lock. `MT2FW_MT2_TICK_PHASE_SHARED` names the phases that run the same on every co-op player. The Framework routes world random numbers by the same rule, so a plugin can route its own shared state, such as object IDs, the same way. See the experimental trace docs.
+
+### Fixed
+
+- After a co-op session error you can leave the game again. Quit and the window close no longer hang: a clean error returns to the title screen, any other error closes the game.
+- Starting a co-op world no longer drifts out of sync when the screen of one player picks random numbers while the world loads.
+- In a running co-op world, menus, effects and other things on screen no longer take random numbers from the shared world, so they can no longer push the players' worlds apart.
+- The Framework log no longer causes short stutters. It keeps its file open instead of opening it again for every line.
+
+### Changed
+
+- For bug reports, the Framework records in which part of the game frame each world random number is picked and writes a summary to the `diagnostics` folder of the profile. It writes at most two log lines per frame.
+
 ## 0.6.3
 
 Runtime 0.6.3 is for game build 26719430. Multiplayer 0.1.0-beta.33 needs this Runtime.
