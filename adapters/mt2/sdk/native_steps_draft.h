@@ -6,10 +6,11 @@
 extern "C" {
 #endif
 
-#define MT2FW_MT2_STEP_DRAFT_VERSION 9u
+#define MT2FW_MT2_STEP_DRAFT_VERSION 10u
 #define MT2FW_MT2_STEP_FIXED_DT_BITS 0x3c800000u
 #define MT2FW_MT2_STEP_UUID_BYTES 65u
 #define MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS 1u
+#define MT2FW_MT2_RESYNC_RECORD_VERSION 1u
 
 typedef enum MT2FW_MT2_StepPhase {
     MT2FW_MT2_STEP_PASSIVE=0,
@@ -183,6 +184,33 @@ typedef struct MT2FW_MT2_SaveRequest {
 typedef MT2FW_MT2_Result (MT2FW_CALL *MT2FW_MT2_SaveRequestFn)(
     void* user,const MT2FW_MT2_SaveRequest*,char* cause,uint32_t cause_capacity);
 
+/* v10: the Host's save of tick T, held in Framework memory. Every peer loads
+   the same bytes, the Host included. The record carries what the save does not:
+   the object ID counter and Default RNG at T. */
+typedef struct MT2FW_MT2_ResyncRecord {
+    uint32_t size,version;
+    uint64_t session,world_epoch,tick;  /* tick is the completed tick T */
+    uint64_t object_id_counter;
+    uint64_t default_rng[4];
+    int32_t default_rng_extra,reserved;
+    uint64_t save_bytes,meta_bytes;
+    unsigned char save_sha256[32],meta_sha256[32];
+    char nonce[37];
+    uint8_t reserved1[3];
+} MT2FW_MT2_ResyncRecord;
+/* Title mode only, before bind. The bytes are borrowed for the call and copied
+   into a memory archive mounted over user/save/<world_folder>; nothing is
+   written into the player's save folder. */
+typedef struct MT2FW_MT2_ResyncStage {
+    uint32_t size,reserved;
+    const MT2FW_MT2_ResyncRecord* record;
+    const char* world_folder;
+    const char* save_name;              /* stem without .vrz */
+    const void* save;
+    const void* meta;
+} MT2FW_MT2_ResyncStage;
+enum {MT2FW_MT2_RESYNC_PART_SAVE=0,MT2FW_MT2_RESYNC_PART_META=1};
+
 typedef struct MT2FW_MT2_StepSpec {
     uint32_t size;
     uint32_t dt_bits;
@@ -197,6 +225,9 @@ typedef struct MT2FW_MT2_StepSpec {
     MT2FW_MT2_StepProofFn proof;
     void* proof_user;
     MT2FW_MT2_SaveRequestFn save_request;
+    /* v10: null joins as before. A record makes this bind a resync load of the
+       staged bytes; bind copies it, activate then requires first_tick=tick+1. */
+    const MT2FW_MT2_ResyncRecord* resync;
 } MT2FW_MT2_StepSpec;
 
 typedef struct MT2FW_MT2_StepActivation {
@@ -267,6 +298,20 @@ typedef struct MT2FW_MT2_StepServiceDraftV1 {
        This never executes original Quit or changes native flags. */
     MT2FW_MT2_Result (MT2FW_CALL *exit_save)(void*,uint64_t lease,uint32_t operation,
         const char* nonce,MT2FW_MT2_StepReceipt*);
+    /* v10 resync. capture is snapshot CAPTURE on the Host with a Framework
+       callback: the original async Save writes user/mt2fw-resync/<nonce> and the
+       record keeps tick, object ID counter and Default RNG. PUMP and RELEASE run
+       through snapshot as before. */
+    MT2FW_MT2_Result (MT2FW_CALL *resync_capture)(void*,const MT2FW_MT2_SnapshotRequest*,MT2FW_MT2_StepReceipt*);
+    /* After PUMP completes: read both files into Framework memory, delete them
+       and fill the record. BUSY while the native Save still runs. */
+    MT2FW_MT2_Result (MT2FW_CALL *resync_collect)(void*,uint64_t lease,MT2FW_MT2_ResyncRecord*,MT2FW_MT2_StepReceipt*);
+    /* Copy held bytes of one part from offset; valid until resync_release. */
+    MT2FW_MT2_Result (MT2FW_CALL *resync_read)(void*,uint32_t part,uint64_t offset,void* buffer,
+        uint64_t capacity,uint64_t* written);
+    MT2FW_MT2_Result (MT2FW_CALL *resync_stage)(void*,const MT2FW_MT2_ResyncStage*);
+    /* Drop held bytes and unmount staged bytes. unbind and a failed load only unmount. */
+    MT2FW_MT2_Result (MT2FW_CALL *resync_release)(void*);
 } MT2FW_MT2_StepServiceDraftV1;
 
 /* Proposed separate export; query using the exact borrowed owner Host from an

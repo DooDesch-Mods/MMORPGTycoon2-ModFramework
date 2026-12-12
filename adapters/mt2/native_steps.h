@@ -2,6 +2,7 @@
 #include "sdk/native_steps_draft.h"
 #include <array>
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace mt2fw::mt2 {
@@ -23,6 +24,18 @@ StepExitRoute step_exit_route(StepFailureClass,bool title_ready);
 const char* step_failure_name(StepFailureClass);
 const char* step_exit_route_name(StepExitRoute);
 
+// A resync record names one completed Host tick of this session and both
+// SHA-256 digests of non-empty save bytes with a canonical nonce.
+inline bool resync_record(const MT2FW_MT2_ResyncRecord& r,uint64_t session){
+    auto set=[](const unsigned char* b){for(int i=0;i<32;++i)if(b[i])return true;return false;};
+    if(r.size!=sizeof(r)||r.version!=MT2FW_MT2_RESYNC_RECORD_VERSION||r.session!=session||!r.world_epoch||!r.tick||
+       r.tick>=UINT64_MAX-1||!r.save_bytes||!r.meta_bytes||r.reserved||!set(r.save_sha256)||!set(r.meta_sha256))return false;
+    for(auto b:r.reserved1)if(b)return false;
+    if(r.nonce[36])return false;
+    for(int i=0;i<36;++i){const char c=r.nonce[i];
+        if((i==8||i==13||i==18||i==23)?c!='-':!((c>='0'&&c<='9')||(c>='a'&&c<='f')))return false;}
+    return true;
+}
 // Framework-owned driver inputs. Plugins cannot supply these through the C API.
 class NativeStepKernel {
 public:
@@ -67,6 +80,8 @@ private:
     Advance advance_;
     Thread thread_;
     MT2FW_MT2_StepSpec spec_{};
+    // Owned copy of the bind record; spec_.resync points here while it exists.
+    std::optional<MT2FW_MT2_ResyncRecord> resync_;
     MT2FW_MT2_StepReceipt receipt_{sizeof(receipt_),MT2FW_MT2_STEP_PASSIVE};
     uint64_t next_lease_=1,next_invocation_=1,invocation_=0,next_tick_=0,bound_thread_=0;
     bool servicing_=false,exiting_=false;

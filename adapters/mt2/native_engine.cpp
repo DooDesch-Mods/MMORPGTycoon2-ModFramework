@@ -2294,10 +2294,11 @@ bool read_active_world_folder(std::string& folder, std::string& error) {
 bool capture_snapshot(const std::string& filename, std::string& error) {
     if (!check_thread(error)) return false;
     const std::filesystem::path path(filename);
-    if (path.is_absolute() || filename.rfind("user/save/", 0) != 0 ||
+    if (path.is_absolute() || (filename.rfind("user/save/", 0) != 0 &&
+         (filename.rfind("user/mt2fw-resync/", 0) != 0 || filename.find('/', 18) != std::string::npos)) ||
         path.extension() != ".vrz" || filename.find("..") != std::string::npos ||
         filename.find_first_of("\\:\r\n\t") != std::string::npos || filename.find('\0') != std::string::npos)
-        return fail(error, "snapshot rejected: required virtual path user/save/<game-folder>/<filename>.vrz");
+        return fail(error, "snapshot rejected: required virtual path user/save/<game-folder>/<filename>.vrz or user/mt2fw-resync/<filename>.vrz");
     if (!in_game()) return fail(error, "snapshot rejected: no active world");
     auto* mode = singleton(mode_slot);
     int saves = -1;

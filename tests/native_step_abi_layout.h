@@ -7,13 +7,20 @@
 #else
 #define MT2FW_ABI_ASSERT _Static_assert
 #endif
-MT2FW_ABI_ASSERT(MT2FW_MT2_STEP_DRAFT_VERSION == 9u, "Step draft must match the consumer");
+MT2FW_ABI_ASSERT(MT2FW_MT2_STEP_DRAFT_VERSION == 10u, "Step draft must match the consumer");
 MT2FW_ABI_ASSERT(MT2FW_ABI_VERSION == 1u, "Stable native plugin ABI differs");
 MT2FW_ABI_ASSERT(MT2FW_MT2_PATCHES_VERSION == 1u, "Patch protocol must remain compatible");
 MT2FW_ABI_ASSERT(sizeof(void*) == 8, "Windows x64 is required");
-MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_StepServiceDraftV1) == 72, "Step service draft 9 size differs");
+MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_StepServiceDraftV1) == 112, "Step service draft 10 size differs");
 MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_StepServiceDraftV1, exit_save) == 64, "Step exit-save slot differs");
-MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_StepSpec) == 152, "Step specification layout differs");
+MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_StepServiceDraftV1, resync_capture) == 72, "Step resync capture slot differs");
+MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_StepServiceDraftV1, resync_release) == 104, "Step resync release slot differs");
+MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_StepSpec) == 160, "Step specification layout differs");
+MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_StepSpec, resync) == 152, "Step resync record slot differs");
+MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_ResyncRecord) == 200, "Resync record layout differs");
+MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_ResyncRecord, save_sha256) == 96, "Resync record digest offset differs");
+MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_ResyncRecord, nonce) == 160, "Resync record nonce offset differs");
+MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_ResyncStage) == 48, "Resync stage layout differs");
 MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_SnapshotRequest) == 128, "Snapshot request layout differs");
 MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_SnapshotRequest, nonce) == 56, "Snapshot nonce offset differs");
 MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_SnapshotRequest, witness_sha256) == 96, "Snapshot witness offset differs");

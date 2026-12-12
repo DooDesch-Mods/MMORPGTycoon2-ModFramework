@@ -44,6 +44,7 @@ template<class T>void write(uintptr_t address,const T& value){
 uint64_t rva(uintptr_t value){require(value>=image&&value-image<0x2000000,"Step native address lies outside pinned image");return value-image;}
 uint32_t bits(float value){return std::bit_cast<uint32_t>(value);}
 bool building_widget_owner(const void*,std::string&);
+#include "native_resync.inc"
 #include "native_tick_trace.inc"
 void traced_go(void* game){trace::GoScope frame(game);native_go(game);}
 // These helpers install accepted caller-filtered presentation routing. Tracing
@@ -228,6 +229,7 @@ void certify(const mt2::StepNativeObservation& observed){
     runtime->log("steps","info","Fresh-world TickClock phase initialized before="+before_phase.dump()+" after="+clock_phase.dump());
     native::SimulationState sim;std::string cause;
     require(native::read_simulation_state(sim,cause),"Step bootstrap simulation read failed: "+cause);
+    resync::before_certificate();
     const auto random=read<std::array<uint64_t,4>>(rng());const auto extra=read<int32_t>(rng()+0x20);
     mt2::determinism::WorkWitness work([](uintptr_t at,size_t count){
         mt2::determinism::WorkWitness::Bytes value(count);SIZE_T copied=0;
@@ -251,10 +253,12 @@ void certify(const mt2::StepNativeObservation& observed){
     // This is an explicit observed-state certificate, not a full-world hash.
     // No pointers, frame counts, clock measurements or local generation enter it.
     const auto region_random=region_rng_load::seal();
-    const Json canonical={{"schema","mt2-step-bootstrap-v5-tick-clock-phase"},{"region_rng",region_random},{"tick_clock_manager_paused",false},{"tick_clock_phase",clock_phase},{"bootstrap_coverage",MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS},{"snapshot_sha256",observed.identity.snapshot_sha256},
+    Json canonical={{"schema","mt2-step-bootstrap-v5-tick-clock-phase"},{"region_rng",region_random},{"tick_clock_manager_paused",false},{"tick_clock_phase",clock_phase},{"bootstrap_coverage",MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS},{"snapshot_sha256",observed.identity.snapshot_sha256},
         {"snapshot_bytes",observed.identity.snapshot_bytes},{"seed",*observed.identity.agreed_seed},{"seeded_words",seeded_words},
         {"default_rng",random},{"default_rng_extra",extra},{"clock",work.clock().at("comparable")},
         {"developers",developers},{"cash",sim.cash},{"logged_in_subscribers",sim.logged_in_subscribers},{"subscribers",subscribers},{"pending_plan_owners",pending}};
+    // A resync certificate names the captured tick and bytes all peers loaded.
+    if(resync::bound){canonical["schema"]="mt2-step-bootstrap-v6-resync";canonical["resync"]=resync::certificate_fields();}
     work.finish();held();require(read<std::array<uint64_t,4>>(rng())==random&&read<int32_t>(rng()+0x20)==extra,"Step bootstrap RNG drifted during certificate read");
     const auto hash=digest(canonical.dump());require(hash.size()==64,"Step bootstrap SHA256 encoding differs");
     export_bootstrap_certificate(canonical,hash,observed);
@@ -262,6 +266,7 @@ void certify(const mt2::StepNativeObservation& observed){
     bootstrap.identity=observed.identity;bootstrap.world_epoch=observed.world_epoch;bootstrap.phase=mt2::StepNativeObservation::Phase::Loaded;
     lifecycle.world_epoch=observed.world_epoch;lifecycle.bootstrap_held=1;lifecycle.bootstrap_coverage=MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS;
     std::copy(bootstrap.witness.begin(),bootstrap.witness.end(),lifecycle.initial_witness_sha256);publish();
+    resync::after_certificate();
 }
 void before_step(const MT2FW_MT2_StepBoundary& frame){
     trace::pending_step=frame.tick;
@@ -443,7 +448,9 @@ void configure(){
         ++control.completed;control.phase=Control::Phase::Held;lifecycle.workers_held=1;
     },exit_proof,reset_driver,preflight_exit,snapshot_prepare::operation,exit_save,
     [](const auto* host,const auto& spec,auto proof,void* user){driver->recovery_local(host,spec,proof,user);},
-    {recovery_runtime::local,recovery_runtime::prepare,recovery_runtime::capture,recovery_runtime::pump,recovery_runtime::retire}}),"Step adapter rejected common native driver");configured=true;
+    {recovery_runtime::local,recovery_runtime::prepare,recovery_runtime::capture,recovery_runtime::pump,recovery_runtime::retire},
+    {resync::session::capture,resync::session::collect,resync::session::read,resync::session::stage,resync::session::release,
+     resync::session::bind,resync::session::unbind}}),"Step adapter rejected common native driver");configured=true;
 }
 #include "native_step_rng_diagnostic.inc"
 #include "native_step_checkpoint.inc"
