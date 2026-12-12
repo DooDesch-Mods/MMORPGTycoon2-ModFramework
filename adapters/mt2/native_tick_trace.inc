@@ -8,6 +8,8 @@ using Kind=tt::Kind;
 // Layouts named in api/experimental/trace.json.
 static_assert(sizeof(MT2FW_MT2_TraceDraftV1)==48&&sizeof(MT2FW_MT2_TraceCounter)==64&&
     sizeof(MT2FW_MT2_TraceState)==48&&sizeof(MT2FW_MT2_TraceDump)==808,"Trace draft layout differs from its machine contract");
+static_assert(uint32_t(Phase::Simulation)==MT2FW_MT2_TRACE_SIMULATION&&uint32_t(Phase::Ui)==MT2FW_MT2_TRACE_UI&&uint32_t(Phase::Worker)==MT2FW_MT2_TRACE_WORKER,
+    "MT2FW_MT2_TickPhase returns trace phases by their SDK values");
 constexpr uintptr_t default_rng_rva=0x1c557a0;
 constexpr uintptr_t timer_update_rva=0xa413b0;
 // Stack walks per frame for draws whose callee is not known from a hook or
@@ -147,6 +149,8 @@ void drain(size_t limit){
 }
 Phase phase_now()noexcept{return Phase(published_phase.load(std::memory_order_acquire));}
 bool world_live()noexcept{return published_live.load(std::memory_order_acquire);}
+// Lock-free; serves MT2FW_MT2_TickPhase on any thread.
+Phase thread_phase()noexcept{return tt::thread_phase(on_game_thread(),phase_now());}
 void note_route(uint32_t helper,uint64_t caller,Phase phase,bool main,bool shared)noexcept{
     try{std::lock_guard lock(census_gate);census.add(helper,caller,phase,main,shared);}
     catch(...){hook_failures.fetch_add(1);}

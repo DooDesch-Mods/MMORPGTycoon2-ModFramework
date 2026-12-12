@@ -100,8 +100,8 @@ core::Selection select_phase(uintptr_t helper,uintptr_t caller,void* source){
     const bool session=armed.load(std::memory_order_acquire);
     if(!session&&!trace::world_live())return {source};
     const bool main=trace::on_game_thread();
-    const auto phase=main?trace::phase_now():trace::Phase::Worker;
-    const bool shared=core::shared_draw(main,phase==trace::Phase::Simulation||phase==trace::Phase::TaskDrain,
+    const auto phase=trace::tt::thread_phase(main,trace::phase_now());
+    const bool shared=core::shared_draw(main,trace::tt::shared_phase(phase),
         !main&&admitted_thread.load(std::memory_order_acquire)==GetCurrentThreadId());
     const auto caller_rva=caller>=image?caller-image:caller;
     trace::note_route(uint32_t(helper),caller_rva,phase,main,shared);
