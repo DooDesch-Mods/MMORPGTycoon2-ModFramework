@@ -52,6 +52,7 @@
 #include <thread>
 #include <condition_variable>
 #include <iomanip>
+#include <algorithm>
 #include <sstream>
 #include <new>
 #include <optional>
@@ -963,8 +964,21 @@ bool hide_cursor(){
     return SDL_ShowCursor();
 }
 bool relative_mouse(SDL_Window* target,bool active){if(show_menu){restore_relative=active;return original_relative(target,false);}return original_relative(target,active);}
+// Plugins find a hooked game function only through its catalog name, so every
+// Framework hook inside MT2.exe needs one; hooks in other modules have none.
+void require_catalogued(void* target){
+    const auto image=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
+    const auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS*>(image+dos->e_lfanew);
+    const auto address=reinterpret_cast<uintptr_t>(target);
+    if(address<image||address>=image+nt->OptionalHeader.SizeOfImage)return;
+    std::ostringstream rva;rva<<"0x"<<std::hex<<(address-image);
+    if(!native_routes||!native_routes->catalogued(address-image))
+        throw std::runtime_error("Framework hook target has no catalog name rva="+rva.str());
+}
 void hook(void* target,void* replacement,void** original) {
-    if(!target)throw std::runtime_error("Native hook target absent");auto result=MH_CreateHook(target,replacement,original);if(result!=MH_OK)throw std::runtime_error(std::string("Create hook failed: ")+MH_StatusToString(result));
+    if(!target)throw std::runtime_error("Native hook target absent");
+    require_catalogued(target);auto result=MH_CreateHook(target,replacement,original);if(result!=MH_OK)throw std::runtime_error(std::string("Create hook failed: ")+MH_StatusToString(result));
     framework_hooks.push_back({target,replacement,original});
 }
 #include "native_step_runtime.inc"
@@ -1163,7 +1177,12 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         }
         start_save_worker();
         result=MH_EnableHook(MH_ALL_HOOKS);if(result!=MH_OK)throw std::runtime_error(std::string("Enable hooks failed: ")+MH_StatusToString(result));
-        for(auto& item:framework_hooks){std::string cause;if(!native_routes->publish_framework_hook(item.target,item.replacement,*item.original,cause))throw std::runtime_error("Framework route publication failed: "+cause);}
+        // A route's 32-byte window may hold the jump of a hook just above it
+        // (task lock and unlock are 16 bytes apart). Publishing from the highest
+        // address down acknowledges that neighbour before the lower route checks it.
+        std::vector<const mt2::Hook*> publication;for(const auto& item:framework_hooks)publication.push_back(&item);
+        std::sort(publication.begin(),publication.end(),[](const mt2::Hook* a,const mt2::Hook* b){return reinterpret_cast<uintptr_t>(a->target)>reinterpret_cast<uintptr_t>(b->target);});
+        for(const auto* item:publication){std::string cause;if(!native_routes->publish_framework_hook(item->target,item->replacement,*item->original,cause))throw std::runtime_error("Framework route publication failed: "+cause);}
         native_services->character_preview_backend(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)),[](std::string& cause){
             if(step_runtime::lab::enabled()||!step_runtime::rng_trace::installed){cause="Character preview requires the Framework Step RNG owner";return false;}
             return native_routes->prove_framework_hook("framework.character.preview-get-int.9fc370",reinterpret_cast<void*>(&step_runtime::rng_trace::get_int),
