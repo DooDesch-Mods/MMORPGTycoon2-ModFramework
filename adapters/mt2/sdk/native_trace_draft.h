@@ -70,6 +70,16 @@ typedef struct MT2FW_MT2_TraceDraftV1 {
 
 typedef MT2FW_MT2_Result (MT2FW_CALL *MT2FW_MT2_QueryTraceDraftFn)(const MT2FW_Host*,uint32_t,MT2FW_MT2_TraceDraftV1*,uint32_t);
 
+/* Exported as MT2FW_MT2_TickPhase since Framework 0.6.4; resolve it once with
+   GetProcAddress. Any thread, no lock and no stack walk. Returns the
+   MT2FW_MT2_TracePhase of the calling thread: the game thread's current phase,
+   WORKER on every other thread, OUTSIDE outside coreGame::Go and while the tick
+   trace is not installed. The Framework routes Default RNG draws by the same
+   value: a phase for which MT2FW_MT2_TICK_PHASE_SHARED is true runs in the same
+   order on every peer, every other phase is local. */
+typedef uint32_t (MT2FW_CALL *MT2FW_MT2_TickPhaseFn)(void);
+#define MT2FW_MT2_TICK_PHASE_SHARED(phase) ((phase)==MT2FW_MT2_TRACE_SIMULATION||(phase)==MT2FW_MT2_TRACE_TASK_DRAIN)
+
 #ifdef __cplusplus
 }
 #endif

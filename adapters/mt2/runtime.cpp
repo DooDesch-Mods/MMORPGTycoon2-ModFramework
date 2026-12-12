@@ -68,7 +68,7 @@ void capture_wait_frame(SDL_Window*);
 }
 namespace step_runtime::trace {
 using Phase=mt2::determinism::tick_trace::Phase;
-Phase current()noexcept;void enter(Phase)noexcept;
+Phase current()noexcept;void enter(Phase)noexcept;Phase thread_phase()noexcept;
 MT2FW_MT2_Result query(const MT2FW_Host*,uint32_t,MT2FW_MT2_TraceDraftV1*,uint32_t);bool retire(Plugin&);
 // Enters a phase now and another one when the scope ends, also on unwind.
 // Without an explicit end phase the previous phase returns.
@@ -1060,6 +1060,8 @@ extern "C" __declspec(dllexport) MT2FW_MT2_Result MT2FW_CALL MT2FW_MT2_QueryTrac
     catch(const std::exception& error){report(std::string("Native trace discovery failed: ")+error.what());return MT2FW_MT2_FAILED;}
     catch(...){report("Native trace discovery failed: unknown native exception");return MT2FW_MT2_FAILED;}
 }
+// No lock and no plugin owner: callers read it on every allocation.
+extern "C" __declspec(dllexport) uint32_t MT2FW_CALL MT2FW_MT2_TickPhase(void){return uint32_t(step_runtime::trace::thread_phase());}
 extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap* receipt) {
     if(runtime||retained_storage){report("Framework runtime is already initialized or retained; restart required");return false;}
     try {
