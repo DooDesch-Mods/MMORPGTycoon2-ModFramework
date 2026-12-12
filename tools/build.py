@@ -34,6 +34,8 @@ parser.add_argument('--game', type=Path, default=Path(os.environ.get('MT2_GAME_D
                     help='Game folder with MT2.exe (default: MT2_GAME_DIR or the Steam default path)')
 parser.add_argument('--live', action='store_true',
                     help='Deploy into an owned game copy, create a world, run feature requests, exit the game')
+parser.add_argument('--live-seconds', type=float, default=0,
+                    help='With --live, keep the new world running this long before the feature requests')
 args = parser.parse_args()
 args.deploy |= args.smoke or args.live
 if (args.deploy or args.check) and (args.core_only or args.configure_only):
@@ -68,16 +70,29 @@ def find_cmake():
     return Path(paths[0])
 
 
-def game_running():
-    result = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq MT2.exe', '/NH'], capture_output=True, text=True, errors='replace')
-    return 'MT2.exe' in result.stdout
+def game_processes(game):
+    """PIDs of MT2.exe processes started from this game folder; other lab copies may run at the same time."""
+    query = ("Get-CimInstance Win32_Process -Filter \"Name='MT2.exe'\" | "
+             "ForEach-Object { '{0}|{1}' -f $_.ProcessId, $_.ExecutablePath }")
+    result = subprocess.run(['powershell', '-NoProfile', '-Command', query], capture_output=True, text=True, errors='replace')
+    if result.returncode != 0:
+        listed = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq MT2.exe', '/NH'], capture_output=True, text=True, errors='replace')
+        print(f'warn: MT2.exe paths unreadable (powershell exit {result.returncode}); treating every MT2.exe as this game', flush=True)
+        return [int(line.split()[1]) for line in listed.stdout.splitlines() if line.startswith('MT2.exe')]
+    target = os.path.normcase(str((game / 'MT2.exe').resolve()))
+    found = []
+    for line in result.stdout.splitlines():
+        pid, _, path = line.strip().partition('|')
+        if path and os.path.normcase(str(Path(path).resolve())) == target:
+            found.append(int(pid))
+    return found
 
 
 def deploy(game):
     if not (game / 'MT2.exe').is_file():
         fail(f'no MT2.exe in {game}; pass --game or set MT2_GAME_DIR')
-    if game_running():
-        fail('MT2.exe is running and holds the framework DLLs; close the game first')
+    if game_processes(game):
+        fail(f'{game / "MT2.exe"} is running and holds the framework DLLs; close the game first')
     hashes = {}
     for name in ('WSOCK32.dll', 'MT2Framework.dll'):
         source, target = ROOT / 'build/bin/Release' / name, game / name
@@ -125,7 +140,7 @@ def smoke(game, hashes):
                 if line:
                     found = (log, line.strip())
     took = time.time() - started
-    stop_game()
+    stop_game(game)
     if not found:
         tail = bootstrap.read_bytes()[bootstrap_start:].decode('utf-8', 'replace').strip() if bootstrap.is_file() else ''
         fail(f'no "{wanted}" after {took:.0f} s; bootstrap.jsonl since launch: {tail or "(nothing)"}')
@@ -134,20 +149,25 @@ def smoke(game, hashes):
         print(f'info: game runs {game / name} sha256={sha256(game / name)}, build sha256={digest}', flush=True)
 
 
-def stop_game():
+def stop_game(game):
+    pids = game_processes(game)
+    if not pids:
+        print(f'info: {game / "MT2.exe"} is not running', flush=True)
+        return
+    targets = [arg for pid in pids for arg in ('/PID', str(pid))]
     # taskkill without /F sends WM_CLOSE, so the game shuts down like a window close.
-    result = subprocess.run(['taskkill', '/IM', 'MT2.exe'], capture_output=True, text=True, errors='replace')
-    print(f'info: asked MT2.exe to close (taskkill exit {result.returncode}) {result.stdout.strip()} {result.stderr.strip()}', flush=True)
+    result = subprocess.run(['taskkill', *targets], capture_output=True, text=True, errors='replace')
+    print(f'info: asked MT2.exe pid {pids} to close (taskkill exit {result.returncode}) {result.stdout.strip()} {result.stderr.strip()}', flush=True)
     for _ in range(30):
-        if not game_running():
+        if not game_processes(game):
             print('info: MT2.exe exited', flush=True)
             return
-        time.sleep(1)
-    result = subprocess.run(['taskkill', '/F', '/IM', 'MT2.exe'], capture_output=True, text=True, errors='replace')
+        time.sleep(1)  # polls the process list; returns as soon as the game is gone
+    result = subprocess.run(['taskkill', '/F', *targets], capture_output=True, text=True, errors='replace')
     print(f'warn: MT2.exe ignored the close request for 30 s; forced (taskkill exit {result.returncode})', flush=True)
 
 
-def live(game):
+def live(game, seconds=0):
     """Run feature requests in an owned game copy through `<profile>/diagnostics/request.json`."""
     profile = Path(json.loads((game / 'mt2fw.json').read_text(encoding='utf-8'))['profile'])
     diag = profile / 'diagnostics'
@@ -183,7 +203,16 @@ def live(game):
         body = {'id': rid, 'pid': proc.pid, 'process_start_time': status['process_start_time'],
                 'operation': op, 'arguments': arguments or {}}
         (diag / 'request.tmp').write_text(json.dumps(body), encoding='utf-8')
-        os.replace(diag / 'request.tmp', diag / 'request.json')
+        # The game may hold request.json open while it reads the previous request; Windows then denies the rename.
+        for attempt in range(50):
+            try:
+                os.replace(diag / 'request.tmp', diag / 'request.json')
+                break
+            except PermissionError:
+                if attempt == 49:
+                    raise
+                print(f'info: live request file busy, retrying {op}', flush=True)
+                time.sleep(0.1)
         return wait(f'response to {op}', timeout, lambda: (r := read(diag / 'response.json')) and r.get('id') == rid and r)
 
     def step(label, op, arguments, passed, seconds=0):
@@ -198,11 +227,39 @@ def live(game):
                 fail(f'live {label} failed: {json.dumps(response)[:500]}')
             time.sleep(1)  # the world is still loading; asks again
 
+    def leave_crash_report(seconds=120):
+        """A crash in an earlier run makes the game open its crash report screen (mode 26) instead of the title."""
+        end = time.time() + seconds
+        dismissed = False
+        while True:
+            response = request('engine_status')
+            result = response.get('result') or {}
+            if response.get('ok') and not result.get('crash_report_active'):
+                if dismissed:
+                    print(f'info: live crash report closed, active mode {result.get("active_mode")}', flush=True)
+                return
+            if response.get('ok') and not dismissed:
+                answer = request('dismiss_crash_report')
+                if not answer.get('ok'):
+                    fail(f'live crash report dismissal failed: {json.dumps(answer)[:500]}')
+                print('info: live crash report from an earlier run found; dismissal requested', flush=True)
+                dismissed = True
+            if time.time() >= end:
+                fail(f'live crash report screen still active: {json.dumps(response)[:500]}')
+            time.sleep(1)  # engine status is not readable yet, or the title transition is still running
+
     try:
+        leave_crash_report()
         step('prepare_world', 'prepare_world', {'name': world}, lambda r: r['ok'], 120)
         step('map layout', 'world_ready', {}, lambda r: r['ok'] and r['result']['ready'], 180)
         step('create_world', 'create_world', {'name': world}, lambda r: r['ok'])
         step('world loaded', 'world.status', {}, lambda r: r['ok'] and r['result']['loaded'], 240)
+        if seconds > 0:
+            end = time.time() + seconds
+            while time.time() < end:
+                time.sleep(min(5, max(0, end - time.time())))  # the world runs on its own; checks it stays loaded
+                step('world still loaded', 'world.status', {}, lambda r: r['ok'] and r['result']['loaded'])
+            print(f'info: live world ran {seconds:g} s', flush=True)
         for op in ('network.catalogue', 'network.snapshot'):
             step(op, 'gameplay.query', {'operation': op, 'arguments': {}}, lambda r: r['ok'])
         rows = step('objects.list', 'objects.list', {'limit': 16}, lambda r: r['ok'] and r['result'])['result']
@@ -267,4 +324,4 @@ if args.deploy:
     if args.smoke:
         smoke(args.game.resolve(), hashes)
     if args.live:
-        live(args.game.resolve())
+        live(args.game.resolve(), args.live_seconds)
