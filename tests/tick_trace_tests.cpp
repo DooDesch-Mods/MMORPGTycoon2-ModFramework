@@ -1,4 +1,6 @@
 #include "determinism_tick_trace.h"
+#include "determinism_presentation_rng.h"
+#include "sdk/native_trace_draft.h"
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -28,6 +30,28 @@ void check_phases(){
     for(size_t i=0;i<t::phase_count;++i)local+=t::local_only(t::Phase(i));
     need(local==3&&t::local_only(t::Phase::Ui)&&t::local_only(t::Phase::Draw)&&t::local_only(t::Phase::Present),"local phases are Ui, Draw and Present");
     need(!t::local_only(t::Phase::Systems)&&!t::local_only(t::Phase::Command)&&!t::local_only(t::Phase::Worker),"simulation phases are not local");
+}
+// MT2FW_MT2_TickPhase returns thread_phase; the Default RNG routing keeps a draw
+// shared exactly where the SDK classification says shared.
+void check_tick_phase(){
+    const uint32_t sdk[]={MT2FW_MT2_TRACE_OUTSIDE,MT2FW_MT2_TRACE_SYSTEMS,MT2FW_MT2_TRACE_SIMULATION,MT2FW_MT2_TRACE_TASK_DRAIN,MT2FW_MT2_TRACE_FRAMEWORK,
+        MT2FW_MT2_TRACE_UI,MT2FW_MT2_TRACE_DRAW,MT2FW_MT2_TRACE_PRESENT,MT2FW_MT2_TRACE_COMMAND,MT2FW_MT2_TRACE_WORKER};
+    need(std::size(sdk)==t::phase_count,"SDK names every trace phase");
+    unsigned shared=0;
+    for(size_t i=0;i<t::phase_count;++i){
+        const auto phase=t::Phase(i);
+        need(uint32_t(phase)==sdk[i],"SDK phase value differs from the trace phase");
+        need(t::thread_phase(true,phase)==phase&&t::thread_phase(false,phase)==t::Phase::Worker,"game thread reports its phase, other threads Worker");
+        need(t::shared_phase(phase)==MT2FW_MT2_TICK_PHASE_SHARED(uint32_t(phase)),"SDK shared phases differ from the trace rule");
+        shared+=t::shared_phase(phase);
+        for(const bool main:{true,false}){
+            const auto reported=t::thread_phase(main,phase);
+            need(mt2fw::mt2::determinism::presentation::shared_draw(main,t::shared_phase(reported),false)==MT2FW_MT2_TICK_PHASE_SHARED(uint32_t(reported)),
+                "Default RNG routing differs from the SDK tick phase classification");
+        }
+    }
+    need(shared==2&&t::shared_phase(t::Phase::Simulation)&&t::shared_phase(t::Phase::TaskDrain),"shared phases are Simulation and TaskDrain");
+    need(!t::shared_phase(t::Phase::Ui)&&!t::shared_phase(t::Phase::Framework)&&!t::shared_phase(t::Phase::Command)&&!t::shared_phase(t::Phase::Worker),"UI, Framework, Command and Worker are local");
 }
 void check_sites(){
     const uint64_t pass[]={0x1000,0,0x95f8bf,0x95f93a};
@@ -209,6 +233,6 @@ void check_cost(){
 }
 
 int main()try{
-    check_phases();check_sites();check_systems();check_counters();check_ring();check_dump();check_cost();
+    check_phases();check_tick_phase();check_sites();check_systems();check_counters();check_ring();check_dump();check_cost();
     std::cout<<checks<<" tick anatomy, counter register and trace ring checks passed\n";return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<"\n";return 1;}

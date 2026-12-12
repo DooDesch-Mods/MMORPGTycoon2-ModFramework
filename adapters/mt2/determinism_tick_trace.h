@@ -39,6 +39,13 @@ inline const char* phase_name(Phase phase){
 // while a world is loaded and running. On the title screen, in menus and during
 // world creation the same change is only noted.
 inline bool local_only(Phase phase){return phase==Phase::Ui||phase==Phase::Draw||phase==Phase::Present;}
+// Phase of the calling thread: the game thread reports the phase it published,
+// every other thread Worker. The Default RNG routing and the exported
+// MT2FW_MT2_TickPhase both read it, so draws and allocations follow one rule.
+constexpr Phase thread_phase(bool game_thread,Phase published) noexcept {return game_thread?published:Phase::Worker;}
+// Only GameUpdate and the task drain after it run in the same order on every
+// peer. A thread phase outside them is local.
+constexpr bool shared_phase(Phase phase) noexcept {return phase==Phase::Simulation||phase==Phase::TaskDrain;}
 
 // Callee of coreGame::Go, named by Go's return site on the stack.
 enum class Site:uint8_t {None,SystemPass,Mode,Screen,LatePass};

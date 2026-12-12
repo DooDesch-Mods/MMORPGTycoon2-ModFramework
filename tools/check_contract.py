@@ -29,6 +29,12 @@ def main():
         raise RuntimeError('Trace SDK header differs from its exact versioned machine contract')
     trace_service=trace_header.split('typedef struct MT2FW_MT2_TraceDraftV1 {',1)[1].split('} MT2FW_MT2_TraceDraftV1;',1)[0]
     if set(re.findall(r'\*(\w+)\)\(',trace_service))!=set(trace_contract['functions']):raise RuntimeError('Trace service methods differ from the machine contract')
+    tick_phase=trace_contract['tick_phase']
+    shared_macro='#define '+tick_phase['shared_macro']+'(phase) ('+'||'.join('(phase)==MT2FW_MT2_TRACE_'+name.upper() for name in tick_phase['shared_phases'])+')'
+    if 'typedef uint32_t (MT2FW_CALL *'+tick_phase['function_type']+')(void);' not in trace_header or shared_macro not in trace_header:
+        raise RuntimeError('Tick phase declaration differs from the trace machine contract')
+    if 'MT2FW_CALL '+tick_phase['export']+'(void)' not in (ROOT/'adapters/mt2/runtime.cpp').read_text(encoding='utf-8'):
+        raise RuntimeError('Tick phase export is missing from the adapter')
     if '#define MT2FW_MT2_PATCHES_VERSION '+str(patch_contract['version'])+'u' not in native_patch_header:
         raise RuntimeError('Native patch protocol version differs from its machine contract')
     bridge=(ROOT/'src/core/lua_mod.cpp').read_text(encoding='utf-8')

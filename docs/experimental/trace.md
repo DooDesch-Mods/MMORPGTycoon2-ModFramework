@@ -57,6 +57,24 @@ two camera direction draws and the title transition spin. When a running world e
 trace writes every routing decision per call site, phase and thread to
 `diagnostics/rng-routes-<process>-<n>.json` and logs the totals per phase.
 
+## Tick phase query
+
+Framework 0.6.4 exports `MT2FW_MT2_TickPhase`, a function of type
+`MT2FW_MT2_TickPhaseFn` that needs no trace query and no plugin owner.
+Resolve it once with `GetProcAddress` on the Framework module. It runs on any
+thread without a lock or a stack walk, so a plugin can call it on every object
+allocation. It returns the phase of the calling thread as an
+`MT2FW_MT2_TracePhase`: the game thread's current phase, `WORKER` on every
+other thread, and `OUTSIDE` outside `coreGame::Go` or while the tick trace is
+not installed.
+
+The Default RNG routing reads the same value. `MT2FW_MT2_TICK_PHASE_SHARED`
+is true for `SIMULATION` and `TASK_DRAIN`, the phases that run in the same order
+on every peer. A plugin that routes its own shared state, such as an ID
+counter, by this macro follows the same rule as the Framework's random routing.
+`UI` covers Mode update, screen update and the late system pass as one phase,
+so tool updates and previews report `UI`.
+
 ## Counters
 
 The Framework registers the Default RNG as `game.default_rng` and records every
