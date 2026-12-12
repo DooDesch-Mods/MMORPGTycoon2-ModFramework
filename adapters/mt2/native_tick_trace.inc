@@ -56,6 +56,28 @@ std::atomic<uint64_t> live_epoch{0};
 std::mutex census_gate;
 tt::RouteCensus census;
 uint64_t censuses=0;
+// Worker task census: the Retrieve hook names the task each worker runs. The
+// tally of the running task lives on its worker; type 0 means no task.
+namespace tf=mt2::determinism::task_fence;
+thread_local tf::Tally task_tally;
+thread_local bool task_drain=false;
+// Default draws of the running task are in flight from its first Default draw
+// until the worker retrieves its next task. A task that starts drawing while
+// another is in flight, or sees overlaps counted after its own start, overlapped.
+thread_local bool task_drew_default=false;
+thread_local uint64_t task_overlap_mark=0;
+std::atomic<int32_t> default_tasks{0};
+std::atomic<uint64_t> default_overlaps{0};
+thread_local uintptr_t stack_low=0,stack_high=0;
+std::mutex task_gate;
+tf::Census task_census;
+uint64_t task_censuses=0;
+// Region RNG states of the running world (region +0x268), from the region
+// census of the step runtime; task types with ordered execution in a session.
+std::set<uintptr_t> region_rngs;
+std::set<uint32_t> ordered_types;
+std::map<int32_t,uintptr_t>(*region_owners)()=nullptr;
+std::atomic<bool> session_armed{false};
 
 struct Message {const char* level="error";std::string text;};
 std::deque<Message> backlog;
@@ -146,6 +168,91 @@ void drain(size_t limit){
     frame_parts.log+=ticks()-start;
 }
 Phase phase_now()noexcept{return Phase(published_phase.load(std::memory_order_acquire));}
+std::string task_changes(const std::array<uint64_t,tf::change_count>& counts){
+    std::string text;
+    for(size_t i=0;i<counts.size();++i)if(counts[i])text+=(text.empty()?"":" ")+std::string(tf::change_name(tf::Change(i)))+"="+std::to_string(counts[i]);
+    return text;
+}
+// The game is built with the Itanium C++ ABI: vtable -8 holds the type
+// information, whose +8 points to the mangled class name (length prefix kept).
+std::string task_class(uint32_t type){
+    uint64_t info=0,name=0;std::array<char,96> text{};
+    if(!read_bytes(image+type-8,&info,sizeof(info))||!image_rva(info)||!read_bytes(info+8,&name,sizeof(name))||!image_rva(name))return {};
+    if(!read_bytes(name,text.data(),text.size()-1))return {};
+    return std::string(text.data());
+}
+// Merges the finished task of this worker, also without changes so the census
+// shows every type that ran. Runs on the worker at its next Retrieve, so the
+// task's own tally needs no lock while it runs.
+void task_flush()noexcept{
+    if(task_drew_default){
+        default_tasks.fetch_sub(1,std::memory_order_acq_rel);
+        if(default_overlaps.load(std::memory_order_acquire)!=task_overlap_mark)task_tally.overlapped=true;
+        task_drew_default=false;
+    }
+    if(!task_tally.type)return;
+    try{
+        Message message;
+        {
+            std::lock_guard lock(task_gate);
+            const auto merge=task_census.add(task_tally,ordered_types.count(task_tally.type)>0,task_drain,region_rngs);
+            const auto found=task_census.rows().find(task_tally.type);
+            if(found!=task_census.rows().end()&&found->second.name.empty())task_census.name(task_tally.type,task_class(task_tally.type));
+            if(merge.first_unordered){
+                const auto& row=task_census.rows().at(task_tally.type);
+                const bool session=session_armed.load(std::memory_order_acquire);
+                message={session?"error":"info","Worker task type vtable=rva "+hex(task_tally.type)+" class="+row.name+" changes shared state without ordered execution: "+
+                    task_changes(row.counts)+(session?"; peers can diverge":"; outside a multiplayer session, noted only")};
+            }
+        }
+        if(!message.text.empty()){std::lock_guard lock(gate);queue(std::move(message));}
+    }catch(const std::exception& error){log_once_failure(std::string("Trace task merge failed: ")+error.what());}
+    catch(...){log_once_failure("Trace task merge raised an unknown exception");}
+    task_tally.reset(0);
+}
+// Native Retrieve returned task (0 when the manager stops) on this worker.
+void task_begin(uintptr_t task)noexcept{
+    task_flush();
+    if(!installed||!task)return;
+    uint64_t vtable=0;
+    if(!read_bytes(task,&vtable,sizeof(vtable))){log_once_failure("Trace task vtable read failed");return;}
+    task_tally.reset(uint32_t(image_rva(vtable)));
+    task_drain=phase_now()==Phase::TaskDrain;
+}
+// RNG objects on the worker's own stack are task locals; others are tallied.
+void task_note_object(const void* source)noexcept{
+    if(!stack_high){ULONG_PTR low=0,high=0;GetCurrentThreadStackLimits(&low,&high);stack_low=low;stack_high=high;}
+    const auto address=reinterpret_cast<uintptr_t>(source);
+    if(address>=stack_low&&address<stack_high)return;
+    task_tally.add_object(address);
+}
+// Region RNG addresses of the world that is entering its running state.
+void write_task_census(const char* scope);
+// World entry: writes the census of the load that just finished, then reads
+// the region RNG addresses of the running world.
+void refresh_regions(){
+    write_task_census("load");
+    if(!region_owners){runtime->log("trace","warn","Trace region census has no region reader; region RNG draws count as object draws");return;}
+    std::set<uintptr_t> next;
+    try{for(const auto& [id,region]:region_owners())next.insert(region+0x268);}
+    catch(const std::exception& error){runtime->log("trace","warn",std::string("Trace region census failed: ")+error.what()+"; region RNG draws count as object draws");}
+    std::lock_guard lock(task_gate);region_rngs=std::move(next);task_census.clear();
+}
+void write_task_census(const char* scope){
+    Json artifact;
+    {
+        std::lock_guard lock(task_gate);
+        if(task_census.empty()){runtime->log("trace","info",std::string("Worker task census of the ")+scope+": no worker task ran");return;}
+        artifact=task_census.json();task_census.clear();
+    }
+    artifact["scope"]=scope;
+    try{
+        const auto path=root/"diagnostics"/("task-types-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(++task_censuses)+".json");
+        fs::create_directories(path.parent_path());atomic_json(path,artifact);
+        artifact.erase("rows");
+        runtime->log("trace","info",std::string("Worker task types of the ")+scope+" "+artifact.dump()+" path="+path.string());
+    }catch(const std::exception& error){runtime->log("trace","error",std::string("Worker task census write failed: ")+error.what());}
+}
 bool world_live()noexcept{return published_live.load(std::memory_order_acquire);}
 void note_route(uint32_t helper,uint64_t caller,Phase phase,bool main,bool shared)noexcept{
     try{std::lock_guard lock(census_gate);census.add(helper,caller,phase,main,shared);}
@@ -235,11 +342,13 @@ struct GoScope {
                 if(tracker.live()&&!live){messages.push_back({"info","Tick trace cost of the running world "+world_cost.json(frequency).dump()});ended=true;}
                 tracker.set_live(live);queue(messages);
             }
+            const bool entered=live&&!published_live.load(std::memory_order_acquire);
             published_live.store(live,std::memory_order_release);
             published_phase.store(uint8_t(Phase::Systems),std::memory_order_release);
             frame_start=now;frame_trace_ticks=0;
             open=true;
-            if(ended)write_census();
+            if(entered)refresh_regions();
+            if(ended){write_census();write_task_census("running world");}
             drain(log_budget);
         }catch(const std::exception& error){log_once_failure(std::string("Trace Go entry failed: ")+error.what());}
         catch(...){log_once_failure("Trace Go entry raised an unknown exception");}
@@ -305,7 +414,20 @@ Message local_error(const tt::Entry& entry,uintptr_t caller){
 // Records one Default RNG draw or seed before the original function runs.
 // Nested Random calls inside a recorded call are part of it.
 void begin_draw(uint32_t helper,uintptr_t caller,const void* source,Kind kind=Kind::Draw)noexcept{
-    if(draw_depth++||!installed||reinterpret_cast<uintptr_t>(source)!=image+default_rng_rva)return;
+    if(draw_depth++||!installed)return;
+    const bool on_default=reinterpret_cast<uintptr_t>(source)==image+default_rng_rva;
+    if(task_tally.type){
+        if(on_default){
+            task_tally.add(kind==Kind::Seed?tf::Change::DefaultSeed:tf::Change::DefaultDraw);
+            if(!task_drew_default){
+                task_drew_default=true;
+                if(default_tasks.fetch_add(1,std::memory_order_acq_rel)>0){task_tally.overlapped=true;default_overlaps.fetch_add(1,std::memory_order_acq_rel);}
+                task_overlap_mark=default_overlaps.load(std::memory_order_acquire);
+            }
+        }
+        else task_note_object(source);
+    }
+    if(!on_default)return;
     Timed timed;
     try{
         const bool main=on_game_thread();
@@ -352,6 +474,7 @@ DumpResult dump(const std::string& reason){
         artifact["cost"]=cost.json(frequency);artifact["world_cost"]=world_cost.json(frequency);
         artifact["log_backlog"]=backlog.size();artifact["walk_cache"]=walk_cache.size();
         {std::lock_guard census_lock(census_gate);artifact["routes"]=census.json();}
+        {std::lock_guard task_lock(task_gate);artifact["task_types"]=task_census.json();}
         result.frame=tracker.frame();result.retained=tracker.ring().size();result.overwritten=tracker.ring().overwritten();
         result.path=root/"diagnostics"/("tick-trace-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(++dumps)+".json");
     }
@@ -395,6 +518,7 @@ MT2FW_MT2_Result MT2FW_CALL observe(void* context,uint32_t id,uint64_t value_bef
             auto entry=tracker.stamp(main);
             entry.kind=Kind::Observe;entry.counter=id;entry.caller=image_rva(uintptr_t(caller));entry.thread=GetCurrentThreadId();entry.state[0]=value_before;
             tracker.counters.note_caller(id,entry.caller?entry.caller:caller,main);
+            if(!main&&task_tally.type)task_tally.add(tf::Change::Counter);
             if(main&&tt::local_only(entry.phase)&&first_report(id,entry.phase,tt::Site::None,entry.caller,entry.live))
                 queue({level(entry.live),"Shared counter "+tracker.counters.items()[id].name+" changed during local phase "+tt::phase_name(entry.phase)+
                     " frame="+std::to_string(entry.frame)+" caller="+(entry.caller?"rva "+hex(entry.caller):hex(caller))+verdict(entry.live)});

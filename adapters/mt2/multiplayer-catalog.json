@@ -4197,6 +4197,18 @@
           "site": "adapters/mt2/native_region_rng.inc"
         }
       ]
+    },
+    {
+      "name": "framework.task.retrieve",
+      "rva": 5435792,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Worker task census",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_step_runtime.inc"
+        }
+      ]
     }
   ],
   "unresolved": [],

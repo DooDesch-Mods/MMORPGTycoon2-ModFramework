@@ -34,6 +34,10 @@ parser.add_argument('--game', type=Path, default=Path(os.environ.get('MT2_GAME_D
                     help='Game folder with MT2.exe (default: MT2_GAME_DIR or the Steam default path)')
 parser.add_argument('--live', action='store_true',
                     help='Deploy into an owned game copy, create a world, run feature requests, exit the game')
+parser.add_argument('--live-load', default='', metavar='PATH',
+                    help='with --live: load save/<folder>/<file>.vrz from the owned profile instead of creating a new world')
+parser.add_argument('--live-busy', type=int, default=0, metavar='N',
+                    help='With --live, place N monsters around the camera focus and run the world at speed 3')
 parser.add_argument('--live-seconds', type=float, default=0,
                     help='With --live, keep the new world running this long before the feature requests')
 args = parser.parse_args()
@@ -167,7 +171,7 @@ def stop_game(game):
     print(f'warn: MT2.exe ignored the close request for 30 s; forced (taskkill exit {result.returncode})', flush=True)
 
 
-def live(game, seconds=0):
+def live(game, seconds=0, busy=0, load=''):
     """Run feature requests in an owned game copy through `<profile>/diagnostics/request.json`."""
     profile = Path(json.loads((game / 'mt2fw.json').read_text(encoding='utf-8'))['profile'])
     diag = profile / 'diagnostics'
@@ -248,17 +252,111 @@ def live(game, seconds=0):
                 fail(f'live crash report screen still active: {json.dumps(response)[:500]}')
             time.sleep(1)  # engine status is not readable yet, or the title transition is still running
 
+    def first(value, *names):
+        """First key of value whose name contains one of names, for result shapes that differ by operation."""
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if any(name in key.lower() for name in names):
+                    return item
+        return None
+
+    def populate(count):
+        """Fill the new world with monsters so worker tasks run; every step logs its response and failures do not stop the run."""
+        camera = request('camera.get')
+        print(f'info: live busy camera {json.dumps(camera)[:300]}', flush=True)
+        if not camera.get('ok'):
+            print('warn: live busy camera unreadable; no monsters placed', flush=True)
+            return
+        cx, cy, cz = (camera['result'][k] for k in ('focus_x', 'focus_y', 'focus_z'))
+        region = request('world.region', {'x': cx, 'z': cz})
+        print(f'info: live busy region {json.dumps(region)[:600]}', flush=True)
+        characters = request('gameplay.query', {'operation': 'characters.list', 'arguments': {}})
+        rows = (characters.get('result') or []) if characters.get('ok') else []
+        if isinstance(rows, dict):
+            rows = first(rows, 'items', 'rows', 'characters') or []
+        print(f'info: live busy characters ok={characters.get("ok")} count={len(rows)} first={json.dumps(rows[:2])[:600]}', flush=True)
+        monster = next((row for row in rows if (row.get('handle') or {}).get('kind') == 1), None)
+        if not monster:
+            print('warn: live busy found no kind 1 character', flush=True)
+            return
+        side = max(1, int(count ** 0.5))
+
+        def act(operation, arguments):
+            answer = request('gameplay.action', {'operation': operation, 'arguments': arguments,
+                                                 'mod_id': 'framework.live', 'mod_instance': 0})
+            return answer['result']['id'] if answer.get('ok') else answer
+
+        def settle(rid):
+            for _ in range(20):
+                status = request('actions.status', {'id': rid, 'mod_id': 'framework.live'})
+                state = (status.get('result') or {}).get('status') if status.get('ok') else 'unreadable'
+                if state not in ('accepted', None):
+                    return state, status
+                time.sleep(0.25)  # the action runs on a later game frame
+            return 'pending', status
+
+        def place(index, region_id, level):
+            x, z = cx + (index % side - side / 2) * 4.0, cz + (index // side - side / 2) * 4.0
+            return act('monsters.place', {'character': monster['handle'], 'region': region_id, 'rank': 0, 'level': level,
+                                          'pose': {'position': [x, cy, z], 'rotation': [0.0, 0.0, 0.0, 1.0]}})
+
+        # Monsters need an active Region: buy the unowned land under the camera focus.
+        at = request('gameplay.query', {'operation': 'regions.at', 'arguments': {'x': cx, 'z': cz}})
+        handle = at.get('result') if at.get('ok') else None
+        print(f'info: live busy region at focus {json.dumps(at.get("result") if at.get("ok") else at)[:300]}', flush=True)
+        if not isinstance(handle, dict):
+            print('warn: live busy found no Region at the camera focus', flush=True)
+            return
+        rid = act('regions.purchase', {'handle': handle})
+        state, status = settle(rid) if isinstance(rid, str) else ('rejected', rid)
+        print(f'info: live busy purchase {state}: {json.dumps(status.get("result") if isinstance(status, dict) else status)[:300]}', flush=True)
+        bounds = request('gameplay.query', {'operation': 'actors.regions', 'arguments': {}})
+        rows_bounds = bounds.get('result') if bounds.get('ok') else []
+        row = next((r for r in rows_bounds or [] if r.get('id') == handle['id']), None)
+        level = row['minimum_level'] if row else 1
+        rid = place(0, handle['id'], level)
+        state, status = settle(rid) if isinstance(rid, str) else ('rejected', rid)
+        print(f'info: live busy first monster region={handle["id"]} level={level}: {state} {json.dumps(status.get("result") if isinstance(status, dict) else status)[:300]}', flush=True)
+        if state != 'confirmed':
+            return
+        chosen = (handle['id'], level)
+        states = {'confirmed': 1}
+        for index in range(1, count):
+            rid = place(index, *chosen)
+            state = settle(rid)[0] if isinstance(rid, str) else 'rejected'
+            states[state] = states.get(state, 0) + 1
+        print(f'info: live busy monsters region={chosen[0]} level={chosen[1]} {states}', flush=True)
+        clock = request('time.set', {'paused': False, 'speed': 3.0})
+        print(f'info: live busy clock {json.dumps(clock)[:200]}', flush=True)
+
     try:
         leave_crash_report()
-        step('prepare_world', 'prepare_world', {'name': world}, lambda r: r['ok'], 120)
-        step('map layout', 'world_ready', {}, lambda r: r['ok'] and r['result']['ready'], 180)
-        step('create_world', 'create_world', {'name': world}, lambda r: r['ok'])
+        if load:
+            # The title load is accepted once the title mode and its widgets are up.
+            step('load', 'load', {'path': load}, lambda r: r['ok'], 180)
+        else:
+            step('prepare_world', 'prepare_world', {'name': world}, lambda r: r['ok'], 120)
+            step('map layout', 'world_ready', {}, lambda r: r['ok'] and r['result']['ready'], 180)
+            step('create_world', 'create_world', {'name': world}, lambda r: r['ok'])
         step('world loaded', 'world.status', {}, lambda r: r['ok'] and r['result']['loaded'], 240)
+        if busy > 0:
+            populate(busy)
+        if load:
+            clock = request('time.set', {'paused': False, 'speed': 3.0})
+            print(f'info: live clock after load {json.dumps(clock)[:200]}', flush=True)
         if seconds > 0:
             end = time.time() + seconds
+            sampled = 0.0
             while time.time() < end:
                 time.sleep(min(5, max(0, end - time.time())))  # the world runs on its own; checks it stays loaded
                 step('world still loaded', 'world.status', {}, lambda r: r['ok'] and r['result']['loaded'])
+                if time.time() - sampled >= 30:
+                    sampled = time.time()
+                    simulation = request('world.simulation', {})
+                    result = simulation.get('result') or {}
+                    clock = result.get('clock') or {}
+                    print(f'info: live simulation logged_in={result.get("logged_in_subscribers")} cash={result.get("cash")} '
+                          f'clock={json.dumps(clock)[:160]} ok={simulation.get("ok")}', flush=True)
             print(f'info: live world ran {seconds:g} s', flush=True)
         for op in ('network.catalogue', 'network.snapshot'):
             step(op, 'gameplay.query', {'operation': op, 'arguments': {}}, lambda r: r['ok'])
@@ -324,4 +422,4 @@ if args.deploy:
     if args.smoke:
         smoke(args.game.resolve(), hashes)
     if args.live:
-        live(args.game.resolve(), args.live_seconds)
+        live(args.game.resolve(), args.live_seconds, args.live_busy, args.live_load)

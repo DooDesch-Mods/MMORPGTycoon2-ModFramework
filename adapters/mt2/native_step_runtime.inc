@@ -62,6 +62,14 @@ void retain_scope(const mt2::PreparedSaveScope&);
 #define MT2FW_ORDERED_ASYNC_SAVE
 #define MT2FW_ORDERED_RECOVERY
 #include "determinism_loading_dispatch.inc"
+// Native Retrieve (0x52f190, verified by loading_dispatch::install) is called
+// only by the worker loop at 0x52f6c0, which runs the returned task and then
+// reports it finished. The trace names the task each worker runs.
+namespace task_retrieve {
+using Retrieve=uintptr_t(*)(uintptr_t);
+Retrieve original=nullptr;
+uintptr_t entry(uintptr_t tasks){trace::task_flush();const auto task=original(tasks);trace::task_begin(task);return task;}
+}
 #undef MT2FW_ORDERED_ASYNC_SAVE
 #undef MT2FW_ORDERED_RECOVERY
 #include "determinism_task_boundary.inc"
@@ -517,7 +525,11 @@ void install(const fs::path& game){
     const Json config={{"defer_loading_plans",true},{"task_barrier",true},{"bootstrap_boundary",true},{"presentation_rng",true},{"digital_rng",true},{"rng_trace",true}};
     presentation_rng::building_widget_owner=&building_widget_owner;
     loading_dispatch::install(config);task_boundary::install(config);bootstrap_boundary::install(config);presentation_rng::install(config);rng_trace::install(config);
-    trace::install();region_rng_load::install();
+    trace::install();region_rng_load::install();trace::region_owners=&region_rng_load::census;
+    if(loading_dispatch::enabled){
+        {std::lock_guard lock(trace::task_gate);trace::ordered_types={uint32_t(loading_dispatch::Plan)};}
+        hook(reinterpret_cast<void*>(image+0x52f190),reinterpret_cast<void*>(&task_retrieve::entry),reinterpret_cast<void**>(&task_retrieve::original));
+    }
     verify_exit_bodies();
     presentation_rng::verify(0x5d23e0,1568,"756d4c93e9f2df8c7d0e662f656496956fbe2c5f1c58624fb08c1971f63f2523");
     presentation_rng::verify(0x5f2470,1536,"a394eeaaae14b612ed39baa06b28f2fc3ff477e060d2dd70d4b10db482fed591");

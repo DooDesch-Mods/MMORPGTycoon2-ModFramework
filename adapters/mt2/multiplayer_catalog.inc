@@ -344,3 +344,4 @@ catalog.catalog("framework.step.timer",0xa413b0,true);
 catalog.catalog("framework.step.resume",0x52c760,true);
 catalog.catalog("framework.step.region-rng-constructor",0xa06400,true);
 catalog.catalog("framework.step.region-finish",0x3588f0,true);
+catalog.catalog("framework.task.retrieve",0x52f190,true);
