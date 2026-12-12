@@ -3633,6 +3633,570 @@
         "length": 213,
         "sha256": "7dfb74c4160e5c17933a8f0d8b1e76dfb5562d71268c7aa3531821f10825fe2f"
       }
+    },
+    {
+      "name": "framework.rng.next",
+      "rva": 10511872,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG Next trace",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.int-range",
+      "rva": 10512672,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG int range trace",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.float-range",
+      "rva": 10512992,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG float range trace",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.seed-value",
+      "rva": 10511632,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG seed from value",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.seed-clock",
+      "rva": 10511984,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG seed from clock",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.seed-text",
+      "rva": 10512240,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG seed from text",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector2-range",
+      "rva": 10513584,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector2 range trace",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.float-max",
+      "rva": 10512816,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Presentation RNG float max",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_presentation_rng.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.puppet-constructor",
+      "rva": 215904,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Presentation RNG Blueprint Puppet constructor",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_presentation_rng.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.perlin-constructor",
+      "rva": 10505072,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Presentation RNG scenery pattern constructor",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_presentation_rng.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.task.lock",
+      "rva": 10574960,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Ordered task lock",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_loading_dispatch.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.task.unlock",
+      "rva": 10574976,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Ordered task unlock",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_loading_dispatch.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.task.toon-plan-finish",
+      "rva": 3165840,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Ordered ToonPlan finish",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_loading_dispatch.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.lab.bootstrap-enable",
+      "rva": 4868352,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Lab bootstrap boundary enable",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_bootstrap_boundary.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.lab.bootstrap-draw",
+      "rva": 4623136,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Lab bootstrap boundary draw",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_bootstrap_boundary.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.lab.motion-map-entity",
+      "rva": 3921856,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Lab motion probe map entity",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_motion_probe.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.lab.motion-travel",
+      "rva": 3916736,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Lab motion probe travel",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_motion_probe.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.lab.terrain-prepare",
+      "rva": 10364816,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Lab terrain probe prepare",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_terrain_probe.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.lab.terrain-flush",
+      "rva": 10255728,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Lab terrain probe flush",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_terrain_probe.inc"
+        }
+      ]
+    },
+    {
+      "name": "save.blocking",
+      "rva": 4878384,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Blocking save command",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/runtime.cpp"
+        }
+      ]
+    },
+    {
+      "name": "save.periodic",
+      "rva": 4872816,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Periodic autosave",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/runtime.cpp"
+        }
+      ]
+    },
+    {
+      "name": "ui.world_marker.draw",
+      "rva": 10300464,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "World marker draw",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/world_markers.cpp"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.building-widget-query",
+      "rva": 4249216,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Building widget RNG query",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_presentation_rng.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector2-max",
+      "rva": 10513200,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector2 max",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector2-bounds",
+      "rva": 10514000,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector2 bounds",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector3-range",
+      "rva": 10514400,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector3 range",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector3-max",
+      "rva": 10515136,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector3 max",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector3-bounds",
+      "rva": 10515760,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector3 bounds",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector2-box",
+      "rva": 10516352,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector2 box",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector3-box",
+      "rva": 10516704,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector3 box",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.color",
+      "rva": 10517344,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG color",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.rng.vector3-cone",
+      "rva": 10518112,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Default RNG vector3 cone",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_rng_vector_trace.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.save.writer-complete",
+      "rva": 5422240,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Save writer completion",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_loading_dispatch.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.save.prepare-flush",
+      "rva": 5307296,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Snapshot prepare flush",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_snapshot_prepare.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.save.async-queue",
+      "rva": 5422288,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Async save queue",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_async_save.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.save.async-run",
+      "rva": 11707936,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Async save run",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_async_save.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.save.async-finish",
+      "rva": 11708144,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Async save finish",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_async_save.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.save.async-writer-run",
+      "rva": 12722752,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Async save writer run",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_async_save.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.save.async-writer-finish",
+      "rva": 12857424,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Async save writer finish",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_async_save.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.save.async-pump",
+      "rva": 5426976,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Async save pump",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_async_save.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.step.finish-poll-delay",
+      "rva": 11007272,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Ordered polling delay",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_poll_delay.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.step.clock-pause",
+      "rva": 2477104,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Ordered clock pause",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_step_clock_pause.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.step.go",
+      "rva": 9828496,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Step driver Go",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_step_runtime.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.step.timer",
+      "rva": 10752944,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Step fixed timer",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_step_runtime.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.step.resume",
+      "rva": 5424992,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Step worker resume",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_step_runtime.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.step.region-rng-constructor",
+      "rva": 10511360,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Region RNG constructor",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_region_rng.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.step.region-finish",
+      "rva": 3508464,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Region load finish",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_region_rng.inc"
+        }
+      ]
     }
   ],
   "unresolved": [],

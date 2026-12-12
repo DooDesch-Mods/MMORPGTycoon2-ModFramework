@@ -39,7 +39,11 @@ bool NativeRoutes::verify_body(uint64_t rva,size_t bytes,const std::string& sha,
     cause.clear();return true;
 }
 void NativeRoutes::catalog(const std::string& name,uint64_t rva,bool shared){
-    std::lock_guard lock(gate_);if(!rva||targets_.contains(name))throw std::runtime_error("Native route catalog target absent or duplicated: "+name);
+    std::lock_guard lock(gate_);
+    // The pinned catalog names Framework hooks that their installers also
+    // catalogue; the same name, RVA and sharing is one entry.
+    if(const auto found=targets_.find(name);found!=targets_.end()&&rva&&found->second.rva==rva&&found->second.shared==shared)return;
+    if(!rva||targets_.contains(name))throw std::runtime_error("Native route catalog target absent or duplicated: "+name);
     for(auto& [key,value]:targets_)if(value.rva==rva)throw std::runtime_error("Native route catalog RVA aliases: "+key);
     Target value{rva,shared};value.retained=!shared&&rva==0x1270520;
     std::string cause;if(!backend_.pristine||!backend_.pristine(rva,0,value.pristine.data(),value.pristine.size(),cause))throw std::runtime_error("Native route pristine admission failed: "+name+": "+cause);
@@ -240,6 +244,10 @@ bool NativeRoutes::publish_shared(const std::string& name,void* detour,void* tra
     target.detour=detour;target.trampoline=trampoline;++target.generation;
     if(accept_enabled(target,current,cause))return true;
     target.state=MT2FW_MT2_ROUTE_UNKNOWN;target.cause="Shared native route acknowledgement failed: "+cause;return false;
+}
+bool NativeRoutes::catalogued(uint64_t rva) const{
+    std::lock_guard lock(gate_);
+    return std::any_of(targets_.begin(),targets_.end(),[rva](const auto& item){return item.second.rva==rva;});
 }
 bool NativeRoutes::publish_framework_hook(void* target,void* detour,void* trampoline,std::string& cause){
     std::lock_guard lock(gate_);for(auto& [name,value]:targets_)if(image_+value.rva==reinterpret_cast<uintptr_t>(target)){

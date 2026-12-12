@@ -35,6 +35,8 @@ public:
     bool reserve_npc_observer(Runtime&,void* detour,std::string& cause);
     bool publish_shared(const std::string& name,void* detour,void* trampoline,std::string& cause);
     bool publish_framework_hook(void* target,void* detour,void* trampoline,std::string& cause);
+    // True when a catalog entry names this exact RVA.
+    bool catalogued(uint64_t rva) const;
     bool prove_framework_hook(const std::string& name,void* detour,void* trampoline,std::string& cause);
     MT2FW_MT2_Result query(const MT2FW_Host*,uint32_t,MT2FW_MT2_RoutesV1*,uint32_t);
     void* create(const MT2FW_MT2_CreateCall&,CreateOriginal);
