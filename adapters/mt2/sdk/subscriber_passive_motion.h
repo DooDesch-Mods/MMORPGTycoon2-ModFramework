@@ -1,5 +1,7 @@
 #ifndef MT2FW_SUBSCRIBER_PASSIVE_MOTION_H
 #define MT2FW_SUBSCRIBER_PASSIVE_MOTION_H
+// Header-only native readers shared with the Multiplayer plugin through the Framework SDK checkout. They read
+// game memory only through the caller's `at`, so the Framework and the plugin produce identical rows.
 #include "subscriber_motion.h"
 #include "dungeon_shard_identity.h"
 #include "subscriber_needs.h"

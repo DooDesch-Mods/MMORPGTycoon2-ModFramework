@@ -1,5 +1,5 @@
 // Passive Subscriber motion for Toons in the fx_root world, a fx_dungeon template and a fx_dungeon fx_instance, over fake native memory.
-#include "subscriber_passive_motion.h"
+#include "sdk/subscriber_passive_motion.h"
 #include <cstring>
 #include <iostream>
 #include <map>
