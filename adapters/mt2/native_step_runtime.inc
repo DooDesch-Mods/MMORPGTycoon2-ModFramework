@@ -191,20 +191,33 @@ bool combine(mt2::StepNativeObservation& observed){
     observed.resume_workers=bootstrap.resume_workers;observed.witness=bootstrap.witness;return true;
 }
 bool bootstrap_export_attempted=false;
-void export_bootstrap_certificate(const Json& canonical,const std::string& hash,const mt2::StepNativeObservation& observed){
+// Lab profiles keep the whole certificate for peer comparison. Its size follows the world (large worlds reach
+// tens of MB), so it is written as text without a size bound. The export is diagnostic: a failure is logged and
+// the session continues.
+void export_bootstrap_certificate(const std::string& canonical_text,const std::string& hash,const mt2::StepNativeObservation& observed){
     bool private_profile=false;
     for(const auto& part:root){auto name=part.string();std::transform(name.begin(),name.end(),name.begin(),[](unsigned char c){return char(std::tolower(c));});private_profile|=name=="_mptest";}
     if(!private_profile||bootstrap_export_attempted)return;
     bootstrap_export_attempted=true;
-    require(canonical.dump().size()<=1024*1024,"Private bootstrap certificate exceeds bounded diagnostic export");
     const auto path=root/"diagnostics"/("step-bootstrap-certificate-"+std::to_string(GetCurrentProcessId())+".json");
-    require(!fs::exists(path),"Private bootstrap certificate path already exists; no overwrite");
-    const Json artifact={{"schema_version",1},{"canonical_sha256",hash},{"canonical",canonical},
-        {"local_evidence",{{"process_id",GetCurrentProcessId()},{"generation",observed.identity.generation},
+    try{
+        require(!fs::exists(path),"path already exists; no overwrite");
+        const Json evidence={{"process_id",GetCurrentProcessId()},{"generation",observed.identity.generation},
             {"world_epoch",observed.world_epoch},{"completed_steps",control.completed},{"bootstrap_deferred",bootstrap_boundary::deferred},
-            {"bootstrap_resumed",bootstrap_boundary::resumed},{"before_first_mode_update",true}}}};
-    atomic_json(path,artifact);
-    require(read_json(path)==artifact,"Private bootstrap certificate persisted readback differs");
+            {"bootstrap_resumed",bootstrap_boundary::resumed},{"before_first_mode_update",true}};
+        // The canonical part is the exact text the witness hash covers.
+        const auto bytes="{\"schema_version\":1,\"canonical_sha256\":"+Json(hash).dump()+",\"local_evidence\":"+evidence.dump()+
+            ",\"canonical\":"+canonical_text+"}\n";
+        fs::create_directories(path.parent_path());auto temporary=path;temporary+=".tmp";
+        {std::ofstream file(temporary,std::ios::binary|std::ios::trunc);file.write(bytes.data(),std::streamsize(bytes.size()));file.close();
+         require(file.good(),"write failed");}
+        require(MoveFileExW(temporary.c_str(),path.c_str(),MOVEFILE_WRITE_THROUGH)!=0,"move failed Win32="+std::to_string(GetLastError()));
+        std::ifstream readback(path,std::ios::binary);const std::string persisted{std::istreambuf_iterator<char>(readback),std::istreambuf_iterator<char>()};
+        require(persisted==bytes,"persisted readback differs");
+        runtime->log("steps","info","Private bootstrap certificate exported bytes="+std::to_string(bytes.size())+" path="+path.filename().string());
+    }catch(const std::exception& error){
+        runtime->log("steps","error","Private bootstrap certificate export failed; the session continues: "+std::string(error.what()));
+    }
 }
 void certify(const mt2::StepNativeObservation& observed){
     require(bootstrap.game&&!lifecycle.bootstrap_held&&observed.phase==mt2::StepNativeObservation::Phase::Loaded&&observed.world_epoch,
@@ -260,8 +273,9 @@ void certify(const mt2::StepNativeObservation& observed){
     // A resync certificate names the captured tick and bytes all peers loaded.
     if(resync::bound){canonical["schema"]="mt2-step-bootstrap-v6-resync";canonical["resync"]=resync::certificate_fields();}
     work.finish();held();require(read<std::array<uint64_t,4>>(rng())==random&&read<int32_t>(rng()+0x20)==extra,"Step bootstrap RNG drifted during certificate read");
-    const auto hash=digest(canonical.dump());require(hash.size()==64,"Step bootstrap SHA256 encoding differs");
-    export_bootstrap_certificate(canonical,hash,observed);
+    const auto canonical_text=canonical.dump();
+    const auto hash=digest(canonical_text);require(hash.size()==64,"Step bootstrap SHA256 encoding differs");
+    export_bootstrap_certificate(canonical_text,hash,observed);
     for(size_t i=0;i<32;++i)bootstrap.witness[i]=uint8_t(std::stoul(hash.substr(i*2,2),nullptr,16));
     bootstrap.identity=observed.identity;bootstrap.world_epoch=observed.world_epoch;bootstrap.phase=mt2::StepNativeObservation::Phase::Loaded;
     lifecycle.world_epoch=observed.world_epoch;lifecycle.bootstrap_held=1;lifecycle.bootstrap_coverage=MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS;
