@@ -237,7 +237,13 @@ target_compile_options(mt2fw_loading_dispatch_tests PRIVATE /W4 /WX /utf-8)
 add_test(NAME framework_loading_dispatch COMMAND mt2fw_loading_dispatch_tests)
 set_tests_properties(framework_loading_dispatch PROPERTIES TIMEOUT 10)
 
-set(ORDERED_RUN_TEST_BODY "${CMAKE_CURRENT_BINARY_DIR}/ordered-run/ordered-run-body.inc")
+add_executable(mt2fw_subscriber_dungeon_motion_tests ../../tests/subscriber_dungeon_motion_tests.cpp)
+target_include_directories(mt2fw_subscriber_dungeon_motion_tests PRIVATE . "${MT2FW_VENDOR}")
+target_compile_options(mt2fw_subscriber_dungeon_motion_tests PRIVATE /W4 /WX /utf-8)
+add_test(NAME framework_subscriber_dungeon_motion COMMAND mt2fw_subscriber_dungeon_motion_tests)
+set_tests_properties(framework_subscriber_dungeon_motion PROPERTIES TIMEOUT 10)
+
+set(ORDERED_RUN_TEST_BODY"${CMAKE_CURRENT_BINARY_DIR}/ordered-run/ordered-run-body.inc")
 add_custom_command(OUTPUT "${ORDERED_RUN_TEST_BODY}"
   COMMAND "${Python3_EXECUTABLE}" -X utf8 "${FRAMEWORK}/tests/ordered-run/extract.py"
     "${CMAKE_CURRENT_SOURCE_DIR}" "${ORDERED_RUN_TEST_BODY}"

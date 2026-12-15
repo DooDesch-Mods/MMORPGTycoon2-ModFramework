@@ -1,6 +1,7 @@
 #ifndef MT2FW_SUBSCRIBER_PASSIVE_MOTION_H
 #define MT2FW_SUBSCRIBER_PASSIVE_MOTION_H
 #include "subscriber_motion.h"
+#include "dungeon_shard_identity.h"
 #include "subscriber_needs.h"
 #include "region_saved_identity.h"
 #if __has_include(<nlohmann/json.hpp>)
@@ -15,7 +16,8 @@
 #include <vector>
 namespace mt2fw::game::subscriber_passive {
 using Motion=subscriber_motion::Pose;
-struct MotionOwner {uintptr_t map=0,root=0,toon=0,region=0,manager=0;};
+// `scene` is set for a Toon outside the root world.
+struct MotionOwner {uintptr_t map=0,root=0,toon=0,region=0,manager=0;dungeon_shard::Scene scene;};
 inline bool fail(std::string& e,const std::string& s){e=s;return false;}
 template<class Read>bool type(Read& at,uintptr_t p,uintptr_t image,uintptr_t expected,std::string& e){uintptr_t value=0;return at(p,0,value,e)&&(value==image+expected||fail(e,"economic actual class addresspoint differs"));}
 template<class Memory,class Read,class World,class Region,class Member>
@@ -29,8 +31,15 @@ bool motion(Memory& memory,Read& at,uintptr_t image,uintptr_t subscriber,World&&
     if(!logged)return true;
     Motion value;MotionOwner owner;owner.toon=toon;uintptr_t shard=0,last=0,render=0,callback=0;
     if(!world(owner,e)||!at(toon,0x170,shard,e)||!at(toon,0x178,owner.region,e)||!at(toon,0x9a8,last,e)||!at(owner.region,0x834,value.region,e))return false;
-    if(shard!=owner.root||last!=owner.region)return fail(e,"Subscriber motion requires reciprocal registered root-shard Toon");
-    uintptr_t region=0;if(!region_reader(owner,value.region,owner.region,region,e)||!at(toon,0x30,render,e)||!at(render,0x38,callback,e))return false;
+    if(last!=owner.region)return fail(e,"Subscriber motion requires a Toon registered in its current Region");
+    if(shard==owner.root){
+        uintptr_t region=0;if(!region_reader(owner,value.region,owner.region,region,e))return false;
+    }else{
+        if(!dungeon_shard::read(at,image,owner.root,shard,owner.scene,e))return false;
+        if(owner.scene.region!=owner.region)return fail(e,"Subscriber motion dungeon Toon Region is not its Shard's Region");
+        value.scene_type=owner.scene.type;value.instance=owner.scene.instance;value.exterior_uid=owner.scene.exterior_uid;
+    }
+    if(!at(toon,0x30,render,e)||!at(render,0x38,callback,e))return false;
     // The render component at Toon +0x30 calls the Toon transform through this thunk (sub rcx,0x30; jmp).
     if(callback!=image+0x3ecdb0)return fail(e,"Subscriber motion native Toon transform callback differs");
     if(!memory.copy(toon+0x100,value.orientation.data(),sizeof value.orientation,e)||!memory.copy(toon+0x110,value.position.data(),sizeof value.position,e)||!memory.copy(toon+0x11c,value.scale.data(),sizeof value.scale,e))return false;
