@@ -93,6 +93,9 @@ int main(){
         marker_owner.manifest.capabilities.insert("world.read");marker_owner.manifest.capabilities.erase("ui");rejects([&]{marker_runtime.request(marker_owner,"ui.world_marker",Json::object());});
         marker_owner.manifest.capabilities.insert("ui");marker_owner.native_loaded=false;rejects([&]{marker_runtime.request(marker_owner,"ui.world_marker",Json::object());});
         marker_owner.native_loaded=true;marker_owner.active=false;rejects([&]{marker_runtime.request(marker_owner,"ui.world_marker",Json::object());});
+        marker_runtime.request(marker_owner,"log",{{"level","warn"},{"message","not a cause"}});CHECK(marker_owner.last_logged_error.empty());++checks;
+        marker_runtime.request(marker_owner,"log",{{"level","error"},{"message","load: needs Framework 9.9.9"}});
+        CHECK(marker_owner.last_logged_error=="load: needs Framework 9.9.9");++checks;
         const auto log_root=root/"log-handle";const auto log_file=log_root/"logs/framework.jsonl";
         {
             Runtime logger(log_root);

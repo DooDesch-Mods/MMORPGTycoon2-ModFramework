@@ -58,6 +58,8 @@ struct Plugin {
     bool content_registered = false;
     std::map<std::string,int> hotkeys;
     std::string error;
+    // Last error the mod logged; names the cause when its native load is rejected.
+    std::string last_logged_error;
     bool active = false, staging = true;
     uint64_t instance = 0;
     bool patch_staging = true;
