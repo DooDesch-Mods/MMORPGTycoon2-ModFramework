@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <intrin.h>
 #include <iostream>
 #include <map>
@@ -69,7 +70,7 @@ uintptr_t other_task(int32_t n){const auto task=uintptr_t(0x80000+n*0x100);memor
 int32_t id_of(uintptr_t task){return plan(task)?read<int32_t>(read<uintptr_t>(task+0x20)+0x20):-1;}
 void reset(){
     memory.clear();ordered_finish::owners.clear();log_instance.lines.clear();locks=unlocks=posts=0;current_thread=thread;
-    o::bound.store(0);o::open=o::masked=o::transfer_uncertain=o::pump=false;o::running=o::view_data=0;o::exposed=0;
+    o::bound.store(0);o::open=o::masked=o::transfer_uncertain=false;o::running=o::view_data=0;o::exposed=0;
     o::retained.clear();o::eligible.clear();o::batch.clear();o::cursor=0;o::failure.clear();
     o::batches=o::admitted=o::completed=o::blocked=o::waves=o::arrivals=o::max_waves=0;
     o::original_lock=native_lock;o::post=native_post;
@@ -108,59 +109,80 @@ std::vector<int32_t> run_workers(){
     }
     return order;
 }
+// Native AddTask (0x52bcd0) from a worker: a Toon brain update queues its new current ToonPlan.
+void add_task(uintptr_t task){
+    o::lock_call(mutex(),image+0x52bd09);
+    auto pending=queue(0x58);pending.push_back(task);set_queue(0x58,pending);
+    o::before_unlock(mutex(),image+0x52bdc9);native_unlock(mutex());
+}
 // The Dispatch after the wait: its callbacks append new work to the pending queue.
 void dispatch(const std::vector<uintptr_t>& created){
-    o::lock_call(mutex(),image+o::PumpLock);
+    o::lock_call(mutex(),image+0x52cf52);
     auto pending=queue(0x58);pending.insert(pending.end(),created.begin(),created.end());set_queue(0x58,pending);
     native_unlock(mutex());
 }
+// One check of the original FinishAllTasks wait; returns the pending ToonPlan count it sees.
+int32_t wait_check(){
+    o::lock_call(mutex(),image+o::WaitLocks[1]);
+    const auto seen=read<int32_t>(fake_tasks+0x60);
+    o::before_unlock(mutex(),image+o::WaitUnlocks[1]);native_unlock(mutex());
+    return seen;
+}
 void waves_follow_subscriber_order(const std::vector<int32_t>& created_ids){
     reset();
-    set_queue(0x58,{plan_task(5),other_task(1),plan_task(2),plan_task(9)});
+    const auto other=other_task(1);
+    set_queue(0x58,{plan_task(5),other,plan_task(2),plan_task(9)});
     o::begin(fake_tasks);
-    check(run_workers()==std::vector<int32_t>{2,5,9},"first wave runs in Subscriber ID order");
+    check(retrieve()==other,"other work stays visible");complete(other);
+    const auto worker_plan=plan_task(8);
+    add_task(worker_plan);
+    check(wait_check()==3,"the wait does not count a ToonPlan added during the drain");
+    check(read<int32_t>(fake_tasks+0x60)==4&&!o::masked,"the wait view is restored at its unlock");
+    check(run_workers()==std::vector<int32_t>{2,5,9},"the first wave runs in Subscriber ID order without the added ToonPlan");
+    check(wait_check()==0,"the wait returns while the added ToonPlan waits");
     std::vector<uintptr_t> created;for(const auto id:created_ids)created.push_back(plan_task(id));
     created.push_back(other_task(2));
     dispatch(created);
-    const auto during=run_workers();
-    check(during.empty(),"a Dispatch-created ToonPlan waits for the next wave");
-    check(o::failure.empty(),"holding a Dispatch-created ToonPlan is not a failure");
+    check(run_workers().empty(),"a Dispatch-created ToonPlan waits for the next wave");
+    check(o::failure.empty(),"holding added ToonPlans is not a failure");
     const auto next=o::end(fake_tasks);
-    check(next==created_ids.size(),"end reports the Dispatch-created ToonPlans");
+    check(next==created_ids.size()+1,"end reports every ToonPlan added during the wave");
     check(o::another_wave(1,next),"another wave follows");
     o::begin(fake_tasks);
-    auto expected=created_ids;std::sort(expected.begin(),expected.end());
+    auto expected=created_ids;expected.push_back(8);std::sort(expected.begin(),expected.end());
     check(run_workers()==expected,"the next wave runs in Subscriber ID order");
     check(o::end(fake_tasks)==0&&!o::another_wave(2,0),"the drain ends after a wave without new ToonPlans");
-    check(o::max_waves==2&&o::waves==1&&o::arrivals==created_ids.size(),"wave counters");
+    check(o::max_waves==2&&o::waves==1&&o::arrivals==created_ids.size()+1,"wave counters");
 }
-void arrival_before_dispatch_stops_without_throwing(){
+void failure_stops_without_throwing(){
     reset();
-    set_queue(0x58,{plan_task(3),plan_task(1)});
+    const auto broken=plan_task(3);
+    set_queue(0x58,{broken,plan_task(1)});
     o::begin(fake_tasks);
-    auto pending=queue(0x58);pending.push_back(plan_task(4));set_queue(0x58,pending);
+    write(broken+0xe,1);
     const auto unlocks_before=unlocks;
     bool threw=false;uintptr_t first=0;
     try{first=retrieve();}catch(...){threw=true;}
     check(!threw,"the worker hook does not throw into the native caller");
     check(unlocks==unlocks_before+1,"the native caller keeps and releases its own lock");
-    check(o::failure.find("arrived before the drain's Dispatch")!=std::string::npos,"the cause is recorded");
+    check(o::failure.find("pending ToonPlan layout differs")!=std::string::npos,"the cause is recorded");
     check(std::any_of(log_instance.lines.begin(),log_instance.lines.end(),[](const std::string& line){return line.find("stopped ordering")!=std::string::npos;}),"the stop is logged");
-    check(first==plan_task(3),"after the stop Retrieve sees the native order");
+    check(first==broken,"after the stop Retrieve sees the native order");
     complete(first);run_workers();
+    check(wait_check()==0,"after the stop the wait sees the native queue");
     rejects([]{o::end(fake_tasks);},"stopped admission");
     rejects([]{o::begin(fake_tasks);},"after a stopped admission");
 }
 void wave_limit_ends_the_drain(){
     reset();
     check(!o::another_wave(3,0),"no new ToonPlans ends the drain");
-    rejects([]{o::another_wave(o::WaveLimit,1);},"waves; Dispatch keeps creating ToonPlans");
+    rejects([]{o::another_wave(o::WaveLimit,1);},"waves; each wave adds new ToonPlans");
 }
 int main(){
     try{
         waves_follow_subscriber_order({7,3});
         waves_follow_subscriber_order({3,7});
-        arrival_before_dispatch_stops_without_throwing();
+        failure_stops_without_throwing();
         wave_limit_ends_the_drain();
     }catch(const std::exception& error){std::cerr<<"FAIL "<<error.what()<<"\n";return 1;}
     std::cout<<checks<<" Ordered Run wave checks passed\n";

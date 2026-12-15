@@ -103,8 +103,8 @@ template<class Finish>void finish_complete_step(void* receiver,const Finish& fin
     completed_callbacks::clear();
     const auto before=finish_returned;
     const auto tasks=reinterpret_cast<uintptr_t>(receiver);
-    // ToonPlans created by one wave's Dispatch run as the next wave of the same drain, each wave ordered by
-    // Subscriber ID, until a Dispatch creates none.
+    // ToonPlans added while one wave runs (Toon updates on workers, the Dispatch) run as the next wave of the
+    // same drain, each wave ordered by Subscriber ID, until a wave adds none.
     for(uint64_t wave=1;;++wave){
         ordered_run::begin(tasks);
         finish(receiver);

@@ -2,7 +2,7 @@
 namespace ordered_run {
 Unlock original_lock=nullptr,post=nullptr;
 std::atomic<uintptr_t> bound{0};
-bool open=false,masked=false,transfer_uncertain=false,pump=false;
+bool open=false,masked=false,transfer_uncertain=false;
 uintptr_t running=0,view_data=0;
 int32_t exposed=0;
 std::vector<uintptr_t> retained,eligible,batch;
@@ -12,9 +12,12 @@ uint64_t batches=0,admitted=0,completed=0,blocked=0,waves=0,arrivals=0,max_waves
 // stop masking and let the original finish its queue; the game thread ends the drain with this cause.
 std::string failure;
 constexpr uintptr_t RetrieveLock=0x52f1e7,RetrieveUnlock=0x52f21b,PausedUnlock=0x52f352;
-constexpr uintptr_t RetrieveUnwind=0x52f66b,CompleteUnlock=0x52d4bc,PumpLock=0x52cf52;
-// Dispatch callbacks of one wave may create ToonPlans for the next wave; a drain that keeps creating them
-// past this bound ends the session instead of running the game frame forever.
+constexpr uintptr_t RetrieveUnwind=0x52f66b,CompleteUnlock=0x52d4bc;
+// FinishAllTasks reads the pending counts after these two locks and releases at these four unlocks.
+constexpr uintptr_t WaitLocks[]={0x52d190,0x52d215},WaitUnlocks[]={0x52d1ae,0x52d256,0x52d2b0,0x52d2ec};
+// Toon brain updates that run as worker tasks during a drain, and the drain's own Dispatch, add ToonPlans
+// for the next wave. A drain that keeps creating them past this bound ends the session instead of running
+// the game frame forever.
 constexpr uint64_t WaveLimit=64;
 struct Guard {
     void* mutex;
@@ -78,38 +81,56 @@ void begin(uintptr_t tasks){
     }
     std::sort(ordered.begin(),ordered.end());std::vector<uintptr_t> next;next.reserve(ordered.size());
     for(const auto& [id,task]:ordered)next.push_back(task);
-    batch=std::move(next);cursor=0;open=true;pump=false;if(!batch.empty()){++batches;post(reinterpret_cast<void*>(tasks+0xe0));}
+    batch=std::move(next);cursor=0;open=true;if(!batch.empty()){++batches;post(reinterpret_cast<void*>(tasks+0xe0));}
 }
-// Closes one wave and returns how many ToonPlans its Dispatch created. Those wait in the native pending
+// Closes one wave and returns how many ToonPlans were added while it ran. Those wait in the native pending
 // queue for the next wave, which begin() orders by Subscriber ID on every peer.
 size_t end(uintptr_t tasks){
     if(!enabled)return 0;
     Guard guard(tasks);
-    if(!failure.empty()){open=false;pump=false;batch.clear();cursor=0;throw std::runtime_error("Ordered Run drain ended after a stopped admission: "+failure);}
+    if(!failure.empty()){open=false;batch.clear();cursor=0;throw std::runtime_error("Ordered Run drain ended after a stopped admission: "+failure);}
     require(open&&!masked&&!running&&!transfer_uncertain,"Ordered Run drain returned with an active/uncertain native Run");
     // Native Finish may already have queued Pathfinder children. Their existing
     // bounded settlement remains responsible for those non-ToonPlan entries.
     for(const auto task:entries(tasks,0xa0))require(!is_plan(task),"Ordered Run drain returned with running ToonPlans");
-    // The original wait returns only with an empty pending queue, so every ToonPlan pending now was added by
-    // the Dispatch that followed the wait.
     size_t next=0;
     for(const auto task:entries(tasks,0x58)){
         if(!is_plan(task))continue;
-        require(pump&&!contains(batch,task),"Ordered Run drain returned with a pending ToonPlan of its own wave");
+        require(!contains(batch,task),"Ordered Run drain returned with a pending ToonPlan of its own wave");
         ++next;
     }
-    open=false;pump=false;batch.clear();cursor=0;arrivals+=next;
+    open=false;batch.clear();cursor=0;arrivals+=next;
     return next;
 }
-// Game thread, after end(): true when the Dispatch of wave `wave` created `next` ToonPlans for another wave.
+// Game thread, after end(): true when wave `wave` left `next` new ToonPlans for another wave.
 bool another_wave(uint64_t wave,size_t next){
     if(wave>max_waves){
         max_waves=wave;
-        if(wave>1)runtime->log("steps","info","Ordered Run drain needed "+std::to_string(wave)+" waves; Dispatch-created ToonPlans so far="+std::to_string(arrivals));
+        if(wave>1)runtime->log("steps","info","Ordered Run drain needed "+std::to_string(wave)+" waves; ToonPlans added during drains so far="+std::to_string(arrivals));
     }
     if(!next)return false;
-    require(wave<WaveLimit,"Ordered Run drain reached "+std::to_string(WaveLimit)+" waves; Dispatch keeps creating ToonPlans count="+std::to_string(next));
+    require(wave<WaveLimit,"Ordered Run drain reached "+std::to_string(WaveLimit)+" waves; each wave adds new ToonPlans count="+std::to_string(next));
     ++waves;return true;
+}
+// Lays out `keep` as the visible pending prefix and `hold` behind the visible count until restore().
+void mask(uintptr_t tasks,std::vector<uintptr_t> keep,std::vector<uintptr_t> hold){
+    view_data=read<uintptr_t>(tasks+0x58);exposed=int32_t(keep.size());
+    eligible=std::move(keep);retained=std::move(hold);
+    // No native observer can acquire +f0 during this temporary view. Original
+    // Retrieve alone removes its selected prefix entry and appends to running.
+    masked=true;transfer_uncertain=true;
+    for(size_t i=0;i<eligible.size();++i)write(view_data+i*8,eligible[i]);
+    for(size_t i=0;i<retained.size();++i)write(view_data+(eligible.size()+i)*8,retained[i]);
+    write(tasks+0x60,exposed);transfer_uncertain=false;
+}
+bool held_arrival(uintptr_t task){return open&&is_plan(task)&&!read<uint8_t>(task+0xc)&&!contains(batch,task);}
+// The original wait counts pending ToonPlans; ToonPlans of the next wave stay out of its view so the wait
+// returns once the current wave and all other work are done.
+void wait_view(uintptr_t tasks){
+    require(!masked,"Ordered Run wait view reentered");
+    std::vector<uintptr_t> keep,hold;
+    for(const auto task:entries(tasks,0x58))(held_arrival(task)?hold:keep).push_back(task);
+    if(!hold.empty())mask(tasks,std::move(keep),std::move(hold));
 }
 void select(uintptr_t tasks){
     require(!masked,"Ordered Run pending view reentered");
@@ -120,23 +141,11 @@ void select(uintptr_t tasks){
     for(const auto task:pending){
         if(!is_plan(task)||read<uint8_t>(task+0xc)){keep.push_back(task);continue;}
         require(read<int32_t>(task+8)==2&&read<uint8_t>(task+0xe)==0,"Ordered Run pending ToonPlan layout differs");
-        if(open&&!contains(batch,task)){
-            // Only the game thread's Dispatch after the wait may add a ToonPlan to an open drain. It waits
-            // for the next wave; one added during the wait would keep the original wait from returning.
-            require(pump,"Ordered Run new ToonPlan arrived before the drain's Dispatch");
-            hold.push_back(task);continue;
-        }
         (task==next?keep:hold).push_back(task);
     }
     if(hold.empty()&&(!next||!contains(keep,next)))return;
-    view_data=read<uintptr_t>(tasks+0x58);exposed=int32_t(keep.size());
-    eligible=std::move(keep);retained=std::move(hold);
-    // No native observer can acquire +f0 during this temporary view. Original
-    // Retrieve alone removes its selected prefix entry and appends to running.
-    masked=true;transfer_uncertain=true;
-    for(size_t i=0;i<eligible.size();++i)write(view_data+i*8,eligible[i]);
-    for(size_t i=0;i<retained.size();++i)write(view_data+(eligible.size()+i)*8,retained[i]);
-    write(tasks+0x60,exposed);transfer_uncertain=false;if(!retained.empty())++blocked;
+    if(!hold.empty())++blocked;
+    mask(tasks,std::move(keep),std::move(hold));
 }
 void restore(uintptr_t tasks,bool unwinding){
     if(!masked)return;
@@ -185,6 +194,7 @@ void before_unlock(void* mutex,uintptr_t caller){
     const auto tasks=bound.load(std::memory_order_acquire);if(!tasks||uintptr_t(mutex)!=tasks+0xf0)return;
     try{
         if(caller==image+RetrieveUnlock||caller==image+PausedUnlock||caller==image+RetrieveUnwind)restore(tasks,caller==image+RetrieveUnwind);
+        else if(std::find(std::begin(WaitUnlocks),std::end(WaitUnlocks),caller-image)!=std::end(WaitUnlocks))restore(tasks,false);
         else if(caller==image+CompleteUnlock)completion(tasks);
     }catch(const std::exception& error){stop(tasks,"native transition: "+std::string(error.what()));}
      catch(...){stop(tasks,"native transition raised an unknown exception");}
@@ -193,8 +203,14 @@ void lock_call(void* mutex,uintptr_t caller){
     original_lock(mutex);
     const auto tasks=bound.load(std::memory_order_acquire);
     if(!tasks||uintptr_t(mutex)!=tasks+0xf0)return;
-    if(caller==image+PumpLock){if(open)pump=true;return;}
-    if(caller!=image+RetrieveLock||!failure.empty())return;
+    if(!failure.empty())return;
+    if(open&&std::find(std::begin(WaitLocks),std::end(WaitLocks),caller-image)!=std::end(WaitLocks)){
+        try{wait_view(tasks);}
+        catch(const std::exception& error){stop(tasks,"wait view: "+std::string(error.what()));}
+        catch(...){stop(tasks,"wait view raised an unknown exception");}
+        return;
+    }
+    if(caller!=image+RetrieveLock)return;
     try{select(tasks);}
     catch(const std::exception& error){stop(tasks,"retrieval admission: "+std::string(error.what()));}
     catch(...){stop(tasks,"retrieval admission raised an unknown exception");}
