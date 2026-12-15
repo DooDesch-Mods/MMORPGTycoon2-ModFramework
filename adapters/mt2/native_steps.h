@@ -24,11 +24,12 @@ StepExitRoute step_exit_route(StepFailureClass,bool title_ready);
 const char* step_failure_name(StepFailureClass);
 const char* step_exit_route_name(StepExitRoute);
 
-// A resync record names one completed Host tick of this session and both
-// SHA-256 digests of non-empty save bytes with a canonical nonce.
-inline bool resync_record(const MT2FW_MT2_ResyncRecord& r,uint64_t session){
+// A resync record names the session that captured it, one completed Host
+// tick and both SHA-256 digests of non-empty save bytes with a canonical nonce.
+// A plugin may bind it in the session it refreshed for the reload.
+inline bool resync_record(const MT2FW_MT2_ResyncRecord& r){
     auto set=[](const unsigned char* b){for(int i=0;i<32;++i)if(b[i])return true;return false;};
-    if(r.size!=sizeof(r)||r.version!=MT2FW_MT2_RESYNC_RECORD_VERSION||r.session!=session||!r.world_epoch||!r.tick||
+    if(r.size!=sizeof(r)||r.version!=MT2FW_MT2_RESYNC_RECORD_VERSION||!r.session||!r.world_epoch||!r.tick||
        r.tick>=UINT64_MAX-1||!r.save_bytes||!r.meta_bytes||r.reserved||!set(r.save_sha256)||!set(r.meta_sha256))return false;
     for(auto b:r.reserved1)if(b)return false;
     if(r.nonce[36])return false;

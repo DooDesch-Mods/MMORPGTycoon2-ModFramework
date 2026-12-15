@@ -310,7 +310,8 @@ typedef struct MT2FW_MT2_StepServiceDraftV1 {
     MT2FW_MT2_Result (MT2FW_CALL *resync_read)(void*,uint32_t part,uint64_t offset,void* buffer,
         uint64_t capacity,uint64_t* written);
     MT2FW_MT2_Result (MT2FW_CALL *resync_stage)(void*,const MT2FW_MT2_ResyncStage*);
-    /* Drop held bytes and unmount staged bytes. unbind and a failed load only unmount. */
+    /* Drop held bytes and unmount staged bytes. With a retained lease only after the
+       certificate unmounted them. unbind and a failed load only unmount. */
     MT2FW_MT2_Result (MT2FW_CALL *resync_release)(void*);
 } MT2FW_MT2_StepServiceDraftV1;
 

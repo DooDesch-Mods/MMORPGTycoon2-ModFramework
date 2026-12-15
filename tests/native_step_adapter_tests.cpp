@@ -54,7 +54,7 @@ struct Fixture {
             return next(context,frame->invocation,&out)==MT2FW_MT2_OK?MT2FW_MT2_STEP_COMPLETED:MT2FW_MT2_STEP_STOP_UNKNOWN;
         };
     }
-    struct ResyncCalls {int binds=0,unbinds=0,stages=0,releases=0,reads=0,collects=0;const MT2FW_MT2_ResyncRecord* last=nullptr;bool throw_bind=false;} resync;
+    struct ResyncCalls {int binds=0,unbinds=0,stages=0,releases=0,reads=0,collects=0;const MT2FW_MT2_ResyncRecord* last=nullptr;bool throw_bind=false,retained_release=false;} resync;
     NativeStepAdapter::Driver driver(){return NativeStepAdapter::Driver{[this](auto*,const auto& spec){NativeStepKernel::Proof p;p.context=p.exclusive_routes=p.quiescent=true;
         MT2FW_MT2_StepProofQuery q{sizeof(q),MT2FW_MT2_STEP_DRAFT_VERSION,11,provider_token,7};MT2FW_MT2_StepProofReply r{};r.size=sizeof(r);
         expected_proof_pins=plugin->native_pins+1;const auto result=spec.proof(spec.proof_user,&q,&r);
@@ -70,7 +70,7 @@ struct Fixture {
     void configure_resync(){auto d=driver();
         d.resync={[this](const auto&){},[this](auto&){++resync.collects;return true;},
             [this](uint32_t,uint64_t,void*,uint64_t){++resync.reads;return uint64_t(3);},[this](const auto&){++resync.stages;},
-            [this]{++resync.releases;},[this](const MT2FW_MT2_ResyncRecord* r){++resync.binds;resync.last=r;if(resync.throw_bind&&r)throw std::runtime_error("staged bytes differ");},
+            [this](bool retained){++resync.releases;resync.retained_release=retained;},[this](const MT2FW_MT2_ResyncRecord* r){++resync.binds;resync.last=r;if(resync.throw_bind&&r)throw std::runtime_error("staged bytes differ");},
             [this]{++resync.unbinds;}};
         check(adapter.configure(std::move(d)),"resync driver configure failed");}
     void bind(){check(adapter.query(&plugin->host,MT2FW_MT2_STEP_DRAFT_VERSION,&api,sizeof(api))==MT2FW_MT2_OK,"adapter query failed");check(api.bind(api.context,&spec,&receipt)==MT2FW_MT2_OK,"adapter bind failed");
@@ -104,11 +104,11 @@ int main(){try{
         check(f.api.resync_read(f.api.context,0,0,nullptr,4,&written)==MT2FW_MT2_INVALID&&f.resync.reads==1,"resync read without a buffer routed");
         f.resync.throw_bind=true;f.spec.resync=&r;
         check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_INVALID&&!f.adapter.retained()&&std::strstr(f.receipt.cause,"staged bytes differ"),"resync bind kept a record its staged bytes reject");
-        f.resync.throw_bind=false;auto foreign=resync_record_for(12);f.spec.resync=&foreign;
+        f.resync.throw_bind=false;auto foreign=resync_record_for(12);foreign.tick=0;f.spec.resync=&foreign;
         check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_INVALID&&f.resync.last==nullptr&&!f.adapter.retained(),"kernel-rejected resync record stayed with the runtime");
         f.spec.resync=&r;check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_OK&&f.resync.last==&r,"resync bind did not hand its record to the runtime");
         check(f.api.resync_stage(f.api.context,&stage)==MT2FW_MT2_BUSY&&f.resync.stages==1,"resync stage admitted while a lease is retained");
-        check(f.api.resync_release(f.api.context)==MT2FW_MT2_BUSY&&f.resync.releases==0,"resync release admitted while a lease is retained");
+        check(f.api.resync_release(f.api.context)==MT2FW_MT2_OK&&f.resync.releases==1&&f.resync.retained_release,"resync release with a retained lease was not routed as retained");
         MT2FW_MT2_ResyncRecord out{};out.size=sizeof(out);
         check(f.api.resync_collect(f.api.context,f.receipt.lease,&out,&f.receipt)==MT2FW_MT2_FAILED&&f.resync.collects==0,"Client collected Host resync bytes");
         check(f.api.unbind(f.api.context,f.receipt.lease,&f.receipt)==MT2FW_MT2_OK&&f.resync.unbinds==1,"unbind did not clear the runtime resync record");}

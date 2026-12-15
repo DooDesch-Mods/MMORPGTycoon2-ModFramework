@@ -221,7 +221,7 @@ constexpr uint64_t MaxPart=256ull*1024*1024;
 void stage(const MT2FW_MT2_ResyncStage& request){
     require(request.record&&request.world_folder&&request.save_name&&request.save&&request.meta,"Resync stage request lacks a field");
     const auto& record=*request.record;
-    require(mt2::resync_record(record,record.session),"Resync stage record shape is invalid");
+    require(mt2::resync_record(record),"Resync stage record shape is invalid");
     require(record.save_bytes<=MaxPart&&record.meta_bytes<=MaxPart,"Resync stage bytes exceed their bound");
     Bytes bytes;bytes.record.nonce=std::string(record.nonce,36);
     bytes.save.assign(static_cast<const char*>(request.save),size_t(record.save_bytes));
@@ -230,10 +230,13 @@ void stage(const MT2FW_MT2_ResyncStage& request){
     resync::stage(request.world_folder,request.save_name,bytes,record.object_id_counter);
     staged->record=record;
 }
-void release(){
+// With a retained lease only the held bytes go: the staged bytes stay mounted
+// until the certificate of the load that reads them.
+void release(bool retained){
     require(!pending,"Resync release while the native Save still writes its files");
+    if(retained)require(!staged,"Resync release while the staged bytes still wait for their certificate");
     unstage("release");held.reset();
-    runtime->log("resync","info","Resync bytes released");
+    runtime->log("resync","info",std::string("Resync bytes released retained_lease=")+(retained?"true":"false"));
 }
 // A record binds only the bytes it describes; a join binds nothing staged.
 void bind(const MT2FW_MT2_ResyncRecord* record){

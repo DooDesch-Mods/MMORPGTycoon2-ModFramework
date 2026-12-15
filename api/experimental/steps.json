@@ -7,7 +7,7 @@
   "stable_native_abi": 1,
   "documentation": "experimental/steps.html",
   "header": "adapters/mt2/sdk/native_steps_draft.h",
-  "header_sha256": "ce2d4e78c173bcfd63e228a8c1e494d9deae7eb1ae74ed59bd8853d0ffb6e5f2",
+  "header_sha256": "1c9a91a2b6e8b74898d658718bc414191c4525fbce2b990f6c0a1f411998e4ce",
   "export": "MT2FW_MT2_QueryStepServiceDraft",
   "service_type": "MT2FW_MT2_StepServiceDraftV1",
   "owner": "Exact active doodesch.multiplayer native plugin and its registered session provider",
@@ -71,7 +71,7 @@
     },
     "resync_release": {
       "effect": "Drop held bytes and unmount staged bytes",
-      "requires": "Current owner, no retained lease and no Save still writing"
+      "requires": "Current owner and no Save still writing; with a retained lease the staged bytes must already be unmounted by the certificate"
     }
   },
   "phases": [

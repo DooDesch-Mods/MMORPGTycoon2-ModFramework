@@ -85,17 +85,18 @@ MT2FW_MT2_ResyncRecord resync_record_for(uint64_t session){
     r.save_bytes=10;r.meta_bytes=4;r.save_sha256[0]=1;r.meta_sha256[0]=2;std::memcpy(r.nonce,"7b2e9c1a-4d3f-4e8b-9a6c-1f0e2d3c4b5a",37);return r;
 }
 int main(){try{
-    {auto r=resync_record_for(11);check(resync_record(r,11),"valid resync record rejected");
-        auto bad=r;bad.session=12;check(!resync_record(bad,11),"foreign-session resync record accepted");
-        bad=r;bad.tick=0;check(!resync_record(bad,11),"resync record without a completed tick accepted");
-        bad=r;bad.tick=UINT64_MAX-1;check(!resync_record(bad,11),"resync record without a following tick accepted");
-        bad=r;bad.save_bytes=0;check(!resync_record(bad,11),"empty resync save accepted");
-        bad=r;bad.save_sha256[0]=0;check(!resync_record(bad,11),"resync record without a save digest accepted");
-        bad=r;bad.nonce[3]='X';check(!resync_record(bad,11),"non-canonical resync nonce accepted");
-        bad=r;bad.nonce[36]='0';check(!resync_record(bad,11),"unterminated resync nonce accepted");
-        bad=r;bad.version=2;check(!resync_record(bad,11),"unknown resync record version accepted");
-        bad=r;bad.reserved1[0]=1;check(!resync_record(bad,11),"resync record with reserved bytes accepted");}
-    {Fixture f;auto r=resync_record_for(12);f.spec.resync=&r;check(f.bind()==MT2FW_MT2_INVALID&&!f.kernel.held(),"foreign-session resync bind admitted");}
+    {auto r=resync_record_for(11);check(resync_record(r),"valid resync record rejected");
+        auto bad=r;bad.session=0;check(!resync_record(bad),"resync record without a capture session accepted");
+        bad=r;bad.tick=0;check(!resync_record(bad),"resync record without a completed tick accepted");
+        bad=r;bad.tick=UINT64_MAX-1;check(!resync_record(bad),"resync record without a following tick accepted");
+        bad=r;bad.save_bytes=0;check(!resync_record(bad),"empty resync save accepted");
+        bad=r;bad.save_sha256[0]=0;check(!resync_record(bad),"resync record without a save digest accepted");
+        bad=r;bad.nonce[3]='X';check(!resync_record(bad),"non-canonical resync nonce accepted");
+        bad=r;bad.nonce[36]='0';check(!resync_record(bad),"unterminated resync nonce accepted");
+        bad=r;bad.version=2;check(!resync_record(bad),"unknown resync record version accepted");
+        bad=r;bad.reserved1[0]=1;check(!resync_record(bad),"resync record with reserved bytes accepted");}
+    {Fixture f;auto r=resync_record_for(12);f.spec.resync=&r;check(f.bind()==MT2FW_MT2_OK&&f.kernel.held(),"resync record of the session before a refresh refused");}
+    {Fixture f;auto r=resync_record_for(11);r.tick=0;f.spec.resync=&r;check(f.bind()==MT2FW_MT2_INVALID&&!f.kernel.held(),"resync bind without a captured tick admitted");}
     {Fixture f;auto r=resync_record_for(11);f.spec.resync=&r;check(f.bind()==MT2FW_MT2_OK,"resync bind failed");
         r.tick=7;  // the kernel keeps its own copy from bind
         check(f.activate(1)==MT2FW_MT2_INVALID&&std::strstr(f.receipt.cause,"captured tick"),"resync activation away from T+1 admitted");

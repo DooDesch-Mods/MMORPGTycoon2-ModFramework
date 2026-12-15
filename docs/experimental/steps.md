@@ -97,11 +97,12 @@ move to draft 10; a draft 10 Runtime rejects a version 9 query.
 | `resync_collect` | After `PUMP` completes. Reads both files into memory, deletes them and fills `MT2FW_MT2_ResyncRecord`: tick, object ID counter, Default RNG, sizes and SHA-256. `BUSY` while the Save still writes. |
 | `resync_read` | Copies held bytes of the save or meta part from an offset. The bytes stay held until `resync_release`, also after `unbind`. |
 | `resync_stage` | Title mode, no retained lease. Checks both SHA-256 digests and mounts the bytes over `user/save/<world_folder>`. Nothing is written into the save folder. |
-| `resync_release` | Drops held bytes and unmounts staged bytes. |
+| `resync_release` | Drops held bytes and unmounts staged bytes. With a retained lease it only drops the held bytes, after the certificate unmounted the staged ones. |
 
 Set `MT2FW_MT2_StepSpec.resync` to the record to make `bind` a resync load; a
 null record joins as before. `bind` accepts the record only when it matches the
-staged bytes and the session. Before the save is read, the object ID counter is
+staged bytes. The record names the session that captured it; a plugin may bind it
+in the session it refreshed for the reload. Before the save is read, the object ID counter is
 set to the record's value, so every peer's load hands out the same IDs. At the
 held zero-step boundary Framework restores the Host's Default RNG and certifies
 schema `mt2-step-bootstrap-v6-resync`, which adds the tick, counter, save digest

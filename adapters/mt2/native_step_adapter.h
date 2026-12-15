@@ -25,7 +25,7 @@ public:
             std::function<bool(MT2FW_MT2_ResyncRecord&)> collect;
             std::function<uint64_t(uint32_t,uint64_t,void*,uint64_t)> read;
             std::function<void(const MT2FW_MT2_ResyncStage&)> stage;
-            std::function<void()> release;
+            std::function<void(bool retained)> release;
             std::function<void(const MT2FW_MT2_ResyncRecord*)> bind;
             std::function<void()> unbind;
         } resync;

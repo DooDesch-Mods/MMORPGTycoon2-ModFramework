@@ -103,8 +103,8 @@ MT2FW_MT2_Result NativeStepAdapter::query(const MT2FW_Host* host,uint32_t versio
         [](void* p){
             if(!p)return MT2FW_MT2_INVALID;
             auto& a=*static_cast<NativeStepAdapter*>(p);
-            if(a.retained())return MT2FW_MT2_BUSY;
-            return a.resync_local([&]{a.driver_.resync.release();});
+            const bool retained=a.retained();
+            return a.resync_local([&]{a.driver_.resync.release(retained);});
         }};
     return MT2FW_MT2_OK;
 }

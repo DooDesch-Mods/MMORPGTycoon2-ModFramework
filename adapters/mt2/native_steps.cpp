@@ -98,7 +98,7 @@ MT2FW_MT2_Result NativeStepKernel::bind(const MT2FW_MT2_StepSpec* input,MT2FW_MT
         if(!input||input->size!=sizeof(*input)||!input->session||!input->session_provider_token||!input->frozen_peer_mask||
             input->dt_bits!=MT2FW_MT2_STEP_FIXED_DT_BITS||!uuid(input->snapshot_uuid)||!input->boundary||!input->service||!input->proof||!input->save_request||
             std::any_of(std::begin(input->reserved),std::end(input->reserved),[](uint8_t v){return v!=0;}))return reject(MT2FW_MT2_INVALID,"Native step spec fields, fixed dt or callbacks are invalid");
-        if(input->resync&&!resync_record(*input->resync,input->session))return reject(MT2FW_MT2_INVALID,"Native step resync record shape, session or tick is invalid");
+        if(input->resync&&!resync_record(*input->resync))return reject(MT2FW_MT2_INVALID,"Native step resync record shape, session or tick is invalid");
         const auto proof=inspect_(owner_,*input);
         if(!proof.owner||!proof.provider||!proof.context)return reject(MT2FW_MT2_UNAVAILABLE,"Native step bridge/provider/session context is unavailable: "+proof.cause);
         if(!proof.exclusive_routes||proof.lab_gate)return reject(MT2FW_MT2_UNAVAILABLE,"Native step Go/Timer owner conflicts with lab or is not exclusive: "+proof.cause);
