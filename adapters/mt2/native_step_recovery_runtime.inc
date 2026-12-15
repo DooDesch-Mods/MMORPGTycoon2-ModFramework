@@ -4,6 +4,9 @@ MT2FW_MT2_RecoveryReceipt certificate{sizeof(certificate)};
 bool attempted=false,prepared=false,capture_consumed=false,capture_completed=false;
 std::function<void(void*)> native_finish;
 uint64_t go_entered=0,go_returned=0,timer_entered=0,timer_returned=0;
+// Session tick of the native world: the native step count since load, offset by
+// the tick the session had completed before this world's first Step.
+uint64_t session_tick(){return native_steps->tick_origin()+control.completed;}
 void exact(const MT2FW_MT2_RecoveryReceipt& value){
     require(attempted&&value.lease==certificate.lease&&value.session==certificate.session&&
         value.world_epoch==certificate.world_epoch&&value.generation==certificate.generation&&value.interruption==certificate.interruption&&
@@ -17,7 +20,7 @@ void exact(const MT2FW_MT2_RecoveryReceipt& value){
 void no_go(){
     require(timer_step::frame.entered==go_entered&&timer_step::frame.returned==go_returned&&
         timer_step::frame.updates_entered==timer_entered&&timer_step::frame.updates_returned==timer_returned&&
-        control.completed==certificate.completed_tick&&!control.entered&&!timer_step::frame.active,
+        session_tick()==certificate.completed_tick&&!control.entered&&!timer_step::frame.active,
         "Recovery native preparation/capture executed Go/Timer or changed the completed tick");
 }
 void callback_ownership(){
@@ -55,7 +58,7 @@ void local(const MT2FW_MT2_RecoverySpec& spec,const MT2FW_MT2_StepReceipt& step,
         control.phase==Control::Phase::Held&&!control.entered&&!timer_step::frame.active&&!quit_attempted&&!exit_requested,
         "Recovery local native world is failed, entered, retiring or outside its actual outer hold");
     held();callback_ownership();presentation_rng::check();
-    require(step.completed_tick==control.completed&&read<uintptr_t>(owner+0x28)==bootstrap.mode&&
+    require(step.completed_tick==session_tick()&&read<uintptr_t>(owner+0x28)==bootstrap.mode&&
         !mt2::PreparedSaveScope::current&&!mt2::BlockingSaveScope::current&&
         !loading_dispatch::uncertain&&!bootstrap_boundary::uncertain&&!bootstrap_boundary::reveal::uncertain,
         "Recovery local native owner has an active or unknown Save/callback/step");
@@ -63,7 +66,7 @@ void local(const MT2FW_MT2_RecoverySpec& spec,const MT2FW_MT2_StepReceipt& step,
     if(bootstrap_boundary::pending||bootstrap_boundary::branch_changed){
         // The initial load-only hold keeps its branch until the first admitted
         // Step. Validate that exact boundary without releasing or restoring it.
-        require(!attempted&&step.completed_tick==0&&bootstrap_boundary::enabled&&
+        require(!attempted&&control.completed==0&&bootstrap_boundary::enabled&&
             bootstrap_boundary::pending&&bootstrap_boundary::branch_changed&&
             !bootstrap_boundary::reveal::changed&&bootstrap_boundary::first_error.empty()&&
             bootstrap_boundary::render_captured&&bootstrap_boundary::render_returned&&!bootstrap_boundary::render_restored,
@@ -87,7 +90,7 @@ void local(const MT2FW_MT2_RecoverySpec& spec,const MT2FW_MT2_StepReceipt& step,
 }
 void prepare(MT2FW_MT2_RecoveryReceipt& value){
     require(!attempted&&value.prepare_attempted==1&&value.local_slot==1&&
-        value.phase==MT2FW_MT2_RECOVERY_PREPARING&&value.completed_tick==control.completed,
+        value.phase==MT2FW_MT2_RECOVERY_PREPARING&&value.completed_tick==session_tick(),
         "Recovery preparation requires one unused original Host hold");
     require(!bootstrap_boundary::pending&&!bootstrap_boundary::branch_changed&&
         !bootstrap_boundary::uncertain&&!bootstrap_boundary::reveal::uncertain,

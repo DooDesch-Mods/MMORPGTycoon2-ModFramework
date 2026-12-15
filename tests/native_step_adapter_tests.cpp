@@ -78,7 +78,7 @@ struct Fixture {
             life.seed_attempted=life.seed_returned=life.bootstrap_held=life.workers_held=1;life.world_epoch=native_epoch;
             life.bootstrap_coverage=MT2FW_MT2_STEP_COVERAGE_INITIAL_DEVELOPERS;life.initial_witness_sha256[0]=42;adapter.lifecycle(life);
             check(api.read(api.context,receipt.lease,&receipt)==MT2FW_MT2_OK,"synthetic adapter covered bootstrap read");}}
-    MT2FW_MT2_Result activate(){MT2FW_MT2_StepActivation a{};a.size=sizeof(a);a.lease=receipt.lease;a.session=11;a.world_epoch=native_epoch;a.first_tick=1;
+    MT2FW_MT2_Result activate(uint64_t first_tick=1){MT2FW_MT2_StepActivation a{};a.size=sizeof(a);a.lease=receipt.lease;a.session=11;a.world_epoch=native_epoch;a.first_tick=first_tick;
         std::memcpy(a.snapshot_uuid,"snapshot-1",sizeof("snapshot-1"));a.initial_witness_sha256[0]=42;return api.activate(api.context,&a,&receipt);}
 };
 MT2FW_MT2_ResyncRecord resync_record_for(uint64_t session){
@@ -114,6 +114,11 @@ int main(){try{
         check(f.api.unbind(f.api.context,f.receipt.lease,&f.receipt)==MT2FW_MT2_OK&&f.resync.unbinds==1,"unbind did not clear the runtime resync record");}
     {Fixture f;f.configure_resync();check(f.adapter.query(&f.plugin->host,MT2FW_MT2_STEP_DRAFT_VERSION,&f.api,sizeof(f.api))==MT2FW_MT2_OK,"query failed");
         check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_OK&&f.resync.binds==1&&f.resync.last==nullptr,"join bind did not clear the runtime resync record");}
+    {Fixture f;f.configure_resync();auto r=resync_record_for(11);f.spec.resync=&r;f.bind();
+        check(f.activate(r.tick)==MT2FW_MT2_INVALID&&f.adapter.tick_origin()==0,"resync activated before the tick after the captured tick");
+        check(f.activate(r.tick+1)==MT2FW_MT2_OK&&f.adapter.tick_origin()==r.tick&&f.adapter.snapshot().completed_tick==r.tick,
+            "resync activation did not start the native step count at the captured tick");}
+    {Fixture f;f.configure();f.bind();check(f.activate()==MT2FW_MT2_OK&&f.adapter.tick_origin()==0,"new session native step count does not start at tick 0");}
     {Fixture f;f.configure();f.spec.save_request=nullptr;
         check(f.adapter.query(&f.plugin->host,MT2FW_MT2_STEP_DRAFT_VERSION,&f.api,sizeof(f.api))==MT2FW_MT2_OK,"draft 9 query failed");
         check(f.api.bind(f.api.context,&f.spec,&f.receipt)==MT2FW_MT2_INVALID&&f.originals==0,"missing draft 9 Save callback admitted");}

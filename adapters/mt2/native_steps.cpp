@@ -127,7 +127,7 @@ MT2FW_MT2_Result NativeStepKernel::activate(const MT2FW_MT2_StepActivation* star
         if((proof.role!=MT2FW_MT2_SESSION_HOST&&proof.role!=MT2FW_MT2_SESSION_CLIENT)||proof.world_epoch!=start->world_epoch||
             !std::equal(proof.witness.begin(),proof.witness.end(),start->initial_witness_sha256))return reject(MT2FW_MT2_INVALID,"Native step activation role, world epoch or local witness differs");
         receipt_.phase=MT2FW_MT2_STEP_HELD;receipt_.world_epoch=proof.world_epoch;receipt_.actual_role=proof.role;
-        next_tick_=start->first_tick;receipt_.tick=next_tick_;receipt_.completed_tick=next_tick_-1;receipt_.workers_held=1;
+        next_tick_=start->first_tick;origin_=next_tick_-1;receipt_.tick=next_tick_;receipt_.completed_tick=origin_;receipt_.workers_held=1;
         return MT2FW_MT2_OK;
     },out);
 }
@@ -309,6 +309,6 @@ bool NativeStepKernel::reset_after_world_exit(){
     if(bound_||entered_||servicing_||receipt_.callbacks_inflight)return false;
     const auto proof=inspect_(owner_,spec_);
     if(!proof.world_exited||!proof.quiescent||thread_()!=bound_thread_)return false;
-    receipt_={sizeof(receipt_),MT2FW_MT2_STEP_PASSIVE};bound_thread_=0;retiring_=exiting_=false;spec_={};resync_.reset();cause_.clear();return true;
+    receipt_={sizeof(receipt_),MT2FW_MT2_STEP_PASSIVE};bound_thread_=0;origin_=0;retiring_=exiting_=false;spec_={};resync_.reset();cause_.clear();return true;
 }
 }
