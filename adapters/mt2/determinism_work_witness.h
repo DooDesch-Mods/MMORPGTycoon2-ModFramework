@@ -247,6 +247,8 @@ public:
         const auto root=offset(map,0x1c0);region_identity::Index regions;std::string error;
         need(region_identity::capture(image,map,root,regions,read,error),error);
         std::map<uintptr_t,std::pair<uintptr_t,std::vector<uintptr_t>>> managers;
+        // Dungeon Shards of sampled Toons, re-read after the census like the root Region index.
+        std::map<uintptr_t,mt2fw::game::dungeon_shard::Scene> scenes;
         auto world_reader=[&](passive::MotionOwner& owner,std::string&){owner.map=map;owner.root=root;return true;};
         auto region_reader=[&](const passive::MotionOwner&,int32_t id,uintptr_t expected,uintptr_t& selected,std::string& e){
             selected=0;for(const auto& [saved,pointer]:regions.saved)if(saved==id)selected=pointer;
@@ -260,6 +262,10 @@ public:
                 found=managers.emplace(owner.region,std::move(value)).first;
             }
             owner.manager=found->second.first;
+            if(owner.scene.shard){
+                const auto [scene,inserted]=scenes.emplace(owner.scene.shard,owner.scene);
+                if(!inserted&&scene->second!=owner.scene){e="Subscriber motion dungeon Shard identity differs between Toons";return false;}
+            }
             if(std::count(found->second.second.begin(),found->second.second.end(),owner.toon)!=1){e="Subscriber motion Toon absent from registered Region manager";return false;}return true;
         };
         struct Census {
@@ -280,12 +286,23 @@ public:
                 for(float value:row.motion->orientation)bits[slot++]=std::bit_cast<uint32_t>(value);
                 for(float value:row.motion->position)bits[slot++]=std::bit_cast<uint32_t>(value);
                 for(float value:row.motion->scale)bits[slot++]=std::bit_cast<uint32_t>(value);
-                pose={{"region",row.motion->region},{"pose_bits",bits}};
+                const auto& m=*row.motion;
+                Json scene="world";
+                if(m.scene_type!=0){
+                    scene={{"exterior_uid",std::to_string(m.exterior_uid)},{"kind",m.scene_type==1?"template":"instance"}};
+                    if(m.scene_type==2)scene["instance"]=m.instance;
+                }
+                pose={{"scene",scene},{"region",m.region},{"pose_bits",bits}};
             }
             rows.push_back({{"saved_id",row.serialized_id},{"registered_motion",pose},{"satisfaction",activity.satisfaction},
                 {"addiction",activity.addiction},{"logged_in_time_bits",activity.logged_in_time_bits}});
         }
         need(region_identity::verify(image,map,root,regions,read,error),error);
+        for(const auto& [shard,scene]:scenes){
+            mt2fw::game::dungeon_shard::Scene current;
+            need(mt2fw::game::dungeon_shard::read(read,image,root,shard,current,error),error);
+            need(current==scene,"Subscriber motion dungeon Shard identity changed during pure traversal");
+        }
         missing.insert("Subscriber AI, destinations, combat/quest state and offline Toon state are not fully captured");
         return {{"comparable",{{"next_saved_id",census.next_id},{"rows",rows}}},
             {"local_evidence",{{"manager",census.subscriber_manager},{"data",census.subscriber_data},{"subscribers",census.subscribers},{"slots",census.subscriber_slots}}}};
