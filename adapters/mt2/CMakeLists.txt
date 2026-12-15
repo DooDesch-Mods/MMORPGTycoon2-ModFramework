@@ -237,6 +237,17 @@ target_compile_options(mt2fw_loading_dispatch_tests PRIVATE /W4 /WX /utf-8)
 add_test(NAME framework_loading_dispatch COMMAND mt2fw_loading_dispatch_tests)
 set_tests_properties(framework_loading_dispatch PROPERTIES TIMEOUT 10)
 
+set(ORDERED_RUN_TEST_BODY "${CMAKE_CURRENT_BINARY_DIR}/ordered-run/ordered-run-body.inc")
+add_custom_command(OUTPUT "${ORDERED_RUN_TEST_BODY}"
+  COMMAND "${Python3_EXECUTABLE}" -X utf8 "${FRAMEWORK}/tests/ordered-run/extract.py"
+    "${CMAKE_CURRENT_SOURCE_DIR}" "${ORDERED_RUN_TEST_BODY}"
+  DEPENDS "${FRAMEWORK}/tests/ordered-run/extract.py" determinism_ordered_run.inc VERBATIM)
+add_executable(mt2fw_ordered_run_tests ../../tests/ordered-run/ordered_run_tests.cpp "${ORDERED_RUN_TEST_BODY}")
+target_include_directories(mt2fw_ordered_run_tests PRIVATE "${MT2FW_VENDOR}" "${CMAKE_CURRENT_BINARY_DIR}/ordered-run")
+target_compile_options(mt2fw_ordered_run_tests PRIVATE /W4 /WX /utf-8)
+add_test(NAME framework_ordered_run COMMAND mt2fw_ordered_run_tests)
+set_tests_properties(framework_ordered_run PROPERTIES TIMEOUT 10)
+
 add_executable(mt2fw_client_periodic_state_tests ../../tests/native_client_periodic_state_tests.cpp)
 target_include_directories(mt2fw_client_periodic_state_tests PRIVATE . "${FRAMEWORK}/include")
 target_compile_options(mt2fw_client_periodic_state_tests PRIVATE /W4 /WX /utf-8)

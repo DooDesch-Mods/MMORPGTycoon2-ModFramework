@@ -102,10 +102,16 @@ uint64_t path_children(uintptr_t tasks){
 template<class Finish>void finish_complete_step(void* receiver,const Finish& finish){
     completed_callbacks::clear();
     const auto before=finish_returned;
-    ordered_run::begin(reinterpret_cast<uintptr_t>(receiver));
-    finish(receiver);
-    ordered_run::end(reinterpret_cast<uintptr_t>(receiver));
     const auto tasks=reinterpret_cast<uintptr_t>(receiver);
+    // ToonPlans added while one wave runs (Toon updates on workers, the Dispatch) run as the next wave of the
+    // same drain, each wave ordered by Subscriber ID, until a wave adds none.
+    for(uint64_t wave=1;;++wave){
+        ordered_run::begin(tasks);
+        finish(receiver);
+        const auto next=ordered_run::end(tasks);
+        if(ordered_run::another_wave(wave,next))continue;
+        break;
+    }
     if(step_drain&&finish_returned!=before){
         const auto children=path_children(tasks);
         if(children){
@@ -190,9 +196,8 @@ void before_unlock(void* mutex){
     }
 }
 void unlock_call(void* mutex,uintptr_t caller){
-    try{ordered_run::before_unlock(mutex,caller);}
-    catch(const std::exception& error){original_unlock(mutex);runtime->log("steps","error","Ordered Run native transition failed: "+std::string(error.what()));throw;}
-    catch(...){original_unlock(mutex);runtime->log("steps","error","Ordered Run native transition raised an unknown exception; no replay");throw;}
+    // Ordered Run records its own failures; the drain on the game thread ends the session with them.
+    ordered_run::before_unlock(mutex,caller);
     // Unrelated threads and all other mutexes only forward the original call.
     if(caller!=image+PumpUnlockReturn||!enabled||!control.active()){original_unlock(mutex);return;}
     try{before_unlock(mutex);}

@@ -31,7 +31,8 @@ bool motion(Memory& memory,Read& at,uintptr_t image,uintptr_t subscriber,World&&
     if(!world(owner,e)||!at(toon,0x170,shard,e)||!at(toon,0x178,owner.region,e)||!at(toon,0x9a8,last,e)||!at(owner.region,0x834,value.region,e))return false;
     if(shard!=owner.root||last!=owner.region)return fail(e,"Subscriber motion requires reciprocal registered root-shard Toon");
     uintptr_t region=0;if(!region_reader(owner,value.region,owner.region,region,e)||!at(toon,0x30,render,e)||!at(render,0x38,callback,e))return false;
-    if(callback!=image+0x3e82a0)return fail(e,"Subscriber motion native Toon transform callback differs");
+    // The render component at Toon +0x30 calls the Toon transform through this thunk (sub rcx,0x30; jmp).
+    if(callback!=image+0x3ecdb0)return fail(e,"Subscriber motion native Toon transform callback differs");
     if(!memory.copy(toon+0x100,value.orientation.data(),sizeof value.orientation,e)||!memory.copy(toon+0x110,value.position.data(),sizeof value.position,e)||!memory.copy(toon+0x11c,value.scale.data(),sizeof value.scale,e))return false;
     if(!subscriber_motion::valid(value,e)){
         const auto original=e;int32_t subscriber_id=-1;uint64_t toon_uid=0;std::string id_error,uid_error;
