@@ -40,6 +40,7 @@ public:
     bool retained()const{return kernel_&&kernel_->held();}
     MT2FW_MT2_StepReceipt boundary(){return kernel_?kernel_->boundary():MT2FW_MT2_StepReceipt{sizeof(MT2FW_MT2_StepReceipt)};}
     MT2FW_MT2_StepReceipt snapshot()const{return kernel_?kernel_->snapshot():MT2FW_MT2_StepReceipt{sizeof(MT2FW_MT2_StepReceipt)};}
+    uint64_t tick_origin()const{return kernel_?kernel_->tick_origin():0;}
     MT2FW_MT2_StepReceipt maintenance(){return kernel_?kernel_->maintenance():snapshot();}
     const std::string terminal_error()const{return kernel_?kernel_->terminal_error():"Terminal kernel is unavailable";}
     void lifecycle(const MT2FW_MT2_StepReceipt& receipt){if(kernel_)kernel_->lifecycle(receipt);}

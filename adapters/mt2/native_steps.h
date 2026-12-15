@@ -66,6 +66,9 @@ public:
     void validate_save_request();
     void native_exit_requested();
     MT2FW_MT2_StepReceipt snapshot()const{return receipt_;}
+    // Session tick completed before this world's first Step: 0 for a new session,
+    // the Host's captured tick for a resync. Native step counts start at this origin.
+    uint64_t tick_origin()const{return origin_;}
     bool held()const{return receipt_.phase!=MT2FW_MT2_STEP_PASSIVE;}
     // Only the native lifecycle driver may clear a retained failed/retired hold.
     bool reset_after_world_exit();
@@ -84,7 +87,7 @@ private:
     // Owned copy of the bind record; spec_.resync points here while it exists.
     std::optional<MT2FW_MT2_ResyncRecord> resync_;
     MT2FW_MT2_StepReceipt receipt_{sizeof(receipt_),MT2FW_MT2_STEP_PASSIVE};
-    uint64_t next_lease_=1,next_invocation_=1,invocation_=0,next_tick_=0,bound_thread_=0;
+    uint64_t next_lease_=1,next_invocation_=1,invocation_=0,next_tick_=0,origin_=0,bound_thread_=0;
     bool servicing_=false,exiting_=false;
     bool bound_=false,entered_=false,next_attempted_=false,retiring_=false;
     std::string cause_,rejection_,terminal_error_;
