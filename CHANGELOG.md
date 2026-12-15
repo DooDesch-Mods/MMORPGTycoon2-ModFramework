@@ -16,10 +16,14 @@ Lua API 1.3.0 and native ABI 1 are unchanged. Existing mods keep working.
 ### Changed
 
 - At start, the Framework removes leftover resync files from the owned profile and logs how many it removed.
+- For native plugin authors who build against the Framework source: the passive Subscriber motion readers are in `adapters/mt2/sdk/`. They are not part of the modder package.
 
 ### Fixed
 
+- Loading a large world in co-op, such as Worlds of Titans, no longer closes both games. Toons that plan new tasks while the world loads now run in the same order on every player's game.
+- A co-op session now starts with a save in which a Subscriber is logged in inside a dungeon. Until now the start failed on every player's game.
 - A native mod that refuses to start now shows its own reason in the Mods list, for example which Framework version it needs. Until now the list showed only "Native plugin initialization rejected".
+- In local Multiplayer test profiles, a large world no longer ends the session while its diagnostic start record is written.
 
 ## 0.6.4
 
