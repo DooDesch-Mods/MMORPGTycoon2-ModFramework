@@ -17,6 +17,10 @@ Lua API 1.3.0 and native ABI 1 are unchanged. Existing mods keep working.
 
 - At start, the Framework removes leftover resync files from the owned profile and logs how many it removed.
 
+### Fixed
+
+- A native mod that refuses to start now shows its own reason in the Mods list, for example which Framework version it needs. Until now the list showed only "Native plugin initialization rejected".
+
 ## 0.6.4
 
 Runtime 0.6.4 is for game build 26719430. Multiplayer 0.1.0-beta.34 needs this Runtime.
