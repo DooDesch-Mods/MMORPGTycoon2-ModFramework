@@ -1,6 +1,6 @@
 #pragma once
 #include <nlohmann/json.hpp>
-#include "subscriber_passive_motion.h"
+#include "sdk/subscriber_passive_motion.h"
 #include "subscriber_activity.h"
 #include "npc_census.h"
 #include "npc_quest_records.h"
