@@ -6,7 +6,7 @@ title: Trace shared counters per tick
 
 The native **Trace draft 1** shows where the game thread is inside one original
 `coreGame::Go` and which code changed a shared counter there. It is a
-diagnostic for lockstep multiplayer. It is separate from Step draft 9 and does
+diagnostic for lockstep multiplayer. It is separate from Step draft 10 and does
 not change the stable native ABI or the Lua API. Query
 `MT2FW_MT2_QueryTraceDraft` with exact draft version **1** and sizes. Read the
 [machine contract](../public/api/experimental/trace.json) and
