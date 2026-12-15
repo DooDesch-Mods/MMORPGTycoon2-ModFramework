@@ -2165,6 +2165,9 @@ bool diagnostic_replicate_building(const BuildingState& host, BuildingState& loc
 
 bool read_world_status(WorldStatus& state, std::string& error) {
     if (!check_thread(error)) return false;
+    // A pure synchronous reader: the Game mode table and mode fields share a
+    // few pages, so one page query per region serves the whole status.
+    mt2fw::game::live_host_state::apply_timing::PageReadScope pages;
     state = {};
     world_available.store(false);
     title_available.store(false);

@@ -12,13 +12,15 @@ DWORD copy_memory(uintptr_t source,void* output,size_t length){
     __try{std::memcpy(output,reinterpret_cast<void*>(source),length);return 0;}
     __except(EXCEPTION_EXECUTE_HANDLER){return GetExceptionCode();}
 }
+// Route proofs run on every ordered step. They read game code, MinHook relays
+// and detour entries only, none of which are guard pages, so the guarded copy
+// alone decides readability and its exception code stays the refusal cause.
 bool memory(uintptr_t source,void* output,size_t length,std::string& cause){
     if(!source||!output||!length||source>UINTPTR_MAX-length){cause="Native route memory bounds invalid";return false;}
-    for(auto cursor=source;cursor<source+length;){MEMORY_BASIC_INFORMATION info{};
-        if(!VirtualQuery(reinterpret_cast<void*>(cursor),&info,sizeof(info))||info.State!=MEM_COMMIT||(info.Protect&(PAGE_GUARD|PAGE_NOACCESS))){cause="Native route memory is inaccessible";return false;}
-        auto end=reinterpret_cast<uintptr_t>(info.BaseAddress)+info.RegionSize;if(end<=cursor){cause="Native route memory region does not advance";return false;}cursor=end;
-    }
-    auto exception=copy_memory(source,output,length);if(exception){cause="Native route memory exception="+std::to_string(exception);return false;}return true;
+    auto exception=copy_memory(source,output,length);
+    if(exception==EXCEPTION_ACCESS_VIOLATION||exception==STATUS_GUARD_PAGE_VIOLATION){cause="Native route memory is inaccessible exception="+std::to_string(exception);return false;}
+    if(exception){cause="Native route memory exception="+std::to_string(exception);return false;}
+    return true;
 }
 bool prove(void* address,void* detour,std::string& cause){
     auto cursor=reinterpret_cast<uintptr_t>(address),expected=reinterpret_cast<uintptr_t>(detour);
