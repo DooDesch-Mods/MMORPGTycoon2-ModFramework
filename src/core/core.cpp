@@ -181,7 +181,11 @@ std::unique_ptr<Plugin> Runtime::prepare(const Manifest& manifest,const fs::path
         MT2FW_PluginInfo info{sizeof(info),MT2FW_ABI_VERSION,nullptr,nullptr};
         if(!query(&info)||info.size<sizeof(info)||info.abi_version!=MT2FW_ABI_VERSION)throw std::runtime_error("Native plugin info size or ABI version differs");
         if(!info.id||!info.version||manifest.id!=info.id||manifest.version!=info.version)throw std::runtime_error("Native metadata differs from mod.json");
-        if(!load(&p->host)) { p->native_shutdown(); p->native_shutdown=nullptr; throw std::runtime_error("Native plugin initialization rejected"); }
+        if(!load(&p->host)) {
+            const auto cause=p->last_logged_error;
+            p->native_shutdown(); p->native_shutdown=nullptr;
+            throw std::runtime_error("Native plugin initialization rejected"+(cause.empty()?std::string():": "+cause));
+        }
         p->native_loaded=true;
 #else
         throw std::runtime_error("Native plugins require Windows");
@@ -355,7 +359,8 @@ Json Runtime::request(Plugin& p,const std::string& op,const Json& args) {
     if(op=="patches.targets")return patches.targets();
     if(op=="patches.status")return patch_status();
     if(patches.in_callback()&&((op.starts_with("actions.")&&op!="actions.status")||op=="gameplay.action"||op=="time.set"||op=="content.register"))throw std::runtime_error("PATCH_READ_ONLY: patch callbacks cannot call shared-world write APIs; modifiers return writable values");
-    if(op=="log") {auto level=args.value("level","info");if(level!="debug"&&level!="info"&&level!="warn"&&level!="error")throw std::runtime_error("Invalid log level");log(p.manifest.id,level,args.at("message").get<std::string>());return true;}
+    if(op=="log") {auto level=args.value("level","info");if(level!="debug"&&level!="info"&&level!="warn"&&level!="error")throw std::runtime_error("Invalid log level");
+        const auto message=args.at("message").get<std::string>();if(level=="error")p.last_logged_error=message;log(p.manifest.id,level,message);return true;}
     if(op=="config.define") {
         auto key=text(args,"key");if(key.find('/')!=std::string::npos)throw std::runtime_error("Invalid setting key");
         auto schema=args.at("schema");valid_config(schema,schema.at("default"));p.config_schema[key]=schema;
