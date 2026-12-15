@@ -2,6 +2,21 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.6.5
+
+Runtime 0.6.5 is for game build 26719430. Multiplayer 0.1.0-beta.36 needs this Runtime.
+
+Lua API 1.3.0 and native ABI 1 are unchanged. Existing mods keep working.
+
+### Added
+
+- When the players' worlds in a co-op session drift apart, the Multiplayer plugin can now reload every player's world from the Host's save and continue the session instead of ending it. The Framework saves the Host's world into memory, outside the save folders, and loads the same bytes on every player's game.
+- For native plugin authors: step draft 10 adds `resync_capture`, `resync_collect`, `resync_read`, `resync_stage` and `resync_release` and the `MT2FW_MT2_StepSpec.resync` record. A plugin built for step draft 9 is refused by this Runtime. See the experimental steps docs.
+
+### Changed
+
+- At start, the Framework removes leftover resync files from the owned profile and logs how many it removed.
+
 ## 0.6.4
 
 Runtime 0.6.4 is for game build 26719430. Multiplayer 0.1.0-beta.34 needs this Runtime.
