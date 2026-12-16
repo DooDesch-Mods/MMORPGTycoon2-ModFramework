@@ -4,7 +4,7 @@ title: Compatibility and status
 
 # Compatibility and status
 
-Framework Runtime **0.6.5** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer **0.1.0-beta.36** needs Runtime **0.6.5**. On this game build, **0.6.5** is the minimum Framework version for Multiplayer.
+Framework Runtime **0.6.6** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer **0.1.0-beta.37** needs Runtime **0.6.5** or later. On this game build, **0.6.5** is the minimum Framework version for Multiplayer.
 
 Framework **0.4.0** and later provide Lua API **1.3.0** and native ABI **1**. The adapter targets this MT2 executable (Steam build 26719430):
 
