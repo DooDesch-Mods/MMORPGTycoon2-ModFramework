@@ -2,6 +2,16 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.6.6
+
+Runtime 0.6.6 is for game build 26719430. Multiplayer 0.1.0-beta.37 needs Runtime 0.6.5 or later and runs faster with this one.
+
+Lua API 1.3.0, native ABI 1 and step draft 10 are unchanged. Existing mods keep working.
+
+### Changed
+
+- Co-op sessions run faster. In every game tick the Framework checks the shared game steps and now reads the game memory for that check in one pass instead of field by field. On the test PC its share of a Host tick dropped from about 15 ms to 3.5 ms; together with Multiplayer 0.1.0-beta.37 a two-player session ran about 3 times as many ticks per second (13 to 39).
+
 ## 0.6.5
 
 Runtime 0.6.5 is for game build 26719430. Multiplayer 0.1.0-beta.36 needs this Runtime.
