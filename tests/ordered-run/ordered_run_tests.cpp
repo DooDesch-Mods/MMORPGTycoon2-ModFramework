@@ -70,9 +70,9 @@ uintptr_t other_task(int32_t n){const auto task=uintptr_t(0x80000+n*0x100);memor
 int32_t id_of(uintptr_t task){return plan(task)?read<int32_t>(read<uintptr_t>(task+0x20)+0x20):-1;}
 void reset(){
     memory.clear();ordered_finish::owners.clear();log_instance.lines.clear();locks=unlocks=posts=0;current_thread=thread;
-    o::bound.store(0);o::open=o::masked=o::transfer_uncertain=false;o::running=o::view_data=0;o::exposed=0;
+    o::bound.store(0);o::open=o::masked=o::transfer_uncertain=o::settling=false;o::running=o::view_data=0;o::exposed=0;
     o::retained.clear();o::eligible.clear();o::batch.clear();o::cursor=0;o::failure.clear();
-    o::batches=o::admitted=o::completed=o::blocked=o::waves=o::arrivals=o::max_waves=0;
+    o::batches=o::admitted=o::completed=o::blocked=o::waves=o::arrivals=o::max_waves=o::settles=0;
     o::original_lock=native_lock;o::post=native_post;
     memory[fake_tasks]=image+0x1703e90;
     for(auto [offset,data]:{std::pair{size_t(0x58),pending_data},std::pair{size_t(0xa0),running_data},std::pair{size_t(0xb8),finished_data}}){
@@ -154,6 +154,33 @@ void waves_follow_subscriber_order(const std::vector<int32_t>& created_ids){
     check(o::end(fake_tasks)==0&&!o::another_wave(2,0),"the drain ends after a wave without new ToonPlans");
     check(o::max_waves==2&&o::waves==1&&o::arrivals==created_ids.size()+1,"wave counters");
 }
+// Two peers reach the loading drain with a different share of the ToonPlans already queued. The settling pass
+// runs the other work and holds every ToonPlan, so the first wave is the same on both.
+std::vector<int32_t> settled_first_wave(bool late){
+    reset();
+    const auto other=other_task(1);
+    std::vector<uintptr_t> queued{other,plan_task(6),plan_task(4)};
+    if(!late)queued.push_back(plan_task(2));
+    set_queue(0x58,queued);
+    o::begin(fake_tasks,false);
+    check(o::batch.empty()&&o::settling,"the settling pass admits no ToonPlan");
+    check(retrieve()==other,"other work runs while ToonPlans wait");
+    if(late)add_task(plan_task(2));
+    complete(other);
+    check(run_workers().empty(),"no ToonPlan runs in the settling pass");
+    check(wait_check()==0,"the wait returns once the other work is done");
+    dispatch({plan_task(3)});
+    const auto pending=o::end(fake_tasks);
+    check(pending==4&&!o::settling&&o::settles==1&&o::arrivals==0,"the settling pass counts no arrivals");
+    o::begin(fake_tasks);
+    auto order=run_workers();
+    check(o::end(fake_tasks)==0,"the first wave holds every ToonPlan");
+    return order;
+}
+void settling_pass_makes_the_first_wave_canonical(){
+    const auto early=settled_first_wave(false),late=settled_first_wave(true);
+    check(early==std::vector<int32_t>{2,3,4,6}&&late==early,"the first wave is the same whatever was queued before the drain");
+}
 void failure_stops_without_throwing(){
     reset();
     const auto broken=plan_task(3);
@@ -182,6 +209,7 @@ int main(){
     try{
         waves_follow_subscriber_order({7,3});
         waves_follow_subscriber_order({3,7});
+        settling_pass_makes_the_first_wave_canonical();
         failure_stops_without_throwing();
         wave_limit_ends_the_drain();
     }catch(const std::exception& error){std::cerr<<"FAIL "<<error.what()<<"\n";return 1;}

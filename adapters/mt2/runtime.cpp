@@ -7,9 +7,11 @@
 #include "determinism_npc_receipt.h"
 #include "determinism_presentation_rng.h"
 #include "determinism_tick_trace.h"
+#include "native_path_order.h"
 #include "sdk/native_trace_draft.h"
 #include "game/native_engine.h"
 #include <array>
+#include <cstring>
 #include <atomic>
 #include <bit>
 #include <cctype>

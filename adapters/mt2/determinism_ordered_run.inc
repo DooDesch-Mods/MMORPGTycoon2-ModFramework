@@ -2,12 +2,12 @@
 namespace ordered_run {
 Unlock original_lock=nullptr,post=nullptr;
 std::atomic<uintptr_t> bound{0};
-bool open=false,masked=false,transfer_uncertain=false;
+bool open=false,masked=false,transfer_uncertain=false,settling=false;
 uintptr_t running=0,view_data=0;
 int32_t exposed=0;
 std::vector<uintptr_t> retained,eligible,batch;
 size_t cursor=0;
-uint64_t batches=0,admitted=0,completed=0,blocked=0,waves=0,arrivals=0,max_waves=0;
+uint64_t batches=0,admitted=0,completed=0,blocked=0,waves=0,arrivals=0,max_waves=0,settles=0;
 // The first worker-side failure. Worker hooks never throw into the native caller: they record the cause,
 // stop masking and let the original finish its queue; the game thread ends the drain with this cause.
 std::string failure;
@@ -53,17 +53,20 @@ void cancel(){
     require(thread==GetCurrentThreadId(),"Ordered Run cancel changed owner thread");
     Guard guard(tasks);require(!masked&&!open&&!running&&!transfer_uncertain,"Ordered Run cannot cancel active or uncertain native admission");
     const auto pending=entries(tasks,0x58);
-    bound.store(0,std::memory_order_release);batch.clear();cursor=0;
+    bound.store(0,std::memory_order_release);batch.clear();cursor=0;settling=false;
     // Closed retrieval consumed original queue tokens. Restore wakeups before
     // native teardown resumes its workers and takes ownership of all work.
     for(size_t i=0;i<pending.size();++i)post(reinterpret_cast<void*>(tasks+0xe0));
 }
-void begin(uintptr_t tasks){
+// admit=false opens a settling pass: it admits no ToonPlan, so the original drain finishes every other task and
+// every callback its Dispatch runs, and the ToonPlans they add wait for the first wave.
+void begin(uintptr_t tasks,bool admit=true){
     if(!enabled)return;
     require(manager()==tasks&&bound.load(std::memory_order_acquire)==tasks,"Ordered Run drain owner differs");
     Guard guard(tasks);require(failure.empty(),"Ordered Run drain after a stopped admission: "+failure);
     require(!open&&!masked&&!running&&!transfer_uncertain,"Ordered Run drain reentered or retained an active/uncertain plan");
-    const auto pending=entries(tasks,0x58);std::map<int32_t,uintptr_t> owners;bool owners_read=false;
+    settling=!admit;
+    const auto pending=admit?entries(tasks,0x58):std::vector<uintptr_t>{};std::map<int32_t,uintptr_t> owners;bool owners_read=false;
     std::vector<std::pair<int32_t,uintptr_t>> ordered;std::set<int32_t> ids;
     for(const auto task:pending){
         if(!is_plan(task)||read<uint8_t>(task+0xc))continue;
@@ -88,7 +91,7 @@ void begin(uintptr_t tasks){
 size_t end(uintptr_t tasks){
     if(!enabled)return 0;
     Guard guard(tasks);
-    if(!failure.empty()){open=false;batch.clear();cursor=0;throw std::runtime_error("Ordered Run drain ended after a stopped admission: "+failure);}
+    if(!failure.empty()){open=false;settling=false;batch.clear();cursor=0;throw std::runtime_error("Ordered Run drain ended after a stopped admission: "+failure);}
     require(open&&!masked&&!running&&!transfer_uncertain,"Ordered Run drain returned with an active/uncertain native Run");
     // Native Finish may already have queued Pathfinder children. Their existing
     // bounded settlement remains responsible for those non-ToonPlan entries.
@@ -99,7 +102,8 @@ size_t end(uintptr_t tasks){
         require(!contains(batch,task),"Ordered Run drain returned with a pending ToonPlan of its own wave");
         ++next;
     }
-    open=false;batch.clear();cursor=0;arrivals+=next;
+    open=false;batch.clear();cursor=0;
+    if(settling){settling=false;++settles;}else arrivals+=next;
     return next;
 }
 // Game thread, after end(): true when wave `wave` left `next` new ToonPlans for another wave.
@@ -211,6 +215,9 @@ void lock_call(void* mutex,uintptr_t caller){
         return;
     }
     if(caller!=image+RetrieveLock)return;
+    // A paused Retrieve takes only from the game-thread queue and never from the pending queue. Ordering it would
+    // rewrite the pending view on every idle worker spin while the game thread holds the workers.
+    if(read<uint8_t>(tasks+0xf8))return;
     try{select(tasks);}
     catch(const std::exception& error){stop(tasks,"retrieval admission: "+std::string(error.what()));}
     catch(...){stop(tasks,"retrieval admission raised an unknown exception");}
@@ -219,6 +226,6 @@ __declspec(noinline) void lock(void* mutex){lock_call(mutex,reinterpret_cast<uin
 Json status(){
     const auto tasks=bound.load(std::memory_order_acquire);if(!tasks)return {{"armed",false}};
     Guard guard(tasks);return {{"armed",true},{"open",open},{"masked",masked},{"uncertain",transfer_uncertain},{"running",running!=0},{"batches",batches},{"admitted",admitted},{"completed",completed},{"blocked",blocked},
-        {"waves",waves},{"arrivals",arrivals},{"max_waves",max_waves},{"failure",failure}};
+        {"waves",waves},{"arrivals",arrivals},{"max_waves",max_waves},{"settles",settles},{"failure",failure}};
 }
 }

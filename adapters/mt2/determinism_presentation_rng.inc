@@ -54,10 +54,37 @@ thread_local core::Local character_jump_local;
 core::Counters character_jump_count;
 bool character_jump_installed=false;
 
+thread_local core::Local pathfinder_local;
+thread_local core::PathfinderScope pathfinder_scope;
+thread_local uint64_t pathfinder_runs=0;
+core::Counters pathfinder_count;
+using PathfinderRun=void(*)(void*);
+PathfinderRun original_pathfinder_run=nullptr;
+bool pathfinder_installed=false;
+std::atomic<uint64_t> pathfinder_foreign{0};
+void enter_pathfinder(uintptr_t address){
+    if(armed.load(std::memory_order_acquire)){
+        if(read<uintptr_t>(address)==image+0x171ae60){
+            pathfinder_scope.active=true;pathfinder_scope.key=core::pathfinder_key(reinterpret_cast<const uint8_t*>(address));
+            pathfinder_scope.run=++pathfinder_runs;
+        }else if(!pathfinder_foreign++)runtime->log("steps","warn","Pathfinder Run reached with another task class; its draws keep the phase rule");
+    }
+}
+__declspec(noinline) void pathfinder_run(void* task){
+    const auto previous=pathfinder_scope;
+    enter_pathfinder(reinterpret_cast<uintptr_t>(task));
+    __try {original_pathfinder_run(task);}
+    __finally {pathfinder_scope=previous;}
+}
+
 core::LoadRule load_rule;
 bool load_rule_installed=false;
 // Worker thread that runs the one ToonPlan admitted by ordered_run, else 0.
 std::atomic<DWORD> admitted_thread{0};
+// True from the first task drain of the load window until the window closes.
+std::atomic<bool> load_drained{false};
+// The task boundary calls this on the game thread before each drain in the Loading phase.
+void begin_loading_drain(){load_drained.store(true,std::memory_order_release);}
 thread_local core::PhaseStreams phase_streams;
 std::atomic<uint64_t> phase_local_draws{0},phase_shared_draws{0};
 
@@ -110,10 +137,12 @@ core::Selection select_phase(uintptr_t helper,uintptr_t caller,void* source){
     auto& stream=phase_streams.select(epoch,helper,caller_rva,[](void* target,uint64_t seed){original_seed(target,seed);});
     ++phase_local_draws;return {&stream.random,nullptr};
 }
-// During the load window the load rule decides alone: main-thread draws use
-// local streams and the loading threads keep the shared source.
+// During the load window the load rule decides: main-thread draws use local
+// streams and the loading threads keep the shared source. From the first task
+// drain of the window until it closes, worker draws follow the phase rule.
 core::Selection select_load(uintptr_t helper,uintptr_t caller,void* source){
     if(!load_rule_installed||!load_rule.active())return select_phase(helper,caller,source);
+    if(load_rule.drained_worker(GetCurrentThreadId(),load_drained.load(std::memory_order_acquire)))return select_phase(helper,caller,source);
     const auto caller_rva=caller>=image?caller-image:caller;
     auto* stream=load_rule.select(GetCurrentThreadId(),helper,caller_rva,source,reinterpret_cast<void*>(image+0x1c557a0),
         [](void* target,uint64_t seed){original_seed(target,seed);});
@@ -122,6 +151,18 @@ core::Selection select_load(uintptr_t helper,uintptr_t caller,void* source){
 }
 core::Selection select_digital(uintptr_t helper,uintptr_t caller,void* source){
     const auto caller_rva=caller>=image?caller-image:0;
+    if(pathfinder_installed&&pathfinder_scope.active&&armed.load(std::memory_order_acquire)){
+        try{
+            if(read<uintptr_t>(image+0x1650830)!=image+0x1c557a0)
+                throw std::runtime_error("Pathfinder RNG Default object differs");
+        }catch(const std::exception& problem){
+            std::lock_guard lock(failure_mutex);if(failure.empty())failure=problem.what();
+            throw;
+        }
+        return core::select_pathfinder(true,generation.load(std::memory_order_acquire),pathfinder_scope,
+            source,reinterpret_cast<void*>(image+0x1c557a0),pathfinder_local,pathfinder_count,
+            [](void* target,uint64_t seed){original_seed(target,seed);});
+    }
     if(building_widget_installed&&armed.load(std::memory_order_acquire)&&building_widget_scope.matches(helper,caller_rva)){
         try{
             if(read<uintptr_t>(image+0x1650830)!=image+0x1c557a0)
@@ -256,10 +297,15 @@ void install(const Json& config){
         verify(0x288f0,16,"cdad0737793e845c4cfac4b6dfbf1144119d7cd8d3fa915dbb8fe1cd93be6142");
         verify(0x3a4e50,6816,"2c83236299d0f9f98cda64d612d4ddf02d3aab8b8543e25b6744c2628e56cfc5");
         character_jump_installed=true;
+        verify(0x2ca0a0,877,"354984f326b6acc4b9bdbc390bd0010920a81d0923ba43cc7cb4258c40e47816");
+        native_routes->catalog("framework.rng.pathfinder-run",0x2ca0a0,true);
+        native_services->reserve("framework.rng.pathfinder-run");
+        hook(reinterpret_cast<void*>(image+0x2ca0a0),reinterpret_cast<void*>(&pathfinder_run),reinterpret_cast<void**>(&original_pathfinder_run));
+        pathfinder_installed=true;
         // The traced helpers see every Default draw, so the load rule needs them.
         load_rule_installed=true;
     }
-    if(digital_enabled||puppet_installed||scenery_pattern_installed||character_jump_installed||building_widget_installed||load_rule_installed)rng_trace::select_source=&select_digital;
+    if(digital_enabled||puppet_installed||scenery_pattern_installed||character_jump_installed||pathfinder_installed||building_widget_installed||load_rule_installed)rng_trace::select_source=&select_digital;
     installed=true;
 }
 void arm(){
@@ -283,11 +329,13 @@ Json load_rule_rows(){
 void begin_load(){
     if(!load_rule_installed)return;
     if(!armed.load(std::memory_order_acquire))throw std::runtime_error("Load RNG rule requires armed presentation sources");
+    load_drained.store(false,std::memory_order_release);
     load_rule.begin(GetCurrentThreadId());
     runtime->log("steps","info","Load RNG rule active: main-thread Default draws use local streams until the bootstrap hold");
 }
 // Closes the load window and reports which main-thread callers it moved.
 void end_load(){
+    load_drained.store(false,std::memory_order_release);
     if(!load_rule.active())return;
     load_rule.end();
     uint64_t draws=0;for(size_t i=0;i<load_rule.used;++i)draws+=load_rule.streams[i].count.attempted.load();
@@ -309,6 +357,8 @@ void check(){
         throw std::runtime_error("Scenery pattern RNG call has no confirmed completion; no replay");
     if(character_jump_count.attempted.load()!=character_jump_count.completed.load())
         throw std::runtime_error("Character jump RNG call has no confirmed completion; no replay");
+    if(pathfinder_count.attempted.load()!=pathfinder_count.completed.load())
+        throw std::runtime_error("Pathfinder RNG call has no confirmed completion; no replay");
     check_building_widget();
     for(const auto& c:digital_counts)if(c.attempted.load()!=c.completed.load())
         throw std::runtime_error("Digital RNG call has no confirmed completion; no replay");
@@ -331,6 +381,9 @@ Json status(){
     rows.push_back({{"site","sceneryPattern"},{"matched",scenery_pattern_count.matched.load()},
         {"nondefault",scenery_pattern_count.nondefault.load()},{"initialized",scenery_pattern_count.initialized.load()},
         {"attempted",scenery_pattern_count.attempted.load()},{"completed",scenery_pattern_count.completed.load()}});
+    rows.push_back({{"site","pathfinder"},{"matched",pathfinder_count.matched.load()},
+        {"nondefault",pathfinder_count.nondefault.load()},{"initialized",pathfinder_count.initialized.load()},
+        {"attempted",pathfinder_count.attempted.load()},{"completed",pathfinder_count.completed.load()},{"foreign",pathfinder_foreign.load()}});
     rows.push_back({{"site","characterJump"},{"matched",character_jump_count.matched.load()},
         {"nondefault",character_jump_count.nondefault.load()},{"initialized",character_jump_count.initialized.load()},
         {"attempted",character_jump_count.attempted.load()},{"completed",character_jump_count.completed.load()}});
@@ -339,7 +392,7 @@ Json status(){
         {"attempted",building_widget_count.attempted.load()},{"completed",building_widget_count.completed.load()}});
     std::string cause;{std::lock_guard lock(failure_mutex);cause=failure;}
     const Json load={{"installed",load_rule_installed},{"active",load_rule.active()},{"overflow_draws",load_rule.overflow_draws},{"streams",load_rule_rows()}};
-    const Json phase={{"shared_draws",phase_shared_draws.load()},{"local_draws",phase_local_draws.load()},{"admitted_thread",admitted_thread.load()}};
+    const Json phase={{"shared_draws",phase_shared_draws.load()},{"local_draws",phase_local_draws.load()},{"admitted_thread",admitted_thread.load()},{"load_drained",load_drained.load()}};
     return {{"installed",installed},{"load_rule",load},{"phase_rule",phase},{"armed",armed.load()},{"generation",generation.load()},{"error",cause},
         {"digital_enabled",digital_enabled},{"blueprint_puppet_installed",puppet_installed},{"scenery_pattern_installed",scenery_pattern_installed},{"character_jump_installed",character_jump_installed},{"scope","two exact Character jump animation calls; exact Scenery pattern Perlin constructor; exact Blueprint Puppet constructor; two shader constructors; optional three exact camera-direction/transition-spin calls in two functions; phase rule for every other Default draw in a running world or session"},{"sites",rows}};
 }

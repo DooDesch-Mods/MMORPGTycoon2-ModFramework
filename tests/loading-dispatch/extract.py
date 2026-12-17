@@ -13,7 +13,7 @@ ordered = ordered[:ordered.index('void install(')] + '}\n'
 stubs = {
     '#include "determinism_ordered_finish.inc"': ordered,
     '#include "determinism_ordered_run.inc"': '''namespace ordered_run {
-void begin(uintptr_t){} size_t end(uintptr_t){return 0;} bool another_wave(uint64_t,size_t){return false;} void before_unlock(void*,uintptr_t){}
+void begin(uintptr_t,bool=true){} size_t end(uintptr_t){return 0;} bool another_wave(uint64_t,size_t){return false;} void before_unlock(void*,uintptr_t){}
 void cancel(){} Json status(){return nullptr;}
 }''',
     '#include "native_save_completion.inc"': '''namespace save_completion {

@@ -68,6 +68,7 @@ void retain_scope(const mt2::PreparedSaveScope&);
 #include "determinism_task_boundary.inc"
 #include "determinism_bootstrap_boundary.inc"
 #include "native_region_rng.inc"
+#include "native_path_order.inc"
 
 uint32_t building_widget_lookup(uintptr_t entry,uint64_t uid,uintptr_t& object)noexcept{
     __try{object=reinterpret_cast<uintptr_t(*)(uint64_t)>(entry)(uid);return 0;}
@@ -540,7 +541,7 @@ void install(const fs::path& game){
     const Json config={{"defer_loading_plans",true},{"task_barrier",true},{"bootstrap_boundary",true},{"presentation_rng",true},{"digital_rng",true},{"rng_trace",true}};
     presentation_rng::building_widget_owner=&building_widget_owner;
     loading_dispatch::install(config);task_boundary::install(config);bootstrap_boundary::install(config);presentation_rng::install(config);rng_trace::install(config);
-    trace::install();region_rng_load::install();
+    trace::install();region_rng_load::install();path_order::install();
     verify_exit_bodies();
     presentation_rng::verify(0x5d23e0,1568,"756d4c93e9f2df8c7d0e662f656496956fbe2c5f1c58624fb08c1971f63f2523");
     presentation_rng::verify(0x5f2470,1536,"a394eeaaae14b612ed39baa06b28f2fc3ff477e060d2dd70d4b10db482fed591");
