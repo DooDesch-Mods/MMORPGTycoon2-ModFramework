@@ -75,6 +75,7 @@ catalog.catalog("mp.control.character-set-target.39e950",0x3a3450,false);
 catalog.catalog("mp.interventions.character-on-spawn.39f920",0x3a4420,false);
 catalog.catalog("mp.interventions.character-command.39f9f0",0x3a44f0,false);
 catalog.catalog("mp.character-adjust-attribute.39fb80",0x3a4680,false);
+catalog.catalog("character.update.3a4e50",0x3a4e50,false);
 catalog.catalog("mp.toon-attribute-cadence-gate.3a0942",0x3a5442,false);
 catalog.catalog("mp.toon-visual-equip.3a1df0",0x3a68f0,false);
 catalog.catalog("mp.management-gm-entity-update.3ad520",0x3b2020,false);

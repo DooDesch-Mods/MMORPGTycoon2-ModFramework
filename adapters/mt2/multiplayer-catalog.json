@@ -902,6 +902,31 @@
       ]
     },
     {
+      "name": "character.update.3a4e50",
+      "rva": 3821136,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Character update entry for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original mmoCharacter::Update(float) entry; the owner calls the original exactly once."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 8,
+        "bytes": "4155415455575653",
+        "sha256": "c1cdc58c8a90427653a5828e121c5dde444cfc6b1515497e51f39f595598c7a8",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb",
+        "resume_rva": 3821144
+      },
+      "body_guard": {
+        "rva": 3821136,
+        "length": 6816,
+        "sha256": "2c83236299d0f9f98cda64d612d4ddf02d3aab8b8543e25b6744c2628e56cfc5"
+      }
+    },
+    {
       "name": "mp.toon-attribute-cadence-gate.3a0942",
       "rva": 3822658,
       "shared": false,

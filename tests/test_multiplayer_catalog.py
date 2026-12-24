@@ -96,6 +96,15 @@ class MultiplayerCatalogTests(unittest.TestCase):
         self.assertEqual(row['body_guard']['length'], 6816)
         self.assertEqual(row['body_guard']['sha256'], '2c83236299d0f9f98cda64d612d4ddf02d3aab8b8543e25b6744c2628e56cfc5')
 
+    def test_character_update_is_an_exclusive_entry_around_the_cadence_gate(self):
+        matches = [row for row in self.targets if row['rva'] == 0x3a4e50]
+        self.assertEqual(len(matches), 1)
+        row = matches[0]
+        self.assertEqual(row['name'], 'character.update.3a4e50')
+        self.assertIs(row['shared'], False)
+        gate = next(row for row in self.targets if row['rva'] == 0x3a5442)
+        self.assertEqual(row['body_guard'], gate['body_guard'])
+        self.assertEqual(row['code_guard']['resume_rva'], row['rva'] + row['code_guard']['length'])
     def test_gm_window_command_is_an_exclusive_pinned_entry(self):
         matches = [row for row in self.targets if row['rva'] == 0x6f1a10]
         self.assertEqual(len(matches), 1)
