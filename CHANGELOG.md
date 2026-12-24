@@ -2,6 +2,26 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.8.4
+
+Runtime 0.8.4 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
+
+### Fixed
+
+- Changed shaders and other game files now reach the game at every start. The game reads its data on a second thread, and that thread could be faster than the mods. It then kept its own version, for example of the building shader `tint_f.glsl`. With several mods this happened more often. The thread now waits until the mods are loaded.
+- Changes to `shade_h.glsl` and `shadow_h.glsl` now work. Before, the game always read these two files too early.
+
+### Added
+
+- The log names every changed file that the game still opened before the mods.
+- For mod authors: create an empty file `diagnostics/trace-files` in the Framework profile. The next start then writes `diagnostics/files.txt` with every file the game opens, the time, the thread and the archive it came from.
+
+The locked file protection of 0.8.3 is now checked in the running game: a changed value arrived while another program held the file.
+
+### Known issues
+
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Versions 0.7.4 to 0.8.3 have the same problem. A fix is being tested.
+
 ## 0.8.3
 
 Runtime 0.8.3 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
@@ -13,7 +33,7 @@ Runtime 0.8.3 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unc
 - In co-op, players no longer match when one of them runs without a changed file.
 - A copy in `cache/data` that cannot be written no longer stops all data changes. Unchanged copies are not written again.
 
-Automated tests cover these changes. They have not been checked in the running game yet.
+These changes protect against locks by other programs. The game could still use its own shaders at some starts, see 0.8.4.
 
 ### Known issues
 
