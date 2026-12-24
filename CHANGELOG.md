@@ -19,6 +19,10 @@ Runtime 0.8.0 is for game build 26719430. It adds Lua API 1.5.0. Native ABI 1 is
 - `shared_sha256` from `mt2.data.changes` now also covers scenery added with `mt2.content.register`. The name and the material of an object do not count.
 - Because of that, a scenery mod keeps you from joining players who do not have it, starting with the next Multiplayer version. This also applies to mods with `"multiplayer": "singleplayer"`, because their objects stay in the catalog of the game. Install the mod on every PC, or disable it and restart the game.
 
+### Known issues
+
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Version 0.7.4 has the same problem. A fix is being tested.
+
 ## 0.7.4
 
 Runtime 0.7.4 is for game build 26719430. Lua API 1.4.0 and native ABI 1 are unchanged. Existing mods keep working. Update before you save a world without one of its mods.
