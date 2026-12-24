@@ -16,6 +16,7 @@ struct MembershipFixture:Fixture {
     std::string busy;bool reject_native=false;
     uint8_t native_mask=0,proof_mask=0;int changes=0;
     MembershipFixture(uint8_t mask,uint32_t slot){
+        role=slot==1?MT2FW_MT2_SESSION_HOST:MT2FW_MT2_SESSION_CLIENT;
         spec.frozen_peer_mask=native_mask=proof_mask=mask;
         spec.service=[](void* p,const auto*){auto& f=*static_cast<MembershipFixture*>(static_cast<Fixture*>(p));if(f.step_action)f.step_action();return MT2FW_MT2_OK;};
         NativeStepAdapter::Driver driver;
