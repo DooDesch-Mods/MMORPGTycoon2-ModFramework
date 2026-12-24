@@ -15,5 +15,6 @@ std::string pending(){
         mt2::PreparedSaveScope::current||mt2::BlockingSaveScope::current)return "A native Save is not finished yet";
     return {};
 }
-void retain(uint8_t mask){driver->retain_members(mask);}
+// The held bootstrap names the members too, and every later proof is compared with it.
+void retain(uint8_t mask){driver->retain_members(mask);bootstrap.identity.peer_mask=mask;}
 }
