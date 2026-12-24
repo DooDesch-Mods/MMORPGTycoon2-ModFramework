@@ -233,7 +233,8 @@ void take_early_files(const fs::path& game){
         if(!file_trace::on)runtime->log("framework","warn","diagnostics/files.txt cannot be written");
     }
     std::set<std::string> changed,early;
-    for(const auto& row:runtime->data->report().at("files"))changed.insert(row.at("path").get<std::string>());
+    const auto report=runtime->data->report();
+    for(const auto& row:report.at("files"))changed.insert(row.at("path").get<std::string>());
     struct Context{std::set<std::string>* changed;std::set<std::string>* early;}context{&changed,&early};
     take([](void* user,const char* path,uint32_t thread,uint64_t milliseconds){
         auto& context=*static_cast<Context*>(user);
