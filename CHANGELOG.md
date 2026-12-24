@@ -2,6 +2,14 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.7.4
+
+Runtime 0.7.4 is for game build 26719430. Lua API 1.4.0 and native ABI 1 are unchanged. Existing mods keep working. Update before you save a world without one of its mods.
+
+### Fixed
+
+- Saving a world no longer deletes the world data of mods that are not running. Until now, the data a mod had stored in the world was missing from every save made while the mod was disabled, removed, stopped by an error or not allowed in co-op. The data now stays in the save and is back when the mod runs again. The log names the mods whose data was kept. Data that an older version already dropped is only in saves made before that.
+
 ## 0.7.3
 
 Runtime 0.7.3 is for game build 26719430. Lua API 1.4.0 and native ABI 1 are unchanged. Existing mods keep working.
