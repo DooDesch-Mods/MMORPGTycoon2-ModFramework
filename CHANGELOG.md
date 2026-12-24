@@ -2,6 +2,20 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.8.1
+
+Runtime 0.8.1 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working and get the new look without a change.
+
+### Changed
+
+- Windows, overlays and messages of mods now use the font and the colours of the game. The Framework reads the font from your game files. If that fails, it uses a Windows font and writes the reason to the log.
+- Messages from `mt2.ui.notify` fade in at the bottom of the screen, above the tool bars. They no longer cover windows at the top.
+- New mod windows open below the status panel of the game, not on top of it.
+
+### Known issues
+
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Versions 0.7.4 and 0.8.0 have the same problem. A fix is being tested.
+
 ## 0.8.0
 
 Runtime 0.8.0 is for game build 26719430. It adds Lua API 1.5.0. Native ABI 1 is unchanged. Existing mods keep working.
@@ -18,6 +32,10 @@ Runtime 0.8.0 is for game build 26719430. It adds Lua API 1.5.0. Native ABI 1 is
 
 - `shared_sha256` from `mt2.data.changes` now also covers scenery added with `mt2.content.register`. The name and the material of an object do not count.
 - Because of that, a scenery mod keeps you from joining players who do not have it, starting with the next Multiplayer version. This also applies to mods with `"multiplayer": "singleplayer"`, because their objects stay in the catalog of the game. Install the mod on every PC, or disable it and restart the game.
+
+### Known issues
+
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Version 0.7.4 has the same problem. A fix is being tested.
 
 ## 0.7.4
 

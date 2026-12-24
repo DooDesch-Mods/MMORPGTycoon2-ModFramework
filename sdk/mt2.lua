@@ -1532,7 +1532,7 @@
 ---@field rows fun(place:'npc.quests'|'zone.general', rows?:table<string, MT2WindowRowState>):MT2WindowRowsResult Update your rows in a window of the game and read clicks.
 ---@field document fun(document:MT2Document):MT2DocumentResult Show a resizable window with columns, lists, text inputs and buttons that lay themselves out.
 ---@field overlay fun(anchor:'top_left'|'top'|'top_right'|'left'|'center'|'right'|'bottom_left'|'bottom'|'bottom_right', draw:fun()):integer Show information on the screen without a window; the mouse passes through.
----@field notify fun(text:string, seconds?:number):boolean Show a short message at the top of the screen.
+---@field notify fun(text:string, seconds?:number):boolean Show a short message near the bottom of the screen for a few seconds.
 ---@field alert fun(title:string, text:string, style?:'info'|'warning'):boolean Add a notice to the game's own list of alerts, where it stays until the player dismisses it.
 ---@field heading fun(text:string):boolean Start a section with a heading.
 ---@field separator fun():boolean Draw a line between widgets.

@@ -17,6 +17,7 @@
 #include "game_log.h"
 #include "adapter.h"
 #include "game_files.h"
+#include "game_look.h"
 #include "ui_widgets.h"
 #include "desktop_ui.h"
 #include "world_markers.h"
@@ -880,10 +881,13 @@ bool swap(SDL_Window* target) {
     try {
         if(runtime&&running) {
             if(!ui_ready) {
-                window=target;ImGui::CreateContext();ImGui::GetIO().IniFilename=nullptr;ImGui::StyleColorsDark();
+                window=target;ImGui::CreateContext();ImGui::GetIO().IniFilename=nullptr;ImGui::StyleColorsDark();mt2::look::apply_style();
                 // Native game UI owns the cursor. The ImGui management menu sets visibility explicitly.
                 ImGui::GetIO().ConfigFlags|=ImGuiConfigFlags_NoMouseCursorChange;
-                document_ui::initialize();
+                mt2::look::Fonts fonts;
+                try { fonts=mt2::look::load_fonts(mt2::read_game_file); }
+                catch(const std::exception& error) { runtime->log("framework","warn",std::string("Mod windows use a Windows font, the font of the game is unavailable: ")+error.what()); }
+                document_ui::initialize(fonts.body,fonts.heading);
                 if(!ImGui_ImplSDL3_InitForOpenGL(window,SDL_GL_GetCurrentContext())||!ImGui_ImplOpenGL3_Init("#version 150"))throw std::runtime_error("Framework UI backend initialization failed");
                 bind_framebuffer=reinterpret_cast<BindFramebuffer>(SDL_GL_GetProcAddress("glBindFramebuffer"));
                 if(!bind_framebuffer)throw std::runtime_error("Framework framebuffer entrypoint unavailable");

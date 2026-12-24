@@ -9,7 +9,8 @@
 namespace mt2fw::mt2::widgets {
 namespace {
 using Clock = std::chrono::steady_clock;
-struct Notice { std::string text; Clock::time_point until; };
+struct Notice { std::string text; Clock::time_point since, until; uint64_t number; };
+uint64_t notice_count = 0;
 std::deque<Notice> notices;
 
 std::string text(const Json& args, const char* key, size_t limit = 8192) {
@@ -68,7 +69,7 @@ bool begin(const std::string& mod, const Json& args, size_t index, bool ignore_i
     const auto id = title + "###" + mod + ":" + title;
     if (args.contains("anchor") && !args["anchor"].is_null()) {
         place(anchor_pivot(args["anchor"].get<std::string>()));
-        ImGui::SetNextWindowBgAlpha(.6f);
+        ImGui::SetNextWindowBgAlpha(.8f);
         return ImGui::Begin(id.c_str(), nullptr, passive);
     }
     const auto size = [&](const char* key, float fallback) {
@@ -76,8 +77,9 @@ bool begin(const std::string& mod, const Json& args, size_t index, bool ignore_i
     };
     const auto display = ImGui::GetIO().DisplaySize;
     const int columns = (std::max)(1, int((display.x - 40) / 400));
-    ImGui::SetNextWindowPos(ImVec2(24 + float(index % columns) * 400, 64 + float(index / columns) * 210), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(size("width", 376), size("height", 180)), ImGuiCond_FirstUseEver);
+    // Below the status panel of the game in the upper left corner.
+    ImGui::SetNextWindowPos(ImVec2(24 + float(index % columns) * 400, 228 + float(index / columns) * 290), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(size("width", 376), size("height", 260)), ImGuiCond_FirstUseEver);
     return ImGui::Begin(id.c_str(), nullptr, ignore_input ? ImGuiWindowFlags_NoInputs : ImGuiWindowFlags_None);
 }
 
@@ -138,18 +140,36 @@ Json notify(const Json& args) {
     const auto message = text(args, "text", 512);
     const auto seconds = std::clamp(number(args, "seconds"), 1.f, 60.f);
     if (notices.size() >= 6) notices.pop_front();
-    notices.push_back({message, Clock::now() + std::chrono::milliseconds(int(seconds * 1000))});
+    const auto now = Clock::now();
+    notices.push_back({message, now, now + std::chrono::milliseconds(int(seconds * 1000)), ++notice_count});
     return true;
 }
 
 void draw_notices() {
-    std::erase_if(notices, [now = Clock::now()](const Notice& notice) { return notice.until <= now; });
-    float offset = 0;
-    for (size_t i = 0; i < notices.size(); ++i) {
-        place(anchor_pivot("top"), offset);
-        if (ImGui::Begin(("##mt2fw-notice-" + std::to_string(i)).c_str(), nullptr, passive)) ImGui::TextUnformatted(notices[i].text.c_str());
-        offset += ImGui::GetWindowSize().y + 6;
+    const auto now = Clock::now();
+    std::erase_if(notices, [now](const Notice& notice) { return notice.until <= now; });
+    const auto seconds = [](Clock::duration time) { return std::chrono::duration<float>(time).count(); };
+    // The newest message stands at the bottom, above the tool bars of the game. Its windows open further up.
+    constexpr float bars = 176, gap = 8, text_width = 460, accent = 4;
+    const auto display = ImGui::GetIO().DisplaySize;
+    float bottom = display.y - bars;
+    for (auto notice = notices.rbegin(); notice != notices.rend(); ++notice) {
+        const float age = std::clamp(seconds(now - notice->since) / .22f, 0.f, 1.f), left = std::clamp(seconds(notice->until - now) / .4f, 0.f, 1.f);
+        const float entered = 1 - (1 - age) * (1 - age);
+        ImGui::SetNextWindowPos({display.x / 2, bottom + 18 * (1 - entered)}, ImGuiCond_Always, {.5f, 1});
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * entered * left);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18, 10));
+        if (ImGui::Begin(("##mt2fw-notice-" + std::to_string(notice->number)).c_str(), nullptr, passive)) {
+            const auto corner = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+            ImGui::GetWindowDrawList()->AddRectFilled({corner.x + 2, corner.y + 2}, {corner.x + 2 + accent, corner.y + size.y - 2},
+                ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + text_width);
+            ImGui::TextUnformatted(notice->text.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        bottom -= (ImGui::GetWindowSize().y + gap) * entered;
         ImGui::End();
+        ImGui::PopStyleVar(2);
     }
 }
 }
