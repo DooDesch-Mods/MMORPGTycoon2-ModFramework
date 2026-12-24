@@ -613,14 +613,14 @@ void configure(Runtime& owner, const fs::path& root, Details open_details, std::
     image = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
 }
 // Two kinds of alert carry a free message in the game. The kind sets the icon, the colour and the sound.
-constexpr int32_t alert_info = 0, alert_success = 9;
+constexpr int32_t alert_info = 0, alert_warning = 9;
 using AlertTitle = void*(*)(void*, void*);
 AlertTitle original_alert_title = nullptr;
 // The game has a fixed title for each kind. The name of an alert is empty for these two kinds in the
 // game itself, so it holds the title of a mod and is saved with the world.
 void* alert_title(void* output, void* alert) {
     int32_t kind = -1; const char* name = nullptr; size_t size = 0;
-    if (read(alert, 0x18, kind) && (kind == alert_info || kind == alert_success) && read(alert, 0x88, name) && read(alert, 0x90, size) && size) {
+    if (read(alert, 0x18, kind) && (kind == alert_info || kind == alert_warning) && read(alert, 0x88, name) && read(alert, 0x90, size) && size) {
         reinterpret_cast<void(*)(void*, const char*)>(image + 0xa21c10)(output, name);
         return output;
     }
@@ -646,13 +646,13 @@ Json alert(const Json& args) {
     require(!title.empty() && title.size() <= 64 && !text.empty() && text.size() <= 1024, "An alert needs a title of 1 to 64 bytes and a text of 1 to 1024 bytes");
     // The game looks up text in braces in its language files.
     require((title + text).find_first_of(std::string("{}\0", 3)) == std::string::npos, "Alert texts cannot contain braces");
-    require(style == "info" || style == "success", "Alert style must be info or success");
+    require(style == "info" || style == "warning", "Alert style must be info or warning");
     void* list = nullptr; void* manager = nullptr;
     require(mode_index == 3 && mode && read(reinterpret_cast<void*>(image), 0x13eb270, list) && list &&
         read(reinterpret_cast<void*>(image), 0x13eb390, manager) && manager, "Alerts need a loaded world");
     require(thread == GetCurrentThreadId(), "Alerts are outside the game thread");
     void* created = nullptr;
-    check(create_alert(style == "info" ? alert_info : alert_success, text.c_str(), &created), "Alert creation");
+    check(create_alert(style == "info" ? alert_info : alert_warning, text.c_str(), &created), "Alert creation");
     require(created != nullptr, "The game created no alert");
     check(string_call(0x11cb680, static_cast<unsigned char*>(created) + 0x88, title.c_str()), "Alert title");
     check(show_alert(created), "Alert display");

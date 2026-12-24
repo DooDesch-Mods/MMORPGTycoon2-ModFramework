@@ -14,7 +14,7 @@ mt2.ui.window("Widgets", function()
     if mt2.ui.button("Announce") then mt2.ui.notify(name .. " is recruiting") end
     mt2.ui.same_line()
     if mt2.ui.button("Alert") and mt2.world.status().loaded then
-        mt2.ui.alert(name, "The guild has room for 6 more members.", "success")
+        mt2.ui.alert(name, "The guild has room for 6 more members.")
     end
     mt2.ui.same_line()
     overlay = mt2.ui.checkbox("Overlay", overlay)

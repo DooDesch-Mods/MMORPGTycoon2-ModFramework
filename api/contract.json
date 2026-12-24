@@ -2856,8 +2856,8 @@
         },
         {
           "name": "style",
-          "type": "'info'|'success'",
-          "description": "Icon, colour and sound of the game to use.",
+          "type": "'info'|'warning'",
+          "description": "\"info\" is green with an i, \"warning\" is yellow with a warning sign.",
           "optional": true,
           "default": "info"
         }
@@ -2871,7 +2871,7 @@
       "minimum_framework_version": "0.8.0",
       "stability": "experimental",
       "thread": "Game thread callbacks.",
-      "lifecycle": "While a world is loaded; it does not work at the top of main.lua or in start.",
+      "lifecycle": "While a world is loaded; it does not work at the top of main.lua or in start. The game hides the list during its tutorial.",
       "side_effects": "The game plays its alert sound. Use mt2.ui.notify for a short message that disappears.",
       "reload": "Alerts stay after a reload.",
       "persistence": "The game can save open alerts with the world.",
