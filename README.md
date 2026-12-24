@@ -10,7 +10,7 @@ The mod loader and modding interface for **MMORPG Tycoon 2**. What BepInEx and M
 
 **[I want to play with mods](#install)** | **[I want to make a mod](#make-your-own-mod)**
 
-Runtime **0.8.1** is for game build **26719430**. Multiplayer **0.1.0-beta.39** needs Runtime **0.6.7** or later.
+Runtime **0.8.1** is for game build **26719430**. Multiplayer needs Runtime **0.6.7** or later.
 
 ## Install
 
