@@ -135,7 +135,7 @@ class Helper:
         self.label(create, 'identifier').pack(anchor='w')
         ttk.Entry(create, textvariable=self.identifier).pack(fill='x', pady=(4, 18))
         self.label(create, 'template').pack(anchor='w')
-        ttk.Combobox(create, textvariable=self.template, values=('Hello MT2', 'World Inspector', 'Scenery Pack', 'C++ Plugin'), state='readonly',width=28).pack(anchor='w', pady=(4, 18))
+        ttk.Combobox(create, textvariable=self.template, values=tuple(packages.TEMPLATES.values()), state='readonly',width=28).pack(anchor='w', pady=(4, 18))
         self.button(create, 'new', self.create_mod).pack(anchor='w', pady=6)
         self.button(create, 'check', self.check_mod).pack(anchor='w', pady=6)
         self.button(create, 'pack', self.pack_mod).pack(anchor='w', pady=6)
@@ -208,7 +208,7 @@ class Helper:
         parent = filedialog.askdirectory(parent=self.root)
         if parent:
             identifier = self.identifier.get()
-            template = {'Hello MT2':'hello','World Inspector':'inspector','Scenery Pack':'scenery','C++ Plugin':'native'}[self.template.get()]
+            template = next(key for key, name in packages.TEMPLATES.items() if name == self.template.get())
             self.run(lambda: packages.new_mod(Path(parent) / identifier, identifier, template))
 
     def check_mod(self):

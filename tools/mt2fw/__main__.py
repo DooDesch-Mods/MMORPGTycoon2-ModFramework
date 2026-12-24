@@ -12,7 +12,7 @@ def build_parser():
     create = commands.add_parser('new')
     create.add_argument('id')
     create.add_argument('directory', type=Path)
-    create.add_argument('--template', choices=['hello', 'inspector', 'scenery', 'native'], default='hello')
+    create.add_argument('--template', choices=list(packages.TEMPLATES), default='hello')
     check = commands.add_parser('check')
     check.add_argument('directory', type=Path)
     pack = commands.add_parser('pack')

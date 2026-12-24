@@ -1,5 +1,6 @@
 // Runs real Lua registrations against a controlled host; it does not certify native game effects.
 #include "mt2fw/core.h"
+#include "data_files.h"
 #include <iostream>
 #include <chrono>
 using namespace mt2fw;
@@ -37,15 +38,22 @@ int main(int argc,char** argv) {
             if(op=="content.register")return {{"registered",args.at("definitions").size()}};
             if(op=="actions.status")return {{"id",args.at("id")},{"status","confirmed"},{"cause",""},{"object",object}};
             if(op.starts_with("actions."))return {{"id","fixture-"+std::to_string(++action)},{"status","accepted"}};
-            if(op=="ui.begin"||op=="ui.end"||op=="ui.text")return true;
-            if(op=="ui.button")return false;
-            if(op=="ui.number"||op=="ui.checkbox")return args.at("value");
+            if(op=="ui.button"||op=="input.down")return false;
+            for(const char* echo:{"ui.number","ui.checkbox","ui.input","ui.choice","ui.color"})if(op==echo)return args.at("value");
+            for(const char* passive:{"ui.begin","ui.end","ui.text","ui.heading","ui.separator","ui.same_line","ui.tooltip","ui.progress","ui.table","ui.notify"})if(op==passive)return true;
             if(op=="ui.app")return {{"open_requested",true},{"desktop",{{"requested",false},{"registered",false},{"visible",nullptr},{"visibility_known",false},{"error",""}}}};
             if(op=="ui.native")return {{"ready",true},{"open",args.at("open")},{"visible",true},{"visibility_known",true},{"suspended",false},{"clicked",Json::array()},{"values",Json::object()}};
             if(op=="ui.document")return {{"open",true},{"clicked",Json::array()},{"values",Json::object()}};
             throw std::runtime_error("Fixture has no operation: "+op);
         });
         runtime.set_patch_authority([](const std::string&, std::string&) { return true; });
+        runtime.data->source=[](const std::string& path)->std::optional<std::string> {
+            if(path=="buildings/definitions/Inn.def")return "mmoBuildingDefinition\n{\n\tname \"Inn\";\n\tmaxResidents 1000;\n}\n";
+            if(path=="network_node_definitions.def")return "mmoNetworkNodeDefinition\n{\n\tname \"Wan\";\n\tcapacity 20;\n\treach 500.0;\n}\n";
+            return std::nullopt;
+        };
+        runtime.data->source_list=[](const std::string&){return std::vector<std::string>{"buildings/","network_node_definitions.def"};};
+        runtime.data->mount=[](const std::vector<fs::path>&){};
         runtime.load();runtime.world_ready("Documentation fixture");runtime.emit("update",{{"dt",0.016},{"epoch",1}});
         runtime.rendering=true;runtime.emit("render");runtime.rendering=false;
         // App examples open through their launcher before taking a bounded update snapshot.

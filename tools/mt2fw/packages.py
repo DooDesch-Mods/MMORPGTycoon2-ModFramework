@@ -15,9 +15,11 @@ import zipfile
 
 ID = re.compile(r'[a-z][a-z0-9]*(?:\.[a-z0-9][a-z0-9_-]*)+')
 VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?')
-CAPABILITIES = {'ui', 'input', 'world.read', 'objects.read', 'objects.write', 'camera', 'time.write', 'content'}
+CAPABILITIES = {'ui', 'input', 'world.read', 'objects.read', 'objects.write', 'camera', 'time.write', 'content', 'data'}
 RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
 FRAMEWORK = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[2]))
+API_VERSION = json.loads((FRAMEWORK / 'api' / 'contract.json').read_text(encoding='utf-8'))['api_version']
+TEMPLATES = {'hello': 'Hello MT2', 'tweak': 'Game Tweak', 'inspector': 'World Inspector', 'scenery': 'Scenery Pack', 'native': 'C++ Plugin'}
 MAX_FILES = 4096
 MAX_BYTES = 512 * 1024 * 1024
 
@@ -114,7 +116,7 @@ def validate_manifest(data: dict) -> dict:
         raise PackageError('Mod ID must be lowercase and namespaced, for example author.my_mod')
     version(data['version'])
     api = version(data['api_version'])
-    if api[0] != 1 or api > version('1.3.0'):
+    if api[0] != 1 or api > version(API_VERSION):
         raise PackageError('Mod requires an unsupported API version')
     if data['type'] not in ('lua', 'native', 'content'):
         raise PackageError('Mod type must be lua, native or content')
@@ -250,7 +252,7 @@ def new_mod(destination: Path, identifier: str, template: str = 'hello') -> dict
         raise PackageError('Use a lowercase namespaced ID, for example author.my_mod')
     if destination.exists():
         raise PackageError(f'Destination already exists: {destination}')
-    if template not in ('hello', 'inspector', 'scenery', 'native'):
+    if template not in TEMPLATES:
         raise PackageError(f'Unknown template: {template}')
     source = FRAMEWORK / 'templates' / template
     if template == 'scenery':

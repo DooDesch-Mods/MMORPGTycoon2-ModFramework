@@ -37,7 +37,7 @@ def main():
         raise RuntimeError('Tick phase export is missing from the adapter')
     if '#define MT2FW_MT2_PATCHES_VERSION '+str(patch_contract['version'])+'u' not in native_patch_header:
         raise RuntimeError('Native patch protocol version differs from its machine contract')
-    bridge=(ROOT/'src/core/lua_mod.cpp').read_text(encoding='utf-8')
+    bridge=(ROOT/'src/core/lua/api.lua').read_text(encoding='utf-8')
     generated=(ROOT/'src/core/gameplay_lua.inc').read_text(encoding='utf-8')
     bridge+=''.join(re.findall(r'R"MT2gameplay\((.*?)\)MT2gameplay"',generated,re.S))
     host_names=set(re.findall(r"call\('([^']+)'",bridge))
@@ -48,6 +48,8 @@ def main():
     if not event_block:raise RuntimeError('Runtime event declaration format changed; update checker')
     actual_events=set(re.findall(r'"([^"]+)"',event_block[1]))
     if actual_events!={e['name'] for e in contract['events']}:raise RuntimeError('Runtime event names differ from contract')
+    capability_block=re.search(r'allowed_capabilities = \{([^}]+)\}',runtime)
+    if not capability_block or set(re.findall(r'"([^"]+)"',capability_block[1]))!=set(contract['capabilities']):raise RuntimeError('Runtime capabilities differ from contract')
     if packages.CAPABILITIES!=set(contract['capabilities']):raise RuntimeError('Package capabilities differ from contract')
     probe=evidence/'probe';probe.mkdir();(probe/'main.lua').write_text("for group, values in pairs(mt2) do for name, value in pairs(values) do if type(value) == 'function' then mt2.log.info('@export '..group..'.'..name) end end end\n",encoding='utf-8')
     packages.atomic_json(probe/'mod.json',{'id':'docs.exports','name':'Export probe','version':'1.0.0','api_version':'1.0.0','type':'lua','entry':'main.lua','capabilities':[],'multiplayer':'singleplayer'})

@@ -2,7 +2,7 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/modframework](https://support.doodesch.de/modframework).
 
-Included in [Framework 0.6.7](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.6.7). New gameplay tools are experimental. World-changing Lua gameplay operations currently run in singleplayer.
+Included in [Framework 0.7.0](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.7.0). New gameplay tools are experimental. World-changing Lua gameplay operations currently run in singleplayer.
 
 ## Available now: Start creating
 
@@ -26,11 +26,13 @@ Priorities can change. No release dates are promised.
 
 ## Feature coverage
 
-| Feature | 0.6.7 | What is covered |
+| Feature | 0.7.0 | What is covered |
 | --- | --- | --- |
 | Lua mods and reload | ✅ Available | Use a text editor; reload scripts without restarting. A rejected replacement keeps the previous mod running. [Start here](quickstart.md). |
 | Native C++ plugins | ✅ Available | Build with the native SDK. Plugin updates require a game restart. [SDK guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/native.html). |
 | In-game mod apps | ✅ Available | Open Lua and native mods through the central Mods window, with optional game-desktop icons. Lua apps can use native windows, PNGs and document layouts. [Lua app guide](recipes/lua-apps.md). |
+| Game data changes | ✅ Available | Change prices, limits, texts, icons and models from Lua. Several mods can edit the same game file. Changes need a game restart. [Example](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/examples/data/main.lua). |
+| Mods that work together | ✅ Available | Call functions of other mods, send events, add console commands and test Lua code in the game. [Example](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/examples/mods/main.lua). |
 | Static GLB scenery | ✅ Available | Import static models and textures into the scenery catalog. Keep required packs installed for your saves. [Scenery guide](guides/scenery.md). |
 | Camera, objects and world actions | ✅ Available | Use the documented camera, time, object and checked world-operation APIs. [API reference](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/index.html). |
 | Character design | ◇ Experimental | Create character definitions and variants; edit stats, appearance, weapons and abilities from Lua. [Gameplay guide](experimental/gameplay.md). |
@@ -49,9 +51,9 @@ Priorities can change. No release dates are promised.
 
 Each listed feature area counts once. The categories have equal weight. Partial and experimental areas do not count as fully available.
 
-- Available: 7/16 (43.8%)
-- Experimental: 7/16 (43.8%)
-- Partial: 1/16 (6.2%)
-- Planned: 1/16 (6.2%)
+- Available: 9/18 (50.0%)
+- Experimental: 7/18 (38.9%)
+- Partial: 1/18 (5.6%)
+- Planned: 1/18 (5.6%)
 
 This measures the listed feature areas, not overall project completion or stability. The denominator changes when the inventory changes.

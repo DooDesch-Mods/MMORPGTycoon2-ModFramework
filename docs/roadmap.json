@@ -58,6 +58,18 @@
       "scope": "Open Lua and native mods through the central Mods window, with optional game-desktop icons. Lua apps can use native windows, PNGs and document layouts. [Lua app guide](docs/recipes/lua-apps.md)."
     },
     {
+      "name": "Game data changes",
+      "short_name": "Game data",
+      "status": "available",
+      "scope": "Change prices, limits, texts, icons and models from Lua. Several mods can edit the same game file. Changes need a game restart. [Example](examples/data/main.lua)."
+    },
+    {
+      "name": "Mods that work together",
+      "short_name": "Mod to mod",
+      "status": "available",
+      "scope": "Call functions of other mods, send events, add console commands and test Lua code in the game. [Example](examples/mods/main.lua)."
+    },
+    {
       "name": "Static GLB scenery",
       "short_name": "GLB scenery",
       "status": "available",

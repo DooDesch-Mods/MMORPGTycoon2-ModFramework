@@ -1,0 +1,12 @@
+{
+  "id": "example.data",
+  "name": "Bigger Inns and Networks",
+  "version": "1.0.0",
+  "api_version": "1.4.0",
+  "type": "lua",
+  "entry": "main.lua",
+  "capabilities": [
+    "data"
+  ],
+  "multiplayer": "shared"
+}
