@@ -144,5 +144,19 @@ class MultiplayerCatalogTests(unittest.TestCase):
             self.assertEqual(row['body_guard'], {'rva': rva, 'length': length, 'sha256': sha})
             self.assertEqual(row['code_guard']['resume_rva'], rva + row['code_guard']['length'])
 
+    def test_travel_routes_have_three_exclusive_pinned_commits(self):
+        # Flight, teleporter and vehicle tools each commit their route in one own function.
+        for rva, kind, sha in [
+                (0x5baa20, 'flight', 'faa7ca1748e9b91576306dad222c20592933434cd2b0b019165a7d2eaaef1f9d'),
+                (0x5e46d0, 'teleporter', '6bdfe95c0ac3a731397ca2f28fb90a4aa3829c67446fd43566661e901e82a914'),
+                (0x5ee250, 'vehicle', 'eed666678c8eb06ec98ee56091f70742cb2a4ded2b9e0379c964954550ab86d7')]:
+            rows = [row for row in self.targets if row['rva'] == rva]
+            self.assertEqual(len(rows), 1)
+            row = rows[0]
+            self.assertEqual(row['name'], f'mp.travel-route-capture.{kind}.{rva:x}')
+            self.assertIs(row['shared'], False)
+            self.assertEqual(row['body_guard'], {'rva': rva, 'length': 512, 'sha256': sha})
+            self.assertEqual(row['code_guard']['resume_rva'], rva + row['code_guard']['length'])
+
 if __name__ == '__main__':
     unittest.main()
