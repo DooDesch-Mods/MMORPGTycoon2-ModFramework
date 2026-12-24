@@ -68,6 +68,28 @@ int main(){
         sandbox.world_leave();sandbox.check_save("save-b");sandbox.world_ready("one");
         CHECK(sandbox.plugins()[0]->world_data["value"]==2);++checks;
         CHECK(sandbox.multiplayer_conflicts(Json::array()).empty());++checks;
+        // World data survives saves while its mod is disabled, removed, broken or not allowed in co-op.
+        auto keep=root/"keep";
+        const std::string counter="mt2.events.on('world_ready',function() mt2.storage.set('count',mt2.storage.get('count',0,'world')+1,'world') end)";
+        for(const char* id:{"test.crash","test.gone","test.off","test.solo","test.stays"})mod(keep,id,counter);
+        auto solo=manifest("test.solo");solo["multiplayer"]="singleplayer";mod(keep,"test.solo",counter,solo);
+        {Runtime first(keep);first.load();first.world_ready("kept");first.saved("keep-1");first.set_enabled("test.off",false);
+            CHECK(!first.reload("test.missing"));++checks;}
+        fs::remove_all(keep/"mods/test.gone");
+        write(keep/"mods/test.crash/main.lua","error('broken at startup')");
+        const auto count=[&](Runtime& value,const std::string& id){return value.capture_save("kept").at("mods").at(id).at("count").get<int>();};
+        {Runtime second(keep);second.multiplayer=true;second.load();second.check_save("keep-1");second.world_ready("kept");
+            for(const char* id:{"test.crash","test.gone","test.off","test.solo"}){CHECK(count(second,id)==1);++checks;}
+            CHECK(count(second,"test.stays")==2);CHECK(second.shared_manifest().dump().find("test.off")==std::string::npos);checks+=2;
+            second.saved("keep-2");second.saved("keep-3");
+            write(keep/"mods/test.stays/main.lua","mt2.events.on('update',function() error('stops during the session') end)");
+            CHECK(second.reload("test.stays"));second.emit("update");CHECK(!second.plugins().back()->active);CHECK(count(second,"test.stays")==2);checks+=3;
+            second.world_leave();CHECK(count(second,"test.gone")==1);++checks;
+            second.world_ready("other");CHECK(!second.capture_save("other").at("mods").contains("test.gone"));++checks;}
+        write(keep/"mods/test.crash/main.lua",counter);mod(keep,"test.gone",counter);
+        {Runtime third(keep);third.load();third.set_enabled("test.off",true);}
+        {Runtime fourth(keep);fourth.load();fourth.check_save("keep-3");fourth.world_ready("kept");
+            for(const char* id:{"test.crash","test.gone","test.off","test.solo"}){CHECK(count(fourth,id)==2);++checks;}}
         auto exhausted=root/"memory";mod(exhausted,"test.memory","mt2.events.on('update',function() local rows={} for i=1,100 do rows[i]=string.rep('x',8*1024*1024)..i end end)");
         mod(exhausted,"test.survivor","mt2.events.on('update',function() mt2.log.info('survived allocation failure') end)");
         Runtime memory(exhausted);memory.load();memory.emit("update");CHECK(!memory.plugins()[0]->active);CHECK(memory.plugins()[1]->active);checks+=2;

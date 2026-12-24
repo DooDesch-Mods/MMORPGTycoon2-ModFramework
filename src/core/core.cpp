@@ -468,10 +468,17 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
 void Runtime::world_ready(const std::string& identity) {
     if(world_==identity)return;if(!world_.empty())world_leave();world_=identity;++epoch;patch_epoch_.store(epoch,std::memory_order_release);
     for(auto& p:plugins_)p->world_data=Json::object();
-    object_bindings=Json::object();
+    object_bindings=Json::object();loaded_world_mods_=Json::object();
     if(pending_world_metadata_.is_object()&&pending_world_metadata_.value("world",std::string())==identity) {
         if(!native_initial_metadata(pending_world_metadata_)) {
-            for(auto& p:plugins_)if(pending_world_metadata_["mods"].contains(p->manifest.id))p->world_data=pending_world_metadata_["mods"][p->manifest.id];
+            loaded_world_mods_=pending_world_metadata_.at("mods");
+            for(auto& p:plugins_)if(loaded_world_mods_.contains(p->manifest.id))p->world_data=loaded_world_mods_[p->manifest.id];
+            std::string kept;
+            for(auto& [id,value]:loaded_world_mods_.items()) {
+                const bool active=std::any_of(plugins_.begin(),plugins_.end(),[&](auto& p){return p->active&&p->manifest.id==id;});
+                if(!active&&!value.empty()&&kept.size()<2048)kept+=(kept.empty()?"":", ")+id;
+            }
+            if(!kept.empty())log("framework","info","World data of mods that are not running stays in the save: "+kept);
             object_bindings=pending_world_metadata_.value("objects",Json::object());
             for(auto& row:object_bindings)row["epoch"]=0;
         }
@@ -485,8 +492,9 @@ Json Runtime::capture_save(const std::string& name) const {
         if(last_world_metadata_.is_object()&&last_world_metadata_.value("world",std::string())==name)return last_world_metadata_;
         throw std::runtime_error("Save metadata has no matching observed world: "+name);
     }
-    Json data={{"world",world_},{"epoch",epoch},{"mods",Json::object()},{"required",Json::array()},{"objects",object_bindings}};
-    for(auto& p:plugins_){if(p->active)data["mods"][p->manifest.id]=p->world_data;if(p->content_registered)data["required"].push_back(p->fingerprint);}
+    Json data={{"world",world_},{"epoch",epoch},{"mods",loaded_world_mods_},{"required",Json::array()},{"objects",object_bindings}};
+    // A mod that stopped during the session keeps what it stored last.
+    for(auto& p:plugins_){if(p->active||!p->world_data.empty()||loaded_world_mods_.contains(p->manifest.id))data["mods"][p->manifest.id]=p->world_data;if(p->content_registered)data["required"].push_back(p->fingerprint);}
     return data;
 }
 Json Runtime::capture_initial_save(const std::string& name) const {

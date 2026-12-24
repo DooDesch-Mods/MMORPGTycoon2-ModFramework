@@ -160,6 +160,8 @@ private:
     std::string world_;
     Json settings_ = Json::object();
     Json pending_world_metadata_, last_world_metadata_;
+    // World data of all mods as loaded, so a save keeps the data of mods that are not running.
+    Json loaded_world_mods_ = Json::object();
     uint64_t next_token_ = 1;
     CallbackTrace* callback_trace_ = nullptr;
     std::unique_ptr<Plugin> prepare(const Manifest& manifest, const fs::path& directory);
