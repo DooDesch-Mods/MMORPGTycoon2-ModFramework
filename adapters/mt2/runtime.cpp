@@ -38,6 +38,7 @@
 #include "native_client_periodic_state.h"
 #include "diagnostic_click.h"
 #include "diagnostic_click_readback.h"
+#include "input_drain.h"
 #include "mt2fw/save_metadata.h"
 #include <intrin.h>
 #include "crypto.h"
@@ -903,7 +904,30 @@ bool swap(SDL_Window* target) {
     }catch(const std::exception& error){if(runtime)runtime->rendering=false;report(std::string("Framework render failed: ")+error.what());}
     auxiliary_ms+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();return step_runtime::native_swap(target);
 }
+mt2::InputDrain<SDL_Event> input_drain;
+// The game reads this event in the current frame: the observers see it as forwarded.
+void deliver_polled(const SDL_Event& event){
+    observe_click(event,true);
+    if(native_ownership){static_assert(sizeof(SDL_Event)<=MT2FW_MT2_EVENT_COPY_BYTES);MT2FW_MT2_PolledEvent observed{sizeof(observed),sizeof(SDL_Event),SDL_VERSION,0,0,GetCurrentThreadId(),&event};native_ownership->observe_input(observed);}
+}
+bool poll_drain(SDL_Event* event);
+// A frame's drain ends when poll reports no event. A second edge of a mouse button in one drain ends it early and
+// opens the next drain, so a press and its release always reach the game in different frames.
 bool poll(SDL_Event* event) {
+    {
+        std::lock_guard lock(gate);
+        if(input_drain.holding()){
+            if(!event)return true;
+            *event=input_drain.release();
+            if(runtime&&running)deliver_polled(*event);
+            return true;
+        }
+    }
+    const bool received=poll_drain(event);
+    if(!received&&event){std::lock_guard lock(gate);input_drain.end();}
+    return received;
+}
+bool poll_drain(SDL_Event* event) {
     {
         std::lock_guard lock(gate);
         if(diagnostic_click.finish_position_poll(GetCurrentThreadId())){
@@ -965,9 +989,14 @@ bool poll(SDL_Event* event) {
                 observe_click(*event,false);continue;
             }
         }
+        if((event->type==SDL_EVENT_MOUSE_BUTTON_DOWN||event->type==SDL_EVENT_MOUSE_BUTTON_UP)&&!input_drain.admit(*event,event->button.button)){
+            const auto held=input_drain.held_total();
+            if(held==1||held%64==0)runtime->log("input","info","Mouse button "+std::to_string(event->button.button)+
+                (event->type==SDL_EVENT_MOUSE_BUTTON_UP?" release":" press")+" held for the next frame; the button already changed in this frame. held_total="+std::to_string(held));
+            return false;
+        }
         if(final_position)diagnostic_click.position_delivered(true);
-        observe_click(*event,true);
-        if(native_ownership){static_assert(sizeof(SDL_Event)<=MT2FW_MT2_EVENT_COPY_BYTES);MT2FW_MT2_PolledEvent observed{sizeof(observed),sizeof(SDL_Event),SDL_VERSION,0,0,GetCurrentThreadId(),event};native_ownership->observe_input(observed);}
+        deliver_polled(*event);
         return true;
     }
 }
