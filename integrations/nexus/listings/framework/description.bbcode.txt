@@ -15,7 +15,7 @@ MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), and Vortex 2.8.2 or 
 [size=5][b]Installation[/b][/size]
 [list=1]
 [*]Install the [b]MMORPG Tycoon 2 Vortex Extension[/b] ([url=https://www.nexusmods.com/site/mods/2465]https://www.nexusmods.com/site/mods/2465[/url]) and restart Vortex.[/*]
-[*]Install the [b]Framework Runtime[/b] [font=Courier New]MT2Framework-&lt;version&gt;-windows-x64.zip[/font] from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]https://www.nexusmods.com/mmorpgtycoon2/mods/25[/url] (not the SDK ZIP).[/*]
+[*]Install the [b]Framework Runtime[/b] ZIP from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]https://www.nexusmods.com/mmorpgtycoon2/mods/25[/url] (not the SDK ZIP).[/*]
 [*]Install the mod (for Multiplayer: the Multiplayer ZIP from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/28]https://www.nexusmods.com/mmorpgtycoon2/mods/28[/url]), enable it and deploy.[/*]
 [*]Start the game through Steam.[/*]
 [/list]
