@@ -14,6 +14,12 @@ void terminal_verify(){
             continue;
         }
         if(terminal_pins_checked)continue;
+        if(pin.rva==0x9c8c10){
+            // Mods can own the display list submission through its named route.
+            std::string cause;
+            require(verify_terminal_body(pin.rva,pin.size,pin.sha256,cause),"Terminal native body differs rva="+std::to_string(pin.rva)+": "+cause);
+            continue;
+        }
         const auto* body=reinterpret_cast<const char*>(image+pin.rva);
         require(readable(body,pin.size)&&digest(std::string(body,pin.size))==pin.sha256,
             "Terminal native body differs rva="+std::to_string(pin.rva));

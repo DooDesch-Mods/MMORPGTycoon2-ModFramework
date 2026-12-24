@@ -848,6 +848,30 @@
       ]
     },
     {
+      "name": "character.visibility.3a2170",
+      "rva": 3809648,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Character visibility for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original per-frame mmoCharacter visibility decision by distance."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 12,
+        "bytes": "534883ec20488b0584e82a01",
+        "sha256": "cd07574e9c8a015f4413aebfc3e5424edfd22ca60db3abb9f6029cfbbb83d747",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 3809648,
+        "length": 209,
+        "sha256": "8cb2ec8f013c40607b1e15e2b59538608bf0fcf2d3699108ab3a31bdae5a0c02"
+      }
+    },
+    {
       "name": "mp.interventions.character-die.39e760",
       "rva": 3813984,
       "shared": false,
@@ -3964,6 +3988,30 @@
           "site": "adapters/mt2/determinism_terrain_probe.inc"
         }
       ]
+    },
+    {
+      "name": "render.submit.9c8c10",
+      "rva": 10259472,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Display list submission for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original OpenGL renderer submission of one display list."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 12,
+        "bytes": "415641554154555756534881",
+        "sha256": "0a2f0905427bcfa2a3141e6ed9c2ddfc26df9e0e1fd9d0774d474e1f278f4222",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 10259472,
+        "length": 7128,
+        "sha256": "ed537d4fee63209a6f646656626c525f2c261b8f38bb3823fd33757ac00373b7"
+      }
     },
     {
       "name": "save.blocking",
