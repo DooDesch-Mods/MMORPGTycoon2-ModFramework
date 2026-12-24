@@ -8,8 +8,8 @@ Runtime 0.8.4 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unc
 
 ### Fixed
 
-- Changed shaders and other game files now reach the game at every start. The game reads its data on a second thread, and that thread could be faster than the mods. It then kept its own version, for example of the building shader `tint_f.glsl`. With several mods this happened more often. The thread now waits until the mods are loaded.
-- Changes to `shade_h.glsl` and `shadow_h.glsl` now work. Before, the game always read these two files too early.
+- Changed shaders for buildings, characters, terrain and water now reach the game at every start. The game reads this data on a second thread, and that thread could be faster than the mods. It then kept its own version, for example of the building shader `tint_f.glsl`. With several mods this happened more often. The thread now waits until the mods are loaded.
+- The game now reads `shade_h.glsl` and `shadow_h.glsl` after the mods are loaded, so mods can change them.
 
 ### Added
 
@@ -20,6 +20,7 @@ The locked file protection of 0.8.3 is now checked in the running game: a change
 
 ### Known issues
 
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
 - In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Versions 0.7.4 to 0.8.3 have the same problem. A fix is being tested.
 
 ## 0.8.3
