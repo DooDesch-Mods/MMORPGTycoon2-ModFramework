@@ -2,6 +2,14 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.7.1
+
+Runtime 0.7.1 is for game build 26719430. Lua API 1.4.0 and native ABI 1 are unchanged. Existing mods keep working.
+
+### Added
+
+- Native C++ mods can now hook the update of every character in the game, `character.update.3a4e50`. A mod can use it to change how characters move, for example for mounts. Only one mod can own this hook, and it must remove the hook before a co-op session starts.
+
 ## 0.7.0
 
 Runtime 0.7.0 is for game build 26719430. It adds Lua API 1.4.0 with 43 new functions. Native ABI 1 is unchanged.
