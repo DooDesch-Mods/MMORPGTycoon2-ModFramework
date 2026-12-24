@@ -2,6 +2,9 @@
 #include "data_document.h"
 #include "crypto.h"
 #include <algorithm>
+#include <chrono>
+#include <fstream>
+#include <thread>
 
 namespace mt2fw::data {
 namespace {
@@ -154,30 +157,88 @@ void Files::edit(const std::string& path, const std::vector<std::string>& mods, 
     files_[path] = {document.text(), {}, std::move(owners)};
 }
 
-void Files::finish(const fs::path& cache) {
+bool Files::arrived(const std::string& path, const File& file, std::string& cause) const {
+    // Replaced files can be large pictures or models. Their size and first part tell them from the original.
+    constexpr size_t start_size = 64 * 1024;
+    try {
+        if (!file.source.empty() && hold && !hold(file.source)) { cause = "another program locks the file of the mod"; return false; }
+        const auto found = peek(path, file.source.empty() ? file.text.size() : start_size);
+        if (!found) { cause = "it cannot be found"; return false; }
+        if (file.source.empty()) {
+            if (found->size == file.text.size() && found->start == file.text) return true;
+        } else {
+            std::ifstream stream(file.source, std::ios::binary);
+            std::string start(start_size, '\0');
+            stream.read(start.data(), std::streamsize(start.size()));
+            if (stream.bad() || !stream.is_open()) { cause = "the file of the mod cannot be opened"; return false; }
+            start.resize(size_t(stream.gcount()));
+            if (found->size == fs::file_size(file.source) && found->start == start) return true;
+        }
+        cause = "it gets other content";
+    } catch (const std::exception& error) { cause = error.what(); }
+    return false;
+}
+
+std::vector<Problem> Files::finish(const fs::path& cache) {
     if (finished_) throw std::runtime_error("Game data was already handed to the game");
     finished_ = true;
-    fs::remove_all(cache);
-    if (files_.empty()) return;
+    std::vector<Problem> problems;
+    std::map<std::string, std::string_view> texts;
+    for (const auto& [path, file] : files_) if (file.source.empty()) texts[path] = file.text;
+
+    // The copies on disk show modders the result. Unchanged ones stay, so a virus scanner has nothing new to check.
+    std::set<fs::path> kept;
+    for (const auto& [path, text] : texts) kept.insert(confined(cache, path));
+    try {
+        std::vector<fs::path> old;
+        if (fs::is_directory(cache))
+            for (const auto& entry : fs::recursive_directory_iterator(fs::weakly_canonical(cache)))
+                if (!entry.is_directory() && !kept.contains(entry.path())) old.push_back(entry.path());
+        for (const auto& path : old) fs::remove(path);
+    } catch (const std::exception& error) { problems.push_back({false, std::string("Old copies of changed game data stay: ") + error.what()}); }
+    if (files_.empty()) return problems;
     if (!mount) throw std::runtime_error("Game data is unavailable in this host");
-    std::string shared;
-    bool written = false;
-    for (const auto& [path, file] : files_) {
-        if (file.source.empty()) {
-            const auto target = confined(cache, path);
+    for (const auto& [path, text] : texts) {
+        const auto target = confined(cache, path);
+        try {
+            if (fs::is_regular_file(target) && fs::file_size(target) == text.size() && read_file(target) == text) continue;
             fs::create_directories(target.parent_path());
             std::ofstream stream(target, std::ios::binary | std::ios::trunc);
-            stream << file.text;
+            stream << text;
             stream.close();
-            if (!stream) throw std::runtime_error("Cannot write changed game data: " + path_text(target));
-            written = true;
+            if (!stream) throw std::runtime_error("write failed");
+        } catch (const std::exception& error) { problems.push_back({false, "Copy of changed game data is not up to date: " + path_text(target) + ": " + error.what()}); }
+    }
+    auto layers = overlays_;
+    if (!texts.empty() && fs::is_directory(cache)) layers.push_back(cache);
+    mount(layers);
+    if (serve && !texts.empty()) {
+        try { serve(texts); }
+        catch (const std::exception& error) { problems.push_back({false, std::string("The game reads changed data from disk instead of memory: ") + error.what()}); }
+    }
+
+    std::map<std::string, std::string> lost;
+    if (peek) {
+        for (const auto& [path, file] : files_) if (std::string cause; !arrived(path, file, cause)) lost[path] = cause;
+        // Another program can hold a file for a moment, for example a virus scanner after an update of a mod.
+        for (int attempt = 0; attempt < 10 && !lost.empty(); ++attempt) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            std::erase_if(lost, [&](auto& row) { return arrived(row.first, files_.at(row.first), row.second); });
         }
-        if (!cosmetic(path)) shared += path + "\n" + (file.source.empty() ? digest(file.text) : file_digest(file.source)) + "\n";
+    }
+    std::string shared;
+    for (const auto& [path, file] : files_) {
+        const auto missing = lost.find(path);
+        if (missing != lost.end()) {
+            std::string mods;
+            for (const auto& mod : file.mods) mods += (mods.empty() ? "" : ", ") + mod;
+            problems.push_back({true, "The game does not get the changed file " + path + " from " + mods + ": " + missing->second});
+        }
+        // A player with a lost file runs other data, so the digest must differ from that of the others.
+        if (!cosmetic(path)) shared += path + "\n" + (missing != lost.end() ? "lost" : file.source.empty() ? digest(file.text) : file_digest(file.source)) + "\n";
     }
     shared_files_ = std::move(shared);
-    auto layers = overlays_;
-    if (written) layers.push_back(cache);
-    mount(layers);
+    return problems;
 }
 
 void Files::content(const Json& definitions, const fs::path& directory) {

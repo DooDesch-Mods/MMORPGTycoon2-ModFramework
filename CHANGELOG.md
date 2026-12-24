@@ -2,6 +2,23 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.8.3
+
+Runtime 0.8.3 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
+
+### Fixed
+
+- At rare starts, the game used its own file although a mod had changed it with `mt2.data`, and the log did not say so. Changed texts now reach the game from memory, so no other program can lock them. Files from `mt2.data.overlay` stay open while the game runs, for the same reason.
+- The Framework now checks at startup that the game gets every changed file. If one is missing, it tries again for up to one second, then writes an error with the file, the mod and the cause.
+- In co-op, players no longer match when one of them runs without a changed file.
+- A copy in `cache/data` that cannot be written no longer stops all data changes. Unchanged copies are not written again.
+
+Automated tests cover these changes. They have not been checked in the running game yet.
+
+### Known issues
+
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Versions 0.7.4 to 0.8.2 have the same problem. A fix is being tested.
+
 ## 0.8.2
 
 Runtime 0.8.2 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working without a change.

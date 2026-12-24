@@ -9,6 +9,15 @@ struct File {
     fs::path source;              // file in a mod folder that replaces the game file
     std::vector<std::string> mods;
 };
+// The start of a file as the game would read it, and its whole size.
+struct Part {
+    uint64_t size = 0;
+    std::string start;
+};
+struct Problem {
+    bool lost;                    // the game uses its own file instead of the changed one
+    std::string text;
+};
 struct ValueChange {
     std::string path, selector, mod;
     Json value;
@@ -30,14 +39,21 @@ public:
     std::function<std::vector<std::string>(const std::string&)> source_list;
     // Puts the folders in front of the game's archives, first folder lowest.
     std::function<void(const std::vector<fs::path>&)> mount;
+    // Puts these texts in front of everything else, from memory: no other program can block them.
+    std::function<void(const std::map<std::string, std::string_view>&)> serve;
+    // Keeps a file of a mod open until the game ends, so that no other program can lock it. False while it is locked.
+    std::function<bool(const fs::path&)> hold;
+    // Opens a file like the game does and reads at most limit bytes. Without it, nothing is checked.
+    std::function<std::optional<Part>(const std::string&, size_t limit)> peek;
 
     Json request(Plugin& plugin, Changes& changes, const std::string& operation, const Json& args);
     // Returns one line per value that two mods set differently.
     std::vector<std::string> commit(const std::string& mod, Changes&& changes);
     // Applies an edit of the Framework for these mods on top of all committed changes.
     void edit(const std::string& path, const std::vector<std::string>& mods, const std::function<void(Document&)>& change);
-    // Writes the changed files below cache and mounts them. Call once, after all mods loaded.
-    void finish(const fs::path& cache);
+    // Hands the changed files to the game, checks that it gets them and keeps a copy below cache.
+    // Call once, after all mods loaded. Returns what went wrong for single files.
+    std::vector<Problem> finish(const fs::path& cache);
     bool finished() const { return finished_; }
     size_t count() const { return files_.size(); }
     // Notes scenery a mod added to the game. Its name and material are visual and stay out of the digest.
@@ -54,6 +70,7 @@ private:
     std::map<std::string, std::string> content_; // scenery ID to variant and model digest
     bool finished_ = false;
 
+    bool arrived(const std::string& path, const File& file, std::string& cause) const;
     std::optional<std::string> read(const Changes& changes, const std::string& path) const;
 };
 // Raises an error unless path is a plain relative path to a game file.

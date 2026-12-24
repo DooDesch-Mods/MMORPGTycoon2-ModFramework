@@ -37,6 +37,9 @@ int main(){
     const auto blank=stored_zip({{"x.vrz",std::string_view{}}});
     assert(u32(blank,blank.size()-22)==0x06054b50);
 
+    const auto dated=write_zip({{"folder/new.def",save},{"folder/other.def",meta}},0x5D98,0x8000);
+    assert(u32(dated,10)==0x5D988000u&&u16(dated,6)==0x800&&u16(dated,dated.size()-12)==2);
+
     assert(rejects({}));
     assert(rejects({{"",save}}));
     assert(rejects({{"..",save}}));

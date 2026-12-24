@@ -270,7 +270,7 @@ void Runtime::load() {
         }
     }
     apply_window_rows();
-    try{data->finish(root_/"cache"/"data");if(data->count())log("framework","info","Changed game data files: "+std::to_string(data->count()));}
+    try{for(const auto& problem:data->finish(root_/"cache"/"data"))log("framework",problem.lost?"error":"warn",problem.text);if(data->count())log("framework","info","Changed game data files: "+std::to_string(data->count()));}
     catch(const std::exception& error){log("framework","error",std::string("Changed game data was not applied: ")+error.what());}
 }
 void Runtime::apply_window_rows() {
