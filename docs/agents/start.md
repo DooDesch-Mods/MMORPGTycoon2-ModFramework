@@ -8,7 +8,7 @@ Use the same public contract and complete examples as a human modder. The curren
 
 ## Context to give your agent
 
-- This page, the [quickstart](../quickstart.md), the [API reference](../reference/index.md) and the [machine contract](../public/api/1.3.0/api.json).
+- This page, the [quickstart](../quickstart.md), the [API reference](../reference/index.md) and the [machine contract](../public/api/1.4.0/api.json).
 - `mt2fw new` adds `AGENTS.md`, `.mt2fw/mt2.lua` and `.mt2fw/api.json` to a new mod for offline use. Complete examples are under `examples/` in the SDK and the repository.
 - `.md` counterparts of the HTML pages, or [llms.txt](../public/llms.txt), for compact reading. An agent does not discover them on its own; pass the entry file or link.
 - Central Mods entries, native windows and world dashboards: the [Lua apps guide](../recipes/lua-apps.md). Queries and the paired fee action: the [world-query recipes](../recipes/world-queries.md).

@@ -63,7 +63,9 @@ Use [b]Check mod[/b], then [b]Pack mod ZIP[/b] when you're ready to share. If yo
 
 [img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/native-desktop/gallery/04-scenery.png[/img]
 
-[b]Build more with Lua:[/b] Make character editors, Dungeon tools, quest utilities, terrain brushes and management tools, with your own windows and lists in [b]Mods[/b]. These gameplay tools are [b]experimental[/b], and their world-changing actions currently run in [b]singleplayer[/b]. C++ plugins are available for experienced modders.
+[b]Change the game's own values:[/b] Write a few lines of Lua to change prices, capacities, limits, texts, icons or models. Several mods can edit the same game file, and the Framework tells you when two mods set the same value differently. The files in your game folder stay untouched. In the helper, choose [b]Create a mod > Game Tweak[/b] to start.
+
+[b]Build more with Lua:[/b] Add timers, shortcuts, console commands and your own windows, and let mods work together. Make character editors, Dungeon tools, quest utilities, terrain brushes and management tools. The gameplay tools are [b]experimental[/b], and their world-changing actions currently run in [b]singleplayer[/b]. C++ plugins are available for experienced modders.
 
 [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/docs/quickstart.md][b]First mod guide[/b][/url] | [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/docs/experimental/gameplay.md][b]Gameplay guide[/b][/url] | [url=https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/index.html][b]API reference[/b][/url] | [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/docs/ROADMAP.md][b]What each tool supports and what comes next[/b][/url]
 
