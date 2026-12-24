@@ -2,6 +2,14 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.7.3
+
+Runtime 0.7.3 is for game build 26719430. Lua API 1.4.0 and native ABI 1 are unchanged. Existing mods keep working.
+
+### Fixed
+
+- Fast mouse clicks are no longer lost. When the press and the release of a button fell into the same frame, the game ignored the click. This happened mostly in co-op. The release now reaches the game one frame later.
+
 ## 0.7.2
 
 Runtime 0.7.2 is for game build 26719430. Lua API 1.4.0 and native ABI 1 are unchanged. Existing mods keep working.
