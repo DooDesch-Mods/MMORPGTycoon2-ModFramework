@@ -19,8 +19,11 @@ typedef struct MT2FW_Host {
     uint32_t size;
     uint32_t abi_version;
     void* context;
-    /* UTF-8 JSON. The returned required size includes the terminator. A null output only measures;
-       it never executes a mutation. Call once with a sufficiently sized buffer. */
+    /* UTF-8 JSON. Returns the size of the answer with its terminator. When it is larger than capacity,
+       output is empty and the answer is kept: repeat the same call with a larger buffer to get it, the
+       operation does not run again. Any other call drops the kept answer.
+       A null output or a capacity of 0 runs nothing and returns 4 MiB, a size that is always enough on
+       Framework 0.8.1 and earlier. Those versions run nothing and return 4 MiB for every smaller buffer. */
     size_t (MT2FW_CALL *request)(void* context, const char* operation, const char* arguments,
                                char* output, size_t capacity);
     uint64_t (MT2FW_CALL *subscribe)(void* context, const char* event, MT2FW_EventCallback callback, void* user);

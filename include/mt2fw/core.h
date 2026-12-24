@@ -77,6 +77,11 @@ struct Plugin {
     std::string error;
     // Last error the mod logged; names the cause when its native load is rejected.
     std::string last_logged_error;
+    // Last request of a native mod that failed or whose answer did not fit; the cause when the mod logs none.
+    std::string last_failed_request;
+    std::string waiting_call, waiting_answer;
+    std::mutex answer_gate;
+    bool small_buffer_logged = false;
     bool active = false, staging = true;
     uint64_t instance = 0;
     bool patch_staging = true;
