@@ -18,6 +18,10 @@ public:
     MT2FW_MT2_Result read(uint64_t,MT2FW_MT2_RecoveryReceipt*);
     MT2FW_MT2_Result operation(const MT2FW_MT2_RecoveryRequest*,MT2FW_MT2_SnapshotCaptureFn,void*,MT2FW_MT2_RecoveryReceipt*);
     bool boundary();
+    // Checks a smaller member list against the original processes of a healthy watch.
+    void validate_members(uint8_t mask,const MT2FW_MT2_RecoveryCohort& members)const;
+    // Continues the watch with the remaining processes.
+    void retain_members(uint8_t mask,const MT2FW_MT2_RecoveryCohort& members);
     bool interrupted()const{return receipt_.interruption!=0;}
     bool active()const{return bound_;}
     const MT2FW_MT2_RecoverySpec& spec()const{return spec_;}

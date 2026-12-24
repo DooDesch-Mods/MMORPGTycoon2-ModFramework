@@ -65,6 +65,8 @@ public:
     bool frozen()const{return frozen_.has_value();}
     bool failed()const{return !failure_.empty();}
     void recovery_local(const MT2FW_Host*,const MT2FW_MT2_StepSpec&,MT2FW_MT2_StepProofFn,void*);
+    // The remaining members of the same session; all other identity fields stay.
+    void retain_members(uint8_t mask);
     const std::string& failure()const{return failure_;}
     StepFailureClass failure_class()const{return failure_class_;}
 private:

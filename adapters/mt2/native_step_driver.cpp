@@ -112,6 +112,11 @@ void NativeStepDriver::recovery_local(const MT2FW_Host* owner,const MT2FW_MT2_St
     auto actual=read_step_proof(owner,proxy,native_.thread());
     validate_loaded(std::move(actual),false);
 }
+void NativeStepDriver::retain_members(uint8_t mask){
+    require(frozen_&&!active_&&!failed()&&native_.thread()==frozen_->thread,"Step member list change lacks an idle native driver");
+    require(mask&&mask!=frozen_->peer_mask&&!(mask&~frozen_->peer_mask),"Step member list is not a smaller list of the same session");
+    frozen_->peer_mask=mask;proof_spec_.frozen_peer_mask=mask;
+}
 NativeStepKernel::Proof NativeStepDriver::inspect(const MT2FW_Host* owner,const MT2FW_MT2_StepSpec& spec){
     NativeStepKernel::Proof proof;
     try{

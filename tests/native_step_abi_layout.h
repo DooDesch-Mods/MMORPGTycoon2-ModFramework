@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "native_steps_draft.h"
 #include "native_step_recovery_draft.h"
+#include "native_step_membership_draft.h"
 #ifdef __cplusplus
 #define MT2FW_ABI_ASSERT static_assert
 #else
@@ -32,3 +33,6 @@ MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_RecoverySpec) == 136, "Recovery spec layout di
 MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_RecoveryRequest) == 216, "Recovery request layout differs");
 MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_RecoveryPublication) == 88, "Recovery publication layout differs");
 MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_StepRecoveryDraftV1) == 40, "Recovery query table layout differs");
+MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_RetainMembersRequest) == 112, "Member request layout differs");
+MT2FW_ABI_ASSERT(offsetof(MT2FW_MT2_RetainMembersRequest, survivors) == 48, "Member request cohort offset differs");
+MT2FW_ABI_ASSERT(sizeof(MT2FW_MT2_StepMembershipDraftV1) == 24, "Membership query table layout differs");
