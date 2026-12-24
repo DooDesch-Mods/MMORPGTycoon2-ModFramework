@@ -82,14 +82,15 @@ void node(const Json& value,const std::string& owner,Json& events,size_t index){
     }
 }
 }
-void initialize(){
+void initialize(ImFont* text,ImFont* title){
+    ImGui::GetIO().ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard;
+    if(text&&title){body=text;heading=title;return;}
     if(ImGui::GetIO().Fonts->Fonts.empty())ImGui::GetIO().Fonts->AddFontDefault();
     wchar_t windows[MAX_PATH]{};if(!GetWindowsDirectoryW(windows,MAX_PATH))throw std::runtime_error("Cannot locate Windows UI fonts");
     auto path=fs::path(windows)/"Fonts/segoeui.ttf",bold=fs::path(windows)/"Fonts/seguisb.ttf";
     if(fs::is_regular_file(path))body=ImGui::GetIO().Fonts->AddFontFromFileTTF(path.string().c_str(),18);
     if(fs::is_regular_file(bold))heading=ImGui::GetIO().Fonts->AddFontFromFileTTF(bold.string().c_str(),25);
     if(!body||!heading)OutputDebugStringA("warn: Framework document UI uses the default font because Windows Segoe UI is unavailable");
-    ImGui::GetIO().ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard;
 }
 Json request(const std::string& operation,const Json& args,const fs::path& profile){
     auto owner=args.at("mod_id").get<std::string>();
