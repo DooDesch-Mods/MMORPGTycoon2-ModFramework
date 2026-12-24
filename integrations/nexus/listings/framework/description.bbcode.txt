@@ -31,6 +31,7 @@ Open [b]Mods...[/b] in the game's menu to see your installed mods, change their 
 [list]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/28][b]Multiplayer - Early Beta[/b][/url] - Invite a friend into your MMO world and build together.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/36][b]Radiance[/b][/url] - New lighting: bounced sunlight, soft shadows and reflections in the water.[/*]
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/37][b]Mounts[/b][/url] - Your subscribers ride the monsters of your world.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/26][b]Card Vault[/b][/url] - Browse community character cards in game and share your own.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/34][b]Quest Chains[/b][/url] - Make a quest wait for a quest of another quest giver.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/33][b]Milestones[/b][/url] - Earn 18 trophies as your MMO grows.[/*]
