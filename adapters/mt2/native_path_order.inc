@@ -66,10 +66,17 @@ void protect_write(uintptr_t address,const void* bytes,size_t size){
     const bool flushed=FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(address),size)!=0;
     require(restored&&flushed,"Path order: code protection restore or instruction cache flush failed");
 }
-// Replaces the search's inline lower_bound (0x335a25..0x335a37) with a jump to
+// The hooks above are enabled and disabled together by the runtime. This patch must share their lifetime: a
+// search that looks up by Region ID in a set sorted by address misses entries. install() only prepares it,
+// commit() writes it once every hook is enabled, and revert() restores the original bytes with the hooks.
+using LookupBytes=std::array<uint8_t,lookup_end-lookup_patch>;
+LookupBytes lookup_original{},lookup_jump{};
+uint8_t* lookup_stub=nullptr;
+bool lookup_written=false;
+// Prepares the replacement of the search's inline lower_bound (0x335a25..0x335a37): a jump to
 // a stub: rdx = lookup([rsp+0x38] open set, rbx entry), then resume at 0x335a89,
 // where the search compares rdx with the header and continues unchanged.
-void patch_lookup(){
+void prepare_lookup(){
     std::vector<uint8_t> stub{
         0x48,0x8B,0x4C,0x24,0x38,          // mov rcx,[rsp+0x38]
         0x48,0x89,0xDA,                    // mov rdx,rbx
@@ -87,11 +94,30 @@ void patch_lookup(){
     std::memcpy(code,stub.data(),stub.size());DWORD ignored=0;
     require(VirtualProtect(code,stub.size(),PAGE_EXECUTE_READ,&ignored)!=0&&FlushInstructionCache(GetCurrentProcess(),code,stub.size())!=0,
         "Path order: stub protection or instruction cache flush failed");
-    std::array<uint8_t,lookup_end-lookup_patch> jump{};jump.fill(0xCC);
+    lookup_jump.fill(0xCC);
     const auto address=reinterpret_cast<uintptr_t>(code);
     const std::array<uint8_t,6> indirect{0xFF,0x25,0,0,0,0};          // jmp [rip+0] ; stub
-    std::memcpy(jump.data(),indirect.data(),indirect.size());std::memcpy(jump.data()+indirect.size(),&address,8);
-    protect_write(image+lookup_patch,jump.data(),jump.size());
+    std::memcpy(lookup_jump.data(),indirect.data(),indirect.size());std::memcpy(lookup_jump.data()+indirect.size(),&address,8);
+    std::memcpy(lookup_original.data(),reinterpret_cast<const void*>(image+lookup_patch),lookup_original.size());
+    lookup_stub=code;
+}
+void commit(){
+    if(!lookup_stub||lookup_written)return;
+    lookup_written=true;
+    protect_write(image+lookup_patch,lookup_jump.data(),lookup_jump.size());
+    runtime->log("steps","info","Path order active: open-set ties follow Region ID and Path UID");
+}
+// Restores the game's own lookup. The stub stays allocated, because a thread may still return through it.
+void revert(){
+    if(!lookup_written)return;
+    protect_write(image+lookup_patch,lookup_original.data(),lookup_original.size());
+    lookup_written=false;
+}
+// Drops a prepared patch whose hooks were removed before they were enabled.
+void discard(){
+    if(lookup_written||!lookup_stub)return;
+    if(!VirtualFree(lookup_stub,0,MEM_RELEASE))runtime->log("steps","warn","Path order: unused stub was not released, error "+std::to_string(GetLastError()));
+    lookup_stub=nullptr;
 }
 void install(){
     for(const auto& [offset,size,sha]:std::array<std::tuple<uintptr_t,size_t,const char*>,11>{{
@@ -119,7 +145,6 @@ void install(){
     hook(reinterpret_cast<void*>(image+0x32e1c0),reinterpret_cast<void*>(&insert),reinterpret_cast<void**>(&original_insert));
     hook(reinterpret_cast<void*>(image+0x32df70),reinterpret_cast<void*>(&erase),reinterpret_cast<void**>(&original_erase));
     hook(reinterpret_cast<void*>(image+0xdf9de0),reinterpret_cast<void*>(&less),reinterpret_cast<void**>(&original_less));
-    patch_lookup();
-    runtime->log("steps","info","Path order installed: open-set ties follow Region ID and Path UID");
+    prepare_lookup();
 }
 }
