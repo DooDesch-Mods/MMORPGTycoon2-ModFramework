@@ -18,6 +18,8 @@ Json activate(const Json& args);
 Json app(const Json& args);
 Json new_world(const Json& args);
 Json native_window(const Json& args);
+Json window_rows(const Json& args);
+Json alert(const Json& args);
 Json terminal_activate(const Json& args);
 Json terminal_status();
 bool terminal_draw(uint64_t lease,uintptr_t window,int width,int height,const std::function<void()>& repaint,std::string& error);

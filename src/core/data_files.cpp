@@ -143,6 +143,17 @@ std::vector<std::string> Files::commit(const std::string& mod, Changes&& changes
     return conflicts;
 }
 
+void Files::edit(const std::string& path, const std::vector<std::string>& mods, const std::function<void(Document&)>& change) {
+    if (finished_) throw std::runtime_error("Game data was already handed to the game");
+    auto text = read({}, path);
+    if (!text) throw std::runtime_error("Game data file not found: " + path);
+    Document document(std::move(*text));
+    change(document);
+    auto owners = files_.contains(path) ? files_.at(path).mods : std::vector<std::string>();
+    for (const auto& mod : mods) if (std::find(owners.begin(), owners.end(), mod) == owners.end()) owners.push_back(mod);
+    files_[path] = {document.text(), {}, std::move(owners)};
+}
+
 void Files::finish(const fs::path& cache) {
     if (finished_) throw std::runtime_error("Game data was already handed to the game");
     finished_ = true;

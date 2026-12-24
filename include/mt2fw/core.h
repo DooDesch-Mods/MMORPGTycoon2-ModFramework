@@ -17,6 +17,7 @@
 
 namespace mt2fw {
 namespace data { struct Changes; class Files; }
+class WindowRows;
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 struct Manifest {
@@ -139,6 +140,8 @@ public:
     Json object_bindings = Json::object();
     // Changes to the game's own data files. The adapter connects it before load().
     std::unique_ptr<data::Files> data;
+    // Rows that mods add to windows of the game.
+    std::unique_ptr<WindowRows> window_rows;
 private:
     fs::path root_;
     Adapter adapter_;
@@ -170,6 +173,7 @@ private:
     Json run_request(Plugin& plugin, const std::string& operation, const Json& args);
     void dispatch(Plugin& plugin, const std::string& event, const Json& args);
     void apply_data(Plugin& plugin);
+    void apply_window_rows();
     // Operations that need no game: storage, files, JSON, other mods, commands and shortcuts.
     bool service(Plugin& plugin, const std::string& operation, const Json& args, Json& result);
 };

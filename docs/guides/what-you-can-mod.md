@@ -29,6 +29,8 @@ This is the easiest start: [change game values](change-game-values.md) with one 
 | --- | --- | --- |
 | Show a window with text, buttons and settings | [Windows and apps](../recipes/lua-apps.md) | Stable |
 | Show information on the screen without a window | [`ui.overlay`](../reference/functions/ui-overlay.md), [`ui.notify`](../reference/functions/ui-notify.md) | Stable |
+| Add a notice to the game's own alert list | [`ui.alert`](../reference/functions/ui-alert.md) | Experimental |
+| Add rows, buttons and checkboxes to a window of the game | [`ui.add_rows`](../reference/functions/ui-add_rows.md) | Experimental |
 | Show a window that looks like the game's own | [`ui.native`](../reference/functions/ui-native.md) | Experimental |
 | Add an entry to the Mods window or the game desktop | [`ui.app`](../reference/functions/ui-app.md) | Experimental |
 | React to a key | [`input.bind`](../reference/functions/input-bind.md) | Stable |

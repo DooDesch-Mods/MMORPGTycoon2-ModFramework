@@ -13,6 +13,10 @@ mt2.ui.window("Widgets", function()
     mt2.ui.separator()
     if mt2.ui.button("Announce") then mt2.ui.notify(name .. " is recruiting") end
     mt2.ui.same_line()
+    if mt2.ui.button("Alert") and mt2.world.status().loaded then
+        mt2.ui.alert(name, "The guild has room for 6 more members.", "success")
+    end
+    mt2.ui.same_line()
     overlay = mt2.ui.checkbox("Overlay", overlay)
     mt2.ui.progress(0.4, "4 of 10 members")
     mt2.ui.table({"Member", "Level"}, {{"Ada", 12}, {"Grace", 9}})

@@ -8,7 +8,7 @@ Framework Runtime **0.7.4** is for MMORPG Tycoon 2 game build **26719430** on St
 
 | Part | Version |
 | --- | --- |
-| Lua API | 1.4.0, since Framework 0.7.0 |
+| Lua API | 1.5.0, since Framework 0.8.0 |
 | Native C++ ABI | 1 |
 | Lua | 5.4 |
 

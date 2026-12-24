@@ -93,6 +93,9 @@ VALUES={
     ('patches.add','spec'):([],'{id = "count", target = "objects.create"}'),
     ('patches.add','callbacks'):([],'{\n    after = function(call) mt2.log.info("Object created") end\n}'),('patches.remove','id'):([],'"count"'),
     ('ui.app','options'):([],'{id = "main", title = "My mod"}'),
+    ('ui.alert','title'):([],'"Harvest festival"'),('ui.alert','text'):([],'"The festival starts tomorrow."'),('ui.alert','style'):([],'"success"'),
+    ('ui','place'):([],'"npc.quests"'),('ui.add_rows','rows'):([],'{\n    {id = "state", type = "text"},\n    {id = "open", type = "button", text = "Notes..."}\n}'),
+    ('ui.rows','rows'):([],'{state = {text = "No notes yet"}}'),
     ('ui.native','options'):([],'{\n    id = "main", open = true, width = 420, height = 300,\n    widgets = {{id = "hello", type = "text", x = 20, y = 20, width = 380, height = 40, text = "Hello!"}}\n}'),
     ('ui.document','document'):([],'{\n    id = "main", title = "My mod",\n    content = {type = "panel", id = "body", children = {{type = "text", text = "Hello!"}}}\n}'),
     ('world','x'):(['local camera = mt2.camera.get()'],'camera.focus_x'),('world','z'):([],'camera.focus_z'),
@@ -226,7 +229,7 @@ UI_DRAW={'ui.text','ui.button','ui.checkbox','ui.number','ui.heading','ui.separa
 UI_STATE={'ui.checkbox':('enabled','true'),'ui.number':('amount','5'),'ui.input':('name','"Ada"'),'ui.choice':('size','"small"'),'ui.color':('color','{1, 0.5, 0}')}
 UI_BESIDE={'ui.separator','ui.same_line','ui.tooltip'}
 TASK_WAIT={'task.wait','task.wait_event','task.wait_action'}
-UI_FRAME={'ui.app','ui.native','ui.document'}
+UI_FRAME={'ui.app','ui.native','ui.document','ui.rows'}
 # What to print for each row of a list, so the example shows a useful field.
 LOOPS={
     'actors.list':'row.name','npcs.list':'row.name','monsters.list':'row.name','quests.list':'row.name','monsters.zones':'row.name','characters.list':'row.name',

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "framework_version": "0.7.4",
-  "api_version": "1.4.0",
+  "api_version": "1.5.0",
   "abi_version": 1,
   "capabilities": [
     "ui",
@@ -265,6 +265,24 @@
       "suspended?": "boolean",
       "clicked": "string[]",
       "values": "table<string, string>"
+    },
+    "MT2WindowRow": {
+      "id": "string",
+      "type": "'text'|'button'|'checkbox'",
+      "text?": "string"
+    },
+    "MT2WindowRowState": {
+      "text?": "string",
+      "visible?": "boolean",
+      "disabled?": "boolean",
+      "checked?": "boolean"
+    },
+    "MT2WindowRowsResult": {
+      "available": "boolean",
+      "visible": "boolean",
+      "uid?": "string",
+      "clicked": "string[]",
+      "checked": "table<string, boolean>"
     },
     "MT2DocumentWidget": {
       "type": "'text'|'button'|'input'|'selectable'|'separator'|'space'|'panel'|'columns'",
@@ -2640,6 +2658,83 @@
       "example": "examples/native-app/main.lua"
     },
     {
+      "name": "mt2.ui.add_rows",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "place",
+          "type": "'npc.quests'|'zone.general'",
+          "description": "Tab that gets the rows: \"npc.quests\" is the quest tab of a quest giver, \"zone.general\" the first tab of a monster zone."
+        },
+        {
+          "name": "rows",
+          "type": "MT2WindowRow[]",
+          "description": "List of 1 to 3 rows, each with id, type and text."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Add your own rows to one of the game's windows: text, buttons and checkboxes.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.5.0",
+      "minimum_framework_version": "0.8.0",
+      "stability": "experimental",
+      "thread": "Mod start.",
+      "lifecycle": "At the top of your script or in a start callback. The game reads its windows once.",
+      "side_effects": "The window grows by the height of the rows. Rows stay hidden until mt2.ui.rows draws them.",
+      "reload": "A reload keeps the rows. Restart the game after you change their number, IDs, types or checkbox texts.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "An unknown place raises an error with the list of places.",
+        "Returns false when other mods already use all five rows of the place.",
+        "The text of a checkbox is fixed and needs one line without quotes, braces or backslashes."
+      ],
+      "host_operations": [
+        "ui.add_rows"
+      ],
+      "example": "examples/window-rows/main.lua"
+    },
+    {
+      "name": "mt2.ui.rows",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "place",
+          "type": "'npc.quests'|'zone.general'",
+          "description": "Tab that gets the rows: \"npc.quests\" is the quest tab of a quest giver, \"zone.general\" the first tab of a monster zone."
+        },
+        {
+          "name": "rows",
+          "type": "table<string, MT2WindowRowState>",
+          "description": "State of your rows with the row IDs as keys. A row you leave out shows the text from mt2.ui.add_rows.",
+          "optional": true
+        }
+      ],
+      "returns": "MT2WindowRowsResult",
+      "summary": "Update your rows in a window of the game and read clicks.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.5.0",
+      "minimum_framework_version": "0.8.0",
+      "stability": "experimental",
+      "thread": "Render callback.",
+      "lifecycle": "Active render callback. Do not nest inside mt2.ui.window.",
+      "side_effects": "Sets text, visibility and state of your rows while the window is open.",
+      "reload": "The new script draws the same rows. Rows of a mod that stops are hidden.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "available is false when a game update changed the window. Offer another way to your function then.",
+        "uid belongs to the selected quest giver or zone. It is nil while the window is closed.",
+        "A checkbox that the player changed appears in clicked. Pass the new value from checked in the next frame."
+      ],
+      "host_operations": [
+        "ui.rows"
+      ],
+      "example": "examples/window-rows/main.lua"
+    },
+    {
       "name": "mt2.ui.document",
       "group": "ui",
       "parameters": [
@@ -2742,6 +2837,50 @@
       ],
       "host_operations": [
         "ui.notify"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.alert",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "Title in the list, at most 64 bytes."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "description": "Message the player reads after a click, at most 1024 bytes."
+        },
+        {
+          "name": "style",
+          "type": "'info'|'success'",
+          "description": "Icon, colour and sound of the game to use.",
+          "optional": true,
+          "default": "info"
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Add a notice to the game's own list of alerts, where it stays until the player dismisses it.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.5.0",
+      "minimum_framework_version": "0.8.0",
+      "stability": "experimental",
+      "thread": "Game thread callbacks.",
+      "lifecycle": "While a world is loaded; it does not work at the top of main.lua or in start.",
+      "side_effects": "The game plays its alert sound. Use mt2.ui.notify for a short message that disappears.",
+      "reload": "Alerts stay after a reload.",
+      "persistence": "The game can save open alerts with the world.",
+      "errors": [
+        "Raises an error while no world is loaded.",
+        "Texts cannot contain braces, because the game looks those up in its language files."
+      ],
+      "host_operations": [
+        "ui.alert"
       ],
       "example": "examples/widgets/main.lua"
     },

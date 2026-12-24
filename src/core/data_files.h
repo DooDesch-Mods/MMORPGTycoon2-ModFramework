@@ -1,5 +1,6 @@
 #pragma once
 #include "mt2fw/core.h"
+#include "window_rows.h"
 #include <optional>
 
 namespace mt2fw::data {
@@ -18,6 +19,7 @@ struct Changes {
     std::map<std::string, File> files;
     std::vector<ValueChange> values;
     std::vector<fs::path> overlays;
+    std::vector<WindowRow> rows;
 };
 
 // All data changes of this game start. Mods apply in load order, each on top of the one before.
@@ -32,6 +34,8 @@ public:
     Json request(Plugin& plugin, Changes& changes, const std::string& operation, const Json& args);
     // Returns one line per value that two mods set differently.
     std::vector<std::string> commit(const std::string& mod, Changes&& changes);
+    // Applies an edit of the Framework for these mods on top of all committed changes.
+    void edit(const std::string& path, const std::vector<std::string>& mods, const std::function<void(Document&)>& change);
     // Writes the changed files below cache and mounts them. Call once, after all mods loaded.
     void finish(const fs::path& cache);
     bool finished() const { return finished_; }

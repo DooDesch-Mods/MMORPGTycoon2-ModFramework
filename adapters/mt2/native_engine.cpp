@@ -2574,6 +2574,18 @@ bool diagnostic_select_prop(uint64_t uid,std::string& error) {
     if(!selected_prop(after,selected,error))return false;
     return selected&&after.uid==uid?true:fail(error,"Selection original returned but selected identity differs");
 }
+bool diagnostic_select_object(uint64_t uid,const std::string& kind,std::string& error) {
+    if(!check_thread(error)||!in_game())return fail(error,"Selection requires an active world");
+    if(kind!="npc"&&kind!="zone")return fail(error,"Selection kind must be npc or zone");
+    constexpr unsigned char select_guard[]={0x57,0x56,0x53,0x48,0x83,0xec,0x40,0x48,0x89,0xcf,0x48,0x89,0xd6,0x48,0x85,0xd2};
+    constexpr unsigned char info_guard[]={0x53,0x48,0x83,0xec,0x20,0x8b,0x41,0x30,0x48,0x89,0xcb,0x85,0xc0,0x75,0x51};
+    if(!exact_entry(0x2d9350,select_guard,sizeof(select_guard),error)||!exact_entry(0x2d6010,info_guard,sizeof(info_guard),error))return false;
+    void* target=nullptr;auto manager=singleton(0x13eb630);uintptr_t table=0,type=0;
+    if(find_typed_object(uid,kind=="npc"?0x16710f0:0x16715d0,target)||!read_at(target,0,type)||type!=image.load()+(kind=="npc"?0x1748d20:0x174c080)||
+        !read_at(manager,0,table)||table!=image.load()+0x1726970)return fail(error,"Selection target or native manager identity differs");
+    if(const auto exception=select_once(image.load(),manager,target))return fail(error,"Selection/show original raised exception="+std::to_string(exception));
+    return true;
+}
 bool place_authored_building(const std::string& type,const std::string& variant,float x,float z,BuildingState& result,bool& attempted,std::string& error) {
     attempted=false;if(!editable(error))return false;
     if(type.empty()||variant.empty()||type.size()>256||variant.size()>256||type.find('\0')!=std::string::npos||variant.find('\0')!=std::string::npos||!std::isfinite(x)||!std::isfinite(z))return fail(error,"Invalid placement definition or coordinates");
