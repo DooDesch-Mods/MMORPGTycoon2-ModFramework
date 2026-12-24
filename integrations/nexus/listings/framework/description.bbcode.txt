@@ -33,6 +33,7 @@ Open [b]Mods...[/b] in the game's menu to see your installed mods, change their 
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/26][b]Card Vault[/b][/url] - Browse community character cards in game and share your own.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/34][b]Quest Chains[/b][/url] - Make a quest wait for a quest of another quest giver.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/33][b]Milestones[/b][/url] - Earn 18 trophies as your MMO grows.[/*]
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/35][b]Performance[/b][/url] - More frames per second in busy worlds. Early version.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/27][b]Profiler[/b][/url] - See which mod slows your game down.[/*]
 [/list]These are separate downloads. Check each mod's requirements before installing.
 
