@@ -4247,6 +4247,81 @@
         "length": 164,
         "sha256": "f4623135fdbfb8588e0865c33e38c2f987c67a0b1926b0a12e672f1e0cdcd90f"
       }
+    },
+    {
+      "name": "mp.travel-route-capture.flight.5baa20",
+      "rva": 6007328,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Travel route capture: flight route between two buildings",
+          "phase": "world-ready action capture enable, on bound Mainthread",
+          "site": "src/game/world_path_travel.inc"
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 6,
+        "bytes": "415455575653",
+        "sha256": "97657453ad03776126161b6ca9130a3c9ebc066736c6825958eb3e5e665325c4",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb",
+        "resume_rva": 6007334
+      },
+      "body_guard": {
+        "rva": 6007328,
+        "length": 512,
+        "sha256": "faa7ca1748e9b91576306dad222c20592933434cd2b0b019165a7d2eaaef1f9d"
+      }
+    },
+    {
+      "name": "mp.travel-route-capture.teleporter.5e46d0",
+      "rva": 6178512,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Travel route capture: teleporter route between two buildings",
+          "phase": "world-ready action capture enable, on bound Mainthread",
+          "site": "src/game/world_path_travel.inc"
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 6,
+        "bytes": "415455575653",
+        "sha256": "97657453ad03776126161b6ca9130a3c9ebc066736c6825958eb3e5e665325c4",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb",
+        "resume_rva": 6178518
+      },
+      "body_guard": {
+        "rva": 6178512,
+        "length": 512,
+        "sha256": "6bdfe95c0ac3a731397ca2f28fb90a4aa3829c67446fd43566661e901e82a914"
+      }
+    },
+    {
+      "name": "mp.travel-route-capture.vehicle.5ee250",
+      "rva": 6218320,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Travel route capture: vehicle route between two buildings",
+          "phase": "world-ready action capture enable, on bound Mainthread",
+          "site": "src/game/world_path_travel.inc"
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 6,
+        "bytes": "415455575653",
+        "sha256": "97657453ad03776126161b6ca9130a3c9ebc066736c6825958eb3e5e665325c4",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb",
+        "resume_rva": 6218326
+      },
+      "body_guard": {
+        "rva": 6218320,
+        "length": 512,
+        "sha256": "eed666678c8eb06ec98ee56091f70742cb2a4ded2b9e0379c964954550ab86d7"
+      }
     }
   ],
   "unresolved": [],

@@ -2,6 +2,16 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.6.7
+
+Runtime 0.6.7 is for game build 26719430. Multiplayer 0.1.0-beta.38 needs this Runtime. Multiplayer 0.1.0-beta.37 runs with Runtime 0.6.5 or later.
+
+Lua API 1.3.0, native ABI 1 and step draft 10 are unchanged. Existing mods keep working.
+
+### Added
+
+- The Multiplayer plugin can now hook the three game functions that connect two buildings with a flight, teleporter or vehicle route. It needs them to build the same route on every player's game.
+
 ## 0.6.6
 
 Runtime 0.6.6 is for game build 26719430. Multiplayer 0.1.0-beta.37 needs Runtime 0.6.5 or later and runs faster with this one.

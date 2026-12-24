@@ -346,3 +346,6 @@ catalog.catalog("framework.step.region-rng-constructor",0xa06400,true);
 catalog.catalog("framework.step.region-finish",0x3588f0,true);
 catalog.catalog("mp.preview-id-redirect.construct.4821c0",0x4821c0,false);
 catalog.catalog("mp.preview-id-redirect.find.481f60",0x481f60,false);
+catalog.catalog("mp.travel-route-capture.flight.5baa20",0x5baa20,false);
+catalog.catalog("mp.travel-route-capture.teleporter.5e46d0",0x5e46d0,false);
+catalog.catalog("mp.travel-route-capture.vehicle.5ee250",0x5ee250,false);
