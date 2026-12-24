@@ -2,6 +2,20 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.8.5
+
+Runtime 0.8.5 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
+
+### Fixed
+
+- A co-op session no longer ends when a mod removes a player who left from the running session. Versions 0.8.0 to 0.8.4 had this problem.
+- Mod settings are saved even if another program, such as a virus scanner, has the file open for a moment. The Framework now tries again for up to 100 ms.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Versions 0.7.4 to 0.8.4 have the same problem. The fix is planned for the next version.
+
 ## 0.8.4
 
 Runtime 0.8.4 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
