@@ -10,6 +10,8 @@ namespace mt2fw {
 namespace {
 constexpr const char* bar_file = "actionbars.win";
 constexpr const char* tool_file = "CursorBehaviours.txt";
+// What the player carries. The bar leaves a place empty when its item is not in this list.
+constexpr const char* inventory_file = "EditInventory.cfg";
 constexpr const char* bar = "mmoActionBar[id=Edit]";
 constexpr const char* tabs[]{"Interact", "Terrain", "Scenery", "Buildings", "Paths", "NPCs", "Grid", "Network"};
 constexpr double max_radius = 500;
@@ -239,6 +241,9 @@ std::vector<BuildTool> BuildTools::write(data::Files& files) {
             for (const auto& [tab, text] : added)
                 require(document.insert(content(tab) + "/configuration", text) == 1, "The build bar tab differs: " + tab);
         });
+        std::string items;
+        for (const auto& tool : tools_) if (tool.slot >= 0) items += "Item \"" + tool.item() + "\";\n";
+        files.edit(inventory_file, mods, [&](data::Document& document) { require(document.insert("Inventory", items) == 1, "The list of tools differs"); }, true);
     } catch (...) {
         for (auto& tool : tools_) { tool.slot = -1; tool.tab.clear(); }
         throw;

@@ -31,6 +31,7 @@ catalog.catalog("mp.dungeon-input-purchase.147a20",0x148a50,false);
 catalog.catalog("mp.dungeon-gizmo-create.153920",0x154a10,false);
 catalog.catalog("mp.control.item-activate.207820",0x20a2b0,false);
 catalog.catalog("mp.control.item-deactivate.2078a0",0x20a330,false);
+catalog.catalog("build_bar.item.20b630",0x20b630,true);
 catalog.catalog("mp.time-activate-update.20e6d0",0x2112c0,false);
 catalog.catalog("mp.time-activate-update.20e8d0",0x211510,false);
 catalog.catalog("alert.title.236e80",0x236e80,true);

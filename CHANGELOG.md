@@ -2,6 +2,19 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.9.1
+
+Runtime 0.9.1 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
+
+### Fixed
+
+- Tools and buttons of mods now appear in the build bar. In 0.9.0 their places stayed empty, because the game shows only items from its own list `EditInventory.cfg` and the Framework did not add them there.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Versions 0.7.4 to 0.9.0 have the same problem.
+
 ## 0.9.0
 
 Runtime 0.9.0 is for game build 26719430. Lua API 1.6.0 adds the functions below. Native ABI 1 is unchanged, and existing mods keep working without a change.
