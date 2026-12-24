@@ -161,6 +161,7 @@ bool Files::arrived(const std::string& path, const File& file, std::string& caus
     // Replaced files can be large pictures or models. Their size and first part tell them from the original.
     constexpr size_t start_size = 64 * 1024;
     try {
+        if (!file.source.empty() && hold && !hold(file.source)) { cause = "another program locks the file of the mod"; return false; }
         const auto found = peek(path, file.source.empty() ? file.text.size() : start_size);
         if (!found) { cause = "it cannot be found"; return false; }
         if (file.source.empty()) {

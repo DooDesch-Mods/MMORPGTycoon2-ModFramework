@@ -41,6 +41,8 @@ public:
     std::function<void(const std::vector<fs::path>&)> mount;
     // Puts these texts in front of everything else, from memory: no other program can block them.
     std::function<void(const std::map<std::string, std::string_view>&)> serve;
+    // Keeps a file of a mod open until the game ends, so that no other program can lock it. False while it is locked.
+    std::function<bool(const fs::path&)> hold;
     // Opens a file like the game does and reads at most limit bytes. Without it, nothing is checked.
     std::function<std::optional<Part>(const std::string&, size_t limit)> peek;
 

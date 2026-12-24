@@ -49,6 +49,17 @@ void serve(const std::map<std::string, std::string_view>& texts) {
     if (!mount_memory(archive.data(), archive.size(), nullptr, "mt2fw-data.zip", nullptr, 0)) throw std::runtime_error("PHYSFS_mountMemory failed");
 }
 
+bool hold(const fs::path& path) {
+    static std::map<fs::path, HANDLE> held;
+    if (held.contains(path)) return true;
+    // A program that wants the file for itself alone is refused while this handle is open. Reading, replacing and deleting stay possible.
+    const auto file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE) { held[path] = file; return true; }
+    const auto cause = GetLastError();
+    if (cause == ERROR_SHARING_VIOLATION) return false;
+    throw std::runtime_error("the file of the mod cannot be opened, Win32=" + std::to_string(cause));
+}
+
 std::optional<data::Part> peek(const std::string& path, size_t limit) {
     Stat info{};
     if (!stat(path, info) || info.kind == directory_kind) return std::nullopt;
@@ -78,6 +89,7 @@ void connect_game_files(data::Files& files) {
     files.source_list = list;
     files.mount = mount;
     files.serve = serve;
+    files.hold = hold;
     files.peek = peek;
 }
 }
