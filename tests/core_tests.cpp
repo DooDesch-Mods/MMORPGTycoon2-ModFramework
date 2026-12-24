@@ -4,6 +4,7 @@
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
+#include <thread>
 #define CHECK(expression) do { if(!(expression))throw std::runtime_error("Check failed: " #expression); } while(false)
 using namespace mt2fw;
 static int checks=0;
@@ -30,6 +31,19 @@ int main(){
         auto unsafe=manifest("test.unsafe");unsafe["capabilities"].push_back("objects.write");rejects([&]{Manifest::parse(unsafe);});
         unsafe=manifest("test.unsafe");unsafe["entry"]="../escape.lua";rejects([&]{Manifest::parse(unsafe);});
         rejects([&]{confined(root,"../outside");});
+#ifdef _WIN32
+        {
+            // An open stream blocks the replacement of its file.
+            const auto busy=root/"busy.json";atomic_json(busy,{{"value",1}});
+            std::ifstream reader(busy);CHECK(bool(reader));
+            rejects([&]{atomic_json(busy,{{"value",2}});});
+            CHECK(read_json(busy).at("value")==1);++checks;
+            std::thread release([&]{std::this_thread::sleep_for(std::chrono::milliseconds(10));reader.close();});
+            std::string problem;try{atomic_json(busy,{{"value",3}});}catch(const std::exception& error){problem=error.what();}
+            release.join();if(!problem.empty())throw std::runtime_error("Busy file is not replaced: "+problem);
+            CHECK(read_json(busy).at("value")==3);++checks;
+        }
+#endif
         mod(root,"test.first","local count=0; mt2.events.on('update',function() count=count+1; mt2.log.info('first:'..count) end)");
         auto second=manifest("test.second");second["dependencies"]={{"test.first","^1.0.0"}};
         mod(root,"test.second","mt2.events.on('update',function() mt2.log.info('second') end)",second);
