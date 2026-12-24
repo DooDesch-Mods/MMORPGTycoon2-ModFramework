@@ -247,7 +247,7 @@ void refresh() {
         label("dependencies", dependencies.empty() ? tr("No dependencies", "Keine Abhängigkeiten") : std::string(tr("Dependencies:\n", "Abhängigkeiten:\n")) + dependencies);
         label("error", notice.empty() ? plugin->error : notice);
     }
-    const bool can_reload = plugin && plugin->manifest.type == "lua" && !plugin->manifest.capabilities.contains("content");
+    const bool can_reload = plugin && !plugin->manifest.needs_restart();
     label("toggle", plugin && runtime->enabled(plugin->manifest.id) ? tr("Disable", "Deaktivieren") : tr("Enable", "Aktivieren"));
     label("reload", tr("Reload Lua", "Lua neu laden")); disabled("toggle", !plugin); disabled("reload", !can_reload || !pending_reload.empty()); disabled("settings", !plugin);
     auto app = apps.find(selected);
@@ -275,13 +275,13 @@ void invoke(const std::string& value) {
         if (value == "MT2FWToggle") {
             bool enabled = !runtime->enabled(selected);
             require(runtime->set_enabled(selected, enabled), "Mod activation setting was rejected");
-            if (enabled && !plugin->active && plugin->manifest.type == "lua" && !plugin->manifest.capabilities.contains("content")) {
+            if (enabled && !plugin->active && !plugin->manifest.needs_restart()) {
                 require(pending_reload.empty(), "A Lua reload is already pending");
                 pending_reload = selected; notice = tr("Reload requested", "Neuladen angefordert");
             }
         }
         else if (value == "MT2FWReload") {
-            require(plugin->manifest.type == "lua" && !plugin->manifest.capabilities.contains("content"), "This mod requires a restart");
+            require(!plugin->manifest.needs_restart(), "This mod requires a restart");
             require(pending_reload.empty(), "A Lua reload is already pending");
             pending_reload = selected; notice = tr("Reload requested", "Neuladen angefordert");
         } else if (value == "MT2FWApp") {

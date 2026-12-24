@@ -16,6 +16,8 @@
 #include <tuple>
 #include "game_log.h"
 #include "adapter.h"
+#include "game_files.h"
+#include "ui_widgets.h"
 #include "desktop_ui.h"
 #include "world_markers.h"
 #include "document_ui.h"
@@ -147,8 +149,8 @@ bool diagnostic_response_terminal=false;
 uint64_t diagnostic_response_attempts=0;
 std::string details_mod;
 char filter[128]{};
-char console_input[2048]="{\"mod\":\"example.hello\",\"operation\":\"world.status\",\"arguments\":{}}";
-std::deque<Json> console_requests;
+char console_input[2048]="mt2.world.status()";
+std::deque<std::string> console_lines;
 std::deque<double> timings;
 std::deque<double> original_timings,total_timings;
 std::string benchmark_mode="reference";
@@ -574,31 +576,28 @@ void menu_input(bool visible) {
 void menu_state(bool visible) {
     show_menu=visible;menu_input(visible);
 }
+bool key_down(const Json& key) {
+    const auto binding=KeyBinding::parse(key);
+    if(!window||show_menu||mt2::desktop::visible()||(ui_ready&&ImGui::GetIO().WantTextInput)||SDL_GetKeyboardFocus()!=window)return false;
+    int count=0;const bool* keys=SDL_GetKeyboardState(&count);const auto mods=SDL_GetModState();
+    return binding.scancode<count&&keys[binding.scancode]&&(!(binding.modifiers&KeyBinding::ctrl)||mods&SDL_KMOD_CTRL)&&
+        (!(binding.modifiers&KeyBinding::shift)||mods&SDL_KMOD_SHIFT)&&(!(binding.modifiers&KeyBinding::alt)||mods&SDL_KMOD_ALT);
+}
 Json ui_request(const std::string& op,const Json& args) {
     if(op=="ui.world_marker"||op=="ui.world_project")return mt2::world_markers::request(op,args);
     if(op=="ui.app")return mt2::desktop::app(args);
     if(op=="ui.new_world")return mt2::desktop::new_world(args);
     if(op=="ui.native")return mt2::desktop::native_window(args);
+    if(op=="ui.notify")return mt2::widgets::notify(args);
     if(!ui_ready||!ImGui::GetCurrentContext())throw std::runtime_error("UI context unavailable");
     if(op=="ui.document"||op=="ui.image.load")return mt2fw::document_ui::request(op,args,root);
     auto id=args.at("mod_id").get<std::string>();
     if(op=="ui.begin") {
-        auto title=args.at("title").get<std::string>();if(title.size()>256)throw std::runtime_error("Window title exceeds 256 bytes");
         size_t index=0;for(auto& plugin:runtime->plugins()){if(plugin->manifest.id==id)break;if(plugin->manifest.capabilities.contains("ui"))++index;}
-        auto display=ImGui::GetIO().DisplaySize;int columns=(std::max)(1,int((display.x-40)/400));
-        ImGui::SetNextWindowPos(ImVec2(24+float(index%columns)*400,64+float(index/columns)*210),ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(376,180),ImGuiCond_FirstUseEver);
-        auto flags=(show_menu||mt2::desktop::visible())?ImGuiWindowFlags_NoInputs:ImGuiWindowFlags_None;
-        return ImGui::Begin((title+"###"+id+":"+title).c_str(),nullptr,flags);
+        return mt2::widgets::begin(id,args,index,show_menu||mt2::desktop::visible());
     }
     if(op=="ui.end"){ImGui::End();return true;}
-    ImGui::PushID(id.c_str());Json result;
-    if(op=="ui.text"){auto value=args.at("text").get<std::string>();if(value.size()>8192)throw std::runtime_error("UI text exceeds 8192 bytes per widget");ImGui::TextUnformatted(value.c_str());result=true;}
-    else if(op=="ui.button")result=ImGui::Button(args.at("label").get<std::string>().c_str());
-    else if(op=="ui.checkbox"){bool value=args.at("value");ImGui::Checkbox(args.at("label").get<std::string>().c_str(),&value);result=value;}
-    else if(op=="ui.number"){float value=args.at("value");ImGui::SliderFloat(args.at("label").get<std::string>().c_str(),&value,args.at("min"),args.at("max"));result=value;}
-    else {ImGui::PopID();throw std::runtime_error("Unknown UI operation: "+op);}
-    ImGui::PopID();return result;
+    return mt2::widgets::draw(id,op,args);
 }
 void render_menu() {
     if(!show_menu)return;
@@ -617,16 +616,18 @@ void render_menu() {
             bool active=runtime->enabled(p->manifest.id);
             if(ImGui::Checkbox(p->manifest.name.c_str(),&active))runtime->set_enabled(p->manifest.id,active);
             ImGui::SameLine();ImGui::TextDisabled("%s | %s",p->manifest.version.c_str(),p->manifest.type.c_str());
-            if(p->manifest.type=="lua"&&!p->manifest.capabilities.contains("content")){ImGui::SameLine();if(ImGui::SmallButton(tr("Neu laden","Reload")))runtime->request_reload(p->manifest.id);}
+            if(!p->manifest.needs_restart()){ImGui::SameLine();if(ImGui::SmallButton(tr("Neu laden","Reload")))runtime->request_reload(p->manifest.id);}
             else {ImGui::SameLine();ImGui::TextDisabled("%s",tr("Neustart erforderlich","Restart required"));}
             if(!p->error.empty())ImGui::TextWrapped("%s",p->error.c_str());
             if(!p->manifest.dependencies.empty()&&ImGui::TreeNode(tr("Abhängigkeiten","Dependencies"))){for(auto& [name,range]:p->manifest.dependencies)ImGui::Text("%s %s",name.c_str(),range.c_str());ImGui::TreePop();}
             for(auto it=p->config_schema.begin();it!=p->config_schema.end();++it) {
                 const auto key=it.key();auto schema=it.value();auto label=schema.value("label",key);bool changed=false;Json value=p->config.at(key);
-                if(schema["type"]=="boolean"){bool v=value;changed=ImGui::Checkbox(label.c_str(),&v);value=v;}
+                if(schema.contains("options"))changed=mt2::widgets::choice(label,value,schema["options"]);
+                else if(schema["type"]=="boolean"){bool v=value;changed=ImGui::Checkbox(label.c_str(),&v);value=v;}
                 else if(schema["type"]=="integer"){int v=value;changed=ImGui::SliderInt(label.c_str(),&v,schema.value("min",0),schema.value("max",100));value=v;}
                 else if(schema["type"]=="number"){float v=value;changed=ImGui::SliderFloat(label.c_str(),&v,schema.value("min",0.f),schema.value("max",100.f));value=v;}
                 else if(schema["type"]=="string"){std::array<char,1024> buffer{};auto s=value.get<std::string>();std::memcpy(buffer.data(),s.c_str(),std::min(s.size(),buffer.size()-1));changed=ImGui::InputText(label.c_str(),buffer.data(),buffer.size());value=buffer.data();}
+                if(schema.contains("description")&&ImGui::IsItemHovered())ImGui::SetTooltip("%s",schema["description"].get_ref<const std::string&>().c_str());
                 if(changed)runtime->request(*p,"config.set",{{"key",key},{"value",value}});
             }
             if(developer)ImGui::Text("%s: %.3f ms | %llu %s",tr("Letzter Aufruf","Last call"),p->last_ms,p->calls,tr("Aufrufe","calls"));
@@ -653,10 +654,13 @@ void render_menu() {
                 }
                 ImGui::EndChild();
             }
-            if(ImGui::CollapsingHeader(tr("API-Konsole","API console"))) {
-                ImGui::TextWrapped("%s",tr("JSON-Anfrage an eine aktive Mod. Fähigkeiten und Spielthread-Prüfungen gelten auch hier.","JSON request for an active mod. Capability and game-thread checks also apply here."));
-                ImGui::InputTextMultiline("##console",console_input,sizeof(console_input),ImVec2(-1,70));
-                if(ImGui::Button(tr("Ausführen","Execute"))){try{if(console_requests.size()>=8)throw std::runtime_error("Console queue is full");console_requests.push_back(Json::parse(console_input));}catch(const std::exception& error){runtime->log("console","error",error.what());}}
+            if(ImGui::CollapsingHeader(tr("Lua-Konsole","Lua console"),ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::TextWrapped("%s",tr("Lua-Code oder ein Befehl wie /help. Das Ergebnis steht im Log.","Lua code, or a command such as /help. The result appears in the log."));
+                ImGui::SetNextItemWidth(-120);
+                const bool entered=ImGui::InputText("##console",console_input,sizeof(console_input),ImGuiInputTextFlags_EnterReturnsTrue);
+                if(entered)ImGui::SetKeyboardFocusHere(-1);
+                ImGui::SameLine();
+                if((ImGui::Button(tr("Ausführen","Run"))||entered)&&console_input[0])console_lines.push_back(console_input);
             }
             if(ImGui::CollapsingHeader(tr("Objektinspektor","Object inspector"))) {
                 static Json inspected=Json::array();
@@ -759,6 +763,7 @@ void diagnostics(bool terminal=false) {
             auto text=args.at("text").get<std::string>();if(text.size()>256||text.find('\0')!=std::string::npos)throw std::runtime_error("Diagnostic text exceeds its input budget");
             ImGui::GetIO().AddInputCharactersUTF8(text.c_str());result={{"accepted",true}};
         }
+        else if(op=="console")result={{"result",runtime->console(args.at("line").get<std::string>())}};
         else if(op=="plugin_request") {
             auto plugin_id=args.at("id").get<std::string>();
             auto found=std::find_if(runtime->plugins().begin(),runtime->plugins().end(),[&](auto& p){return p->manifest.id==plugin_id&&p->active;});
@@ -831,12 +836,12 @@ void update(void* game,float dt) {
             mt2::frame(*runtime,dt);mt2::world_markers::frame();drain_saves();runtime->end_frame();mt2::desktop::end_frame();
             try{mt2::desktop::frame(german);}catch(const std::exception& error){report(std::string("Mods desktop failed: ")+error.what());}
         }++frames;
-        auto commands=std::move(console_requests);console_requests.clear();
-        for(auto& command:commands){try{
-            auto id=command.at("mod").get<std::string>();auto found=std::find_if(runtime->plugins().begin(),runtime->plugins().end(),[&](auto& p){return p->active&&p->manifest.id==id;});
-            if(found==runtime->plugins().end())throw std::runtime_error("Console mod is not active: "+id);
-            auto result=runtime->request(**found,command.at("operation"),command.value("arguments",Json::object()));runtime->log(id,"info","Console result: "+result.dump());
-        }catch(const std::exception& error){runtime->log("console","error",error.what());}}
+        auto lines=std::move(console_lines);console_lines.clear();
+        for(auto& line:lines){
+            runtime->log("console","info","> "+line);
+            try{auto result=runtime->console(line);runtime->log("console","info",result.empty()?"(no result)":result);}
+            catch(const std::exception& error){runtime->log("console","error",error.what());}
+        }
         diagnostics();
         auto finish=std::chrono::steady_clock::now();if(finish-previous_status>std::chrono::seconds(1)){previous_status=finish;atomic_json(root/"status.json",status());}
         double core_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count()+auxiliary+auxiliary_ms+paired_ms;auxiliary_ms=0;
@@ -893,7 +898,7 @@ bool swap(SDL_Window* target) {
             if(management)ImGui::PushStyleVar(ImGuiStyleVar_Alpha,0.f);
             runtime->rendering=true;runtime->emit("render");runtime->rendering=false;
             if(management)ImGui::PopStyleVar();
-            render_menu();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());capture();
+            render_menu();mt2::widgets::draw_notices();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());capture();
         }
     }catch(const std::exception& error){if(runtime)runtime->rendering=false;report(std::string("Framework render failed: ")+error.what());}
     auxiliary_ms+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();return step_runtime::native_swap(target);
@@ -945,9 +950,10 @@ bool poll(SDL_Event* event) {
         if(event->type==SDL_EVENT_KEY_DOWN&&!event->key.repeat&&!show_menu&&!mt2::desktop::visible()) {
             std::vector<Json> owned;
             bool typing=ui_ready&&ImGui::GetIO().WantTextInput;
-            for(auto& p:runtime->plugins())if(p->active&&(!typing||(event->key.scancode>=SDL_SCANCODE_F1&&event->key.scancode<=SDL_SCANCODE_F12)))for(auto& [name,scancode]:p->hotkeys)if(scancode==event->key.scancode) {
-                owned.push_back({{"name",name},{"owner",p->manifest.id},{"scancode",scancode}});
-            }
+            const KeyBinding pressed{int(event->key.scancode),(event->key.mod&SDL_KMOD_CTRL?KeyBinding::ctrl:0)|(event->key.mod&SDL_KMOD_SHIFT?KeyBinding::shift:0)|(event->key.mod&SDL_KMOD_ALT?KeyBinding::alt:0)};
+            const bool function_key=event->key.scancode>=SDL_SCANCODE_F1&&event->key.scancode<=SDL_SCANCODE_F12;
+            for(auto& p:runtime->plugins())if(p->active&&(!typing||function_key))for(auto& [name,binding]:p->hotkeys)if(binding==pressed)
+                owned.push_back({{"name",name},{"owner",p->manifest.id},{"scancode",binding.scancode}});
             // A failing callback may clear its owner's bindings, so dispatch after taking the snapshot.
             for(auto& value:owned)runtime->emit("input",value);
         }
@@ -1076,7 +1082,8 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         root=receipt->profile;fs::create_directories(root/"diagnostics");mt2::initialize(receipt->game,root);
         FILETIME created{},exited{},kernel{},user{};if(!GetProcessTimes(GetCurrentProcess(),&created,&exited,&kernel,&user))throw std::runtime_error("Process creation time unavailable");
         process_started=std::to_string((uint64_t(created.dwHighDateTime)<<32)|created.dwLowDateTime);
-        runtime=std::make_unique<Runtime>(root,[](const std::string& op,const Json& args){if(op.starts_with("ui."))return ui_request(op,args);return mt2::request(op,args);});
+        runtime=std::make_unique<Runtime>(root,[](const std::string& op,const Json& args)->Json{if(op.starts_with("ui."))return ui_request(op,args);if(op=="input.down")return key_down(args.at("key"));return mt2::request(op,args);});
+        mt2::connect_game_files(*runtime->data);
         auto notice=[](const std::string& message){
             std::string error;
             if(!mt2::game_log("[MT2 Mod Framework] "+message,error)){

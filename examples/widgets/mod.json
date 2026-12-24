@@ -1,0 +1,14 @@
+{
+  "id": "example.widgets",
+  "name": "Widgets and Overlay",
+  "version": "1.0.0",
+  "api_version": "1.4.0",
+  "type": "lua",
+  "entry": "main.lua",
+  "capabilities": [
+    "ui",
+    "input",
+    "world.read"
+  ],
+  "multiplayer": "local"
+}

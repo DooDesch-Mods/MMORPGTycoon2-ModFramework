@@ -51,13 +51,15 @@ uint64_t checked_handle(const Json& value) {
     auto uid=value.at("uid").get<std::string>();size_t used=0;auto result=std::stoull(uid,&used);if(used!=uid.size()||!result)throw std::runtime_error("Invalid object ID");return result;
 }
 Json prop(const native::PropState& row) {return {{"handle",handle(row.uid)},{"x",row.x},{"y",row.y},{"z",row.z}};}
+// Runs the actions queued before this frame. A callback can ask for any of them: an action stays queued until
+// it ran, and its result is stored before action_completed. Actions queued by a callback run in the next frame.
 void perform_actions(Runtime& runtime) {
-    auto ready=std::move(pending);pending.clear();
-    for(auto& action:ready) {
+    for(auto left=pending.size();left&&!pending.empty();--left) {
+        auto action=pending.front();
         bool attempted=false;std::string error;bool confirmed=false;Json object;
         try {
             if(!world||action.epoch!=runtime.epoch)throw std::runtime_error("Action belongs to a world that is no longer active");
-            if(action.instance&&!std::any_of(runtime.plugins().begin(),runtime.plugins().end(),[&](const auto& plugin){return plugin->active&&plugin->manifest.id==action.owner&&plugin->instance==action.instance;}))
+            if(action.instance&&!runtime.running(action.owner,action.instance))
                 throw std::runtime_error("Action owner was disabled or replaced before execution");
             auto& args=action.arguments;
             if(action.operation=="gameplay.action") {
@@ -79,9 +81,9 @@ void perform_actions(Runtime& runtime) {
         if(!object.is_null())action.result[action.operation=="gameplay.action"?"result":"object"]=object;
         if(action.operation=="gameplay.action")action.result["operation"]=action.arguments.at("operation");
         if(!confirmed)runtime.log(action.owner,attempted?"error":"warn",action.operation+": "+error);
-        runtime.emit("action_completed",action.result);
-        completed[action.id]=action;completed_order.push_back(action.id);
+        pending.pop_front();completed[action.id]=action;completed_order.push_back(action.id);
         if(completed_order.size()>256){completed.erase(completed_order.front());completed_order.pop_front();}
+        runtime.emit("action_completed",action.result);
     }
 }
 }
@@ -112,11 +114,21 @@ void observe_world(Runtime& runtime) {
         if(!world||folder!=current_world){current_world=folder;world=true;runtime.world_ready(folder);}
     }else if(world){runtime.world_leave();world=false;current_world.clear();}
 }
+// Reading the clock checks several memory pages, so a new day is noticed within half a second.
+void emit_day(Runtime& runtime) {
+    static uint64_t epoch=0;static int day=0,frames=0;
+    if(!world||(epoch==runtime.epoch&&++frames<30))return;
+    frames=0;native::ClockState clock;std::string error;
+    if(!native::read_clock(clock,error)){static bool reported=false;if(!reported){reported=true;runtime.log("framework","warn","day_started is unavailable: "+error);}return;}
+    const bool started=epoch==runtime.epoch&&clock.flat_day!=day;epoch=runtime.epoch;day=int(clock.flat_day);
+    if(started)runtime.emit("day_started",{{"day",day},{"epoch",epoch}});
+}
 void frame(Runtime& runtime,float dt) {
     observe_world(runtime);
     perform_actions(runtime);
     auto changes=native::take_object_changes();
     if(world)for(auto& change:changes){auto object=prop(change.prop);object["deleted"]=change.removed;runtime.emit("object_changed",{{"operation",change.operation},{"source","native"},{"object",object}});}
+    emit_day(runtime);
     runtime.emit("update",{{"dt",dt},{"epoch",runtime.epoch}});
 }
 Json request(const std::string& op,const Json& args) {

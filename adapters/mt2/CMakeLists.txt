@@ -134,7 +134,7 @@ target_include_directories(mt2fw_terrain_samples_tests PRIVATE .)
 target_link_libraries(mt2fw_terrain_samples_tests PRIVATE mt2fw_core)
 target_compile_options(mt2fw_terrain_samples_tests PRIVATE /W4 /WX /utf-8)
 add_test(NAME framework_terrain_samples COMMAND mt2fw_terrain_samples_tests)
-add_library(MT2Framework SHARED runtime.cpp game_log.cpp adapter.cpp desktop_ui.cpp document_ui.cpp world_markers.cpp
+add_library(MT2Framework SHARED runtime.cpp game_log.cpp game_files.cpp ui_widgets.cpp adapter.cpp desktop_ui.cpp document_ui.cpp world_markers.cpp
   "${CMAKE_CURRENT_BINARY_DIR}/framework-ui.rc")
 target_include_directories(MT2Framework PRIVATE "${FRAMEWORK}/src/core" "${FRAMEWORK}/src/loader")
 target_compile_definitions(MT2Framework PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

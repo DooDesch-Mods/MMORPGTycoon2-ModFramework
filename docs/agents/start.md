@@ -4,7 +4,7 @@ title: Build a mod with an agent
 
 # Build a mod with an agent
 
-Use the same public contract and complete examples as a human modder. The current Lua API is **1.3.0**; the native C ABI is **1**. Set `api_version` in `mod.json` to the oldest Lua API that has every function you call. The [API reference](../reference/index.md) lists `Since` and `Requires Framework` per function; older runtimes refuse a newer `api_version`. The [compatibility page](../compatibility.md) names the supported game build.
+Use the same public contract and complete examples as a human modder. The current Lua API is **1.4.0**; the native C ABI is **1**. Set `api_version` in `mod.json` to the oldest Lua API that has every function you call. The [API reference](../reference/index.md) lists `Since` and `Requires Framework` per function; older runtimes refuse a newer `api_version`. The [compatibility page](../compatibility.md) names the supported game build.
 
 ## Context to give your agent
 

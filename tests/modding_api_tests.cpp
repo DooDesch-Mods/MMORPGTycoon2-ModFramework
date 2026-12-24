@@ -1,0 +1,303 @@
+// Checks game data edits, tasks, calls between mods, shortcuts, files and the console with a controlled host.
+#include "mt2fw/core.h"
+#include "data_document.h"
+#include "data_files.h"
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <thread>
+
+using namespace mt2fw;
+namespace {
+int checks = 0;
+void expect(bool result, const std::string& cause) { ++checks; if (!result) throw std::runtime_error(cause); }
+template<class Call> void rejects(Call call, const std::string& cause) {
+    try { call(); } catch (const std::exception& error) {
+        expect(std::string(error.what()).find(cause) != std::string::npos, "Wrong cause, expected \"" + cause + "\": " + error.what());
+        return;
+    }
+    throw std::runtime_error("Expected rejection did not occur: " + cause);
+}
+void write(const fs::path& file, const std::string& text) {
+    fs::create_directories(file.parent_path());
+    std::ofstream stream(file, std::ios::binary);
+    stream << text;
+    stream.close();
+    if (!stream) throw std::runtime_error("Cannot write fixture: " + path_text(file));
+}
+std::string read(const fs::path& file) {
+    std::ifstream stream(file, std::ios::binary);
+    if (!stream) throw std::runtime_error("Cannot read result: " + path_text(file));
+    return {std::istreambuf_iterator<char>{stream}, {}};
+}
+const std::string nodes = R"(# Nodes
+mmoNetworkNodeDefinition
+{
+	name "Wan"; # keep this comment
+	tooltip "a \"quoted; {text}\""
+	capacity 20;
+	reach 500.0;
+	kinds { value 1; value 2; }
+}
+mmoNetworkNodeDefinition {
+	name "Hub"
+	capacity 40
+	size 1.0 2.0 3.0;
+	empty;
+	transient true;
+}
+)";
+
+void documents() {
+    using data::Document;
+    const std::string wan = "mmoNetworkNodeDefinition[name=Wan]";
+    Document document(nodes);
+    expect(document.get("mmoNetworkNodeDefinition/capacity") == Json({20, 40}), "Values are missing");
+    expect(document.get("mmoNetworkNodeDefinition[2]/name") == Json({"Hub"}), "Index selects another block");
+    expect(document.get("**/value") == Json({1, 2}) && document.get("*/kinds/value[2]") == Json({2}), "Wildcards differ");
+    expect(document.get(wan + "/tooltip") == Json({"a \"quoted; {text}\""}), "Escaped text changed");
+    expect(document.get("mmoNetworkNodeDefinition[2]/transient") == Json({true}), "Boolean changed");
+    expect(document.get("mmoNetworkNodeDefinition[2]/size") == Json({"1.0 2.0 3.0"}), "Number list changed");
+    expect(document.get("missing/value").empty(), "Missing value was invented");
+
+    expect(document.set(wan + "/capacity", 9999) == 1, "Wrong change count");
+    auto expected = nodes;
+    expected.replace(expected.find("capacity 20"), 11, "capacity 9999");
+    expect(document.text() == expected, "An edit changed other text");
+    document.set(wan + "/tooltip", "say \"hi\"");
+    expect(document.get(wan + "/tooltip") == Json({"say \"hi\""}), "Quotes were lost");
+    document.set("mmoNetworkNodeDefinition[2]/size", {4, 5.5, 6});
+    expect(document.get("mmoNetworkNodeDefinition[2]/size") == Json({"4 5.5 6"}), "List was not written");
+    document.set("mmoNetworkNodeDefinition[2]/empty", 3);
+    expect(document.get("mmoNetworkNodeDefinition[2]/empty") == Json({3}), "Empty statement got no value");
+    expect(document.set_each("mmoNetworkNodeDefinition/capacity", {1, 2}) == 2 && document.get("*/capacity") == Json({1, 2}), "Values went to other matches");
+    expect(document.insert(wan, "\tcost 7;") == 1 && document.get(wan + "/cost") == Json({7}), "Statement was not inserted");
+    document.insert("", "mmoNetworkNodeDefinition { name \"New\"; }");
+    expect(document.get("mmoNetworkNodeDefinition/name").size() == 3, "Block was not added");
+    expect(document.remove("**/value") == 2 && document.get("**/value").empty(), "Values were not removed");
+    expect(document.remove(wan) == 1 && document.get("mmoNetworkNodeDefinition/name") == Json({"Hub", "New"}), "Block was not removed");
+
+    rejects([&] { document.set("nothing/here", 1); }, "matched nothing: nothing/here");
+    rejects([&] { document.set("mmoNetworkNodeDefinition", 1); }, "names a block");
+    rejects([&] { document.set("*/capacity", "1; } evil {"); }, "without quotes");
+    rejects([&] { document.insert("", "block {"); }, "unbalanced");
+    rejects([&] { document.insert("", "} block {"); }, "unbalanced");
+    rejects([&] { document.get("a//b"); }, "empty part");
+    rejects([&] { document.get("a[0]"); }, "from 1");
+    Document unbalanced("a { b 1; } }\nc 2;");
+    expect(unbalanced.get("c") == Json({2}), "An extra brace hid later values");
+    Document open("a { b 1;");
+    expect(open.set("a/b", 2) == 1 && open.text() == "a { b 2;", "An open block was damaged");
+}
+
+struct Host {
+    fs::path root;
+    std::map<std::string, std::string> game{{"network.def", nodes}, {"icons/a.png", "original"}, {"folder/b.def", "b 1;"}};
+    std::vector<fs::path> mounted;
+    std::map<std::string, Json> actions;
+    std::vector<std::string> notices;
+    std::unique_ptr<Runtime> runtime;
+    explicit Host(const std::string& name) : root(fs::current_path() / "evidence" / ("modding-api-" + name + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))) {}
+    void mod(const std::string& id, const std::string& script, std::vector<std::string> capabilities = {}, Json more = Json::object()) {
+        Json manifest{{"id", id}, {"name", id}, {"version", "1.0.0"}, {"api_version", "1.4.0"}, {"type", "lua"}, {"entry", "main.lua"},
+            {"capabilities", capabilities.empty() ? Json::array() : Json(capabilities)}, {"multiplayer", "shared"}};
+        manifest.update(more);
+        write(root / "mods" / id / "main.lua", script);
+        atomic_json(root / "mods" / id / "mod.json", manifest);
+    }
+    Runtime& start() {
+        runtime = std::make_unique<Runtime>(root, [this](const std::string& op, const Json& args) -> Json {
+            if (op == "actions.place") { actions["one"] = {{"id", "one"}, {"status", "accepted"}}; return actions["one"]; }
+            if (op == "actions.status") return actions.at(args.at("id"));
+            if (op == "ui.notify") { notices.push_back(args.at("text")); return true; }
+            if (op == "world.status") return {{"loaded", true}, {"name", "Fixture"}, {"epoch", 1}};
+            throw std::runtime_error("Unexpected fixture operation: " + op);
+        });
+        runtime->data->source = [this](const std::string& path) -> std::optional<std::string> {
+            const auto found = game.find(path);
+            return found == game.end() ? std::nullopt : std::optional(found->second);
+        };
+        runtime->data->source_list = [](const std::string& folder) { return folder.empty() ? std::vector<std::string>{"network.def", "folder/"} : std::vector<std::string>{"b.def"}; };
+        runtime->data->mount = [this](const std::vector<fs::path>& folders) { mounted = folders; };
+        runtime->load();
+        return *runtime;
+    }
+    Plugin& plugin(const std::string& id) {
+        for (auto& plugin : runtime->plugins()) if (plugin->manifest.id == id) return *plugin;
+        throw std::runtime_error("Fixture mod is missing: " + id);
+    }
+    bool logged(const std::string& text) {
+        for (auto& line : runtime->logs()) if (line.message.find(text) != std::string::npos) return true;
+        return false;
+    }
+    void active(const std::string& id) { expect(plugin(id).active, id + " stopped: " + plugin(id).error); }
+};
+
+void data_mods() {
+    Host host("data");
+    const std::string wan = "'mmoNetworkNodeDefinition[name=Wan]/";
+    host.mod("a.first", "assert(mt2.data.set('network.def', " + wan + "capacity', 100) == 1)\n"
+        "mt2.data.set('network.def', " + wan + "reach', function(old, i) assert(old == 500.0 and i == 1) return old * 2 end)\n"
+        "assert(mt2.data.list('')[1] == 'folder/' and mt2.data.list('folder')[1] == 'b.def')\n"
+        "mt2.data.write('folder/new.def', 'x 1;')\n"
+        "mt2.events.on('world_ready', function() local ok, cause = pcall(mt2.data.write, 'late.def', 'x') assert(not ok and cause:find('once at startup')) end)", {"data"});
+    host.mod("b.second", "assert(mt2.data.get('network.def', " + wan + "reach')[1] == 1000)\n"
+        "mt2.data.set('network.def', " + wan + "capacity', 300)\nassert(mt2.data.overlay('files') == 2)", {"data"});
+    write(host.root / "mods/b.second/files/icons/a.png", "replacement");
+    write(host.root / "mods/b.second/files/folder/new.def", "x 2;");
+    host.mod("c.broken", "mt2.data.set('network.def', " + wan + "capacity', 1)\nerror('stop here')", {"data"});
+    host.mod("d.local", "mt2.data.overlay('look')\nlocal ok, cause = pcall(mt2.data.set, 'network.def', '*/capacity', 1)\nassert(not ok and cause:find('local mod'))", {"data"}, {{"multiplayer", "local"}});
+    write(host.root / "mods/d.local/look/icons/new.png", "picture");
+    host.mod("e.none", "local ok, cause = pcall(mt2.data.read, 'network.def') assert(not ok and cause:find('Missing capability: data'))");
+    host.mod("f.escape", "for _, path in ipairs({'../x', 'user/save/x', 'a\\\\b', '/x', 'C:x', 'a//b'}) do assert(not pcall(mt2.data.write, path, 'x'), path) end", {"data"});
+    write(host.root / "cache/data/stale.def", "old");
+    auto& runtime = host.start();
+    for (const char* id : {"a.first", "b.second", "d.local", "e.none", "f.escape"}) host.active(id);
+    expect(!host.plugin("c.broken").active, "A failing script kept running");
+    runtime.world_ready("Fixture");
+    host.active("a.first");
+
+    const auto cache = host.root / "cache/data";
+    const auto text = read(cache / "network.def");
+    expect(text.find("capacity 300;") != std::string::npos && text.find("reach 1000;") != std::string::npos, "Edits of two mods were not combined: " + text);
+    expect(text.find("# keep this comment") != std::string::npos && text.find("capacity 40") != std::string::npos, "Untouched text changed");
+    expect(!fs::exists(cache / "stale.def") && !fs::exists(cache / "folder/new.def"), "Old or replaced files were handed to the game");
+    expect(host.mounted.size() == 3 && host.mounted.back() == cache, "Changed files are not on top");
+    expect(host.logged("a.first sets 100, b.second sets 300"), "Conflicting values were not reported");
+    expect(host.logged("folder/new.def from a.first is replaced by b.second"), "Replaced file was not reported");
+    const auto manifest = runtime.shared_manifest();
+    expect(manifest.back().at("id") == "mt2fw.data" && manifest.back().at("sha256") == runtime.data->shared_digest(), "Peers cannot compare game data");
+    expect(!runtime.reload("a.first"), "A data mod reloaded although the game keeps the old data");
+
+    Host visual("visual");
+    visual.mod("a.look", "mt2.data.write('icons/a.png', 'new')", {"data"}, {{"multiplayer", "local"}});
+    visual.start();
+    visual.active("a.look");
+    expect(visual.runtime->data->count() == 1 && visual.runtime->shared_manifest().empty(), "A picture blocks multiplayer");
+}
+
+void update(Runtime& runtime, int times = 1) {
+    for (int i = 0; i < times; ++i) { std::this_thread::sleep_for(std::chrono::milliseconds(6)); runtime.emit("update", {{"dt", .006}, {"epoch", 1}}); }
+}
+
+void tasks() {
+    Host host("tasks");
+    host.mod("a.tasks", R"(
+local steps = {}
+local function step(name) steps[#steps + 1] = name mt2.storage.set('steps', table.concat(steps, ',')) end
+mt2.timer.after(0, function() step('after') end)
+local count, every = 0, nil
+every = mt2.timer.every(0.001, function() count = count + 1 if count == 3 then step('every') assert(mt2.timer.cancel(every)) end end)
+assert(not mt2.timer.cancel(999))
+mt2.task.run(function(argument)
+    step(argument)
+    local world = mt2.task.wait_event('world_ready')
+    step(world.name)
+    mt2.task.wait(0.001)
+    assert(mt2.task.wait_event('saved', 0.001) == nil)
+    step('timeout')
+    local result = mt2.task.wait_action(mt2.actions.place('x', 1, 2, 3))
+    step(result.status)
+end, 'begin')
+local stopped = mt2.task.run(function() mt2.task.wait(0) step('never') end)
+assert(mt2.task.cancel(stopped))
+assert(not pcall(mt2.task.wait, 1))
+)", {"objects.write"});
+    host.mod("b.fails", "mt2.task.run(function()\n mt2.task.wait(0)\n local value = nil\n return value.field\nend)");
+    host.mod("c.loops", "mt2.task.run(function() mt2.task.wait(0) while true do pcall(function() while true do end end) end end)");
+    host.mod("d.nested", "mt2.events.on('world_ready', function() while true do coroutine.resume(coroutine.create(function() while true do end end)) end end)");
+    auto& runtime = host.start();
+    for (const char* id : {"a.tasks", "b.fails", "c.loops", "d.nested"}) host.active(id);
+    update(runtime, 5);
+    expect(!host.plugin("b.fails").active && host.plugin("b.fails").error.find("main.lua:4:") != std::string::npos, "Task error lost its line: " + host.plugin("b.fails").error);
+    expect(host.plugin("c.loops").error.find("instruction budget") != std::string::npos, "An endless loop in a task was not stopped: " + host.plugin("c.loops").error);
+    runtime.world_ready("Fixture");
+    expect(host.plugin("d.nested").error.find("instruction budget") != std::string::npos, "Endless coroutines were not stopped: " + host.plugin("d.nested").error);
+    update(runtime, 6);
+    host.actions["one"]["status"] = "confirmed";
+    runtime.emit("action_completed", {{"id", "other"}, {"status", "rejected"}});
+    runtime.emit("action_completed", host.actions["one"]);
+    host.active("a.tasks");
+    const auto steps = host.plugin("a.tasks").profile_data.value("steps", "");
+    expect(steps == "begin,after,every,Fixture,timeout,confirmed", "Task order differs: " + steps);
+}
+
+void services() {
+    Host host("services");
+    host.mod("a.library", R"(
+mt2.mods.export('add', function(a, b, c) assert(c == nil) return a + b end)
+mt2.mods.export('fail', function() error('library problem') end)
+mt2.mods.export('ping', function(n) return mt2.mods.call('b.user', 'pong', n) end)
+mt2.commands.add('sum', 'Adds two numbers', function(a, b) return a + b end)
+mt2.events.on('b.user:hello', function(event) mt2.storage.set('heard', event.text) end)
+assert(not pcall(mt2.commands.add, 'help', 'x', function() end))
+)");
+    host.mod("b.user", R"(
+assert(mt2.mods.call('a.library', 'add', 2, 3, nil) == 5)
+local ok, cause = pcall(mt2.mods.call, 'a.library', 'fail')
+assert(not ok and cause:find('library problem'), cause)
+assert(not pcall(mt2.mods.call, 'a.library', 'missing') and not pcall(mt2.mods.call, 'x.y', 'add'))
+mt2.mods.export('pong', function(n) if n == 0 then return 'done' end return mt2.mods.call('a.library', 'ping', n - 1) end)
+assert(mt2.mods.get('x.y') == nil and mt2.mods.get('a.library').exports[1] == 'add')
+assert(mt2.files.text('note.txt') == 'hi' and mt2.files.json('data/values.json').list[2] == 5)
+assert(mt2.files.list()[1] == 'data/' and not pcall(mt2.files.text, '../a.library/main.lua'))
+assert(mt2.json.decode(mt2.json.encode({a = {1, 2}})).a[2] == 2)
+mt2.storage.set('one', 1) mt2.storage.set('two', 2)
+assert(#mt2.storage.keys() == 2 and mt2.storage.remove('one') and not mt2.storage.remove('one'))
+mt2.config.define('mode', {type = 'string', default = 'a', options = {'a', 'b'}})
+assert(not pcall(mt2.config.set, 'mode', 'c'))
+mt2.events.on('config_changed', function(event) mt2.storage.set('changed', event.old .. event.value) end)
+mt2.events.on('world_ready', function()
+    mt2.events.emit('b.user:hello', {text = 'hey'})
+    assert(not pcall(mt2.events.emit, 'a.library:hello'))
+    assert(mt2.mods.call('a.library', 'ping', 3) == 'done')
+    local ok, cause = pcall(mt2.mods.call, 'a.library', 'ping', 50)
+    assert(not ok and cause:find('too deeply'), cause)
+    mt2.ui.notify('hello')
+end)
+mt2.input.bind('open', 'Ctrl+Shift+F8', function() end)
+mt2.input.bind('old', 66, function() end)
+assert(not pcall(mt2.input.bind, 'x', 'F10', function() end) and not pcall(mt2.input.bind, 'x', 'Hyper+A', function() end))
+)", {"ui", "input"});
+    write(host.root / "mods/b.user/note.txt", "hi");
+    write(host.root / "mods/b.user/data/values.json", R"({"list":[4,5]})");
+    host.mod("c.keys", "mt2.input.bind('free', 'F8', function() end)\nlocal ok, cause = pcall(mt2.input.bind, 'taken', 'shift+ctrl+f8', function() end)\nassert(not ok and cause:find('b.user'))", {"input"});
+    host.mod("d.trace", "local function inner() error('deep problem') end\nmt2.events.on('world_ready', function()\n inner()\nend)");
+    auto& runtime = host.start();
+    for (const char* id : {"a.library", "b.user", "c.keys"}) host.active(id);
+    runtime.world_ready("Fixture");
+    host.active("a.library");
+    host.active("b.user");
+    expect(host.plugin("a.library").profile_data.at("heard") == "hey", "Mod event was lost");
+    expect(host.notices.size() == 1, "Notice needs a render callback");
+    expect(host.plugin("b.user").hotkeys.at("open") == KeyBinding{65, KeyBinding::ctrl | KeyBinding::shift} && host.plugin("b.user").hotkeys.at("old") == KeyBinding{66, 0}, "Shortcut was read wrong");
+    const auto& trace = host.plugin("d.trace").error;
+    expect(trace.find("main.lua:1: deep problem") != std::string::npos && trace.find("main.lua:3:") != std::string::npos, "Error has no call stack: " + trace);
+    runtime.request(host.plugin("b.user"), "config.set", {{"key", "mode"}, {"value", "b"}});
+    expect(host.plugin("b.user").profile_data.at("changed") == "ab", "Setting change was not reported");
+
+    expect(runtime.console("1 + 2") == "3" && runtime.console("x = 4").empty() && runtime.console("x, 'a'") == "4\ta", "Console result differs");
+    expect(runtime.console("mt2.world.status().name") == "Fixture" && runtime.console("print").find("function") == 0, "Console cannot use the API");
+    expect(runtime.console("/sum 2 3") == "5" && runtime.console("/help").find("/sum\tAdds two numbers (a.library)") != std::string::npos, "Command differs");
+    rejects([&] { runtime.console("/none"); }, "Unknown command");
+    rejects([&] { runtime.console("error('typed')"); }, "typed");
+    rejects([&] { runtime.console("while true do end"); }, "budget");
+    expect(runtime.console("x") == "4", "A console error lost the session");
+    runtime.console("mt2.timer.after(0, function() fired = true end)");
+    update(runtime, 2);
+    expect(runtime.console("fired") == "true", "Console timers do not run");
+    expect(runtime.reload("a.library") && runtime.console("/sum 1 1") == "2", "Reload lost the command");
+    expect(runtime.status().at("mods").size() == 4, "The console is listed as a mod");
+}
+}
+
+int main() {
+    try {
+        documents();
+        data_mods();
+        tasks();
+        services();
+        std::cout << checks << " modding API conditions passed\n";
+        return 0;
+    } catch (const std::exception& error) { std::cerr << "error: " << error.what() << '\n'; return 1; }
+}

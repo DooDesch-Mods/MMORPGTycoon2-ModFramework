@@ -51,108 +51,34 @@ Json pull(lua_State* state,int index,int depth=0) {
     default:throw std::runtime_error("API values must be JSON-compatible");
     }
 }
-const std::string library=R"lua(
-local invoke = _mt2_call
-local patch_add = _mt2_patch_add
-local patch_remove = _mt2_patch_remove
-local require_local = require
-require = function(name)
-    local module, problem = require_local(name)
-    if problem then error(problem, 2) end
-    return module
-end
-local function call(operation, arguments)
-    local result, problem = invoke(operation, arguments or {})
-    if problem then error(problem, 2) end
-    return result
-end
-mt2 = {events = {on = _mt2_on, off = _mt2_off}}
-mt2.log = {}
-for _, level in ipairs({'debug','info','warn','error'}) do
-    mt2.log[level] = function(message) return call('log',{level=level,message=tostring(message)}) end
-end
-print = function(...) local parts={} for i=1,select('#',...) do parts[i]=tostring(select(i,...)) end mt2.log.info(table.concat(parts,'\t')) end
-mt2.config = {
-    define=function(key,schema) return call('config.define',{key=key,schema=schema}) end,
-    get=function(key) return call('config.get',{key=key}) end,
-    set=function(key,value) return call('config.set',{key=key,value=value}) end
-}
-mt2.storage = {
-    get=function(key,default,scope) return call('storage.get',{key=key,default=default,scope=scope or 'profile'}) end,
-    set=function(key,value,scope) return call('storage.set',{key=key,value=value,scope=scope or 'profile'}) end
-}
-mt2.world = {
-    status=function() return call('world.status') end,
-    region=function(x,z) return call('world.region',{x=x,z=z}) end,
-    simulation=function() return call('world.simulation') end,
-    software=function() return call('world.software') end
-}
-mt2.objects = {
-    list=function(limit) return call('objects.list',{limit=limit or 100}) end,
-    get=function(handle) return call('objects.get',{handle=handle}) end,
-    building=function(handle) return call('objects.building',{handle=handle}) end,
-    selected=function() return call('objects.selected') end
-    ,persist=function(handle) return call('objects.persist',{handle=handle}) end
-    ,resolve=function(id) return call('objects.resolve',{id=id}) end
-}
-mt2.camera = {
-    get=function() return call('camera.get') end,
-    focus=function(x,y,z,distance) return call('camera.focus',{x=x,y=y,z=z,distance=distance}) end
-}
-mt2.time = {
-    get=function() return call('time.get') end,
-    set=function(paused,speed) return call('time.set',{paused=paused,speed=speed or 1}) end
-}
-mt2.actions = {
-    place=function(definition,x,y,z) return call('actions.place',{definition=definition,x=x,y=y,z=z}) end,
-    move=function(handle,x,y,z) return call('actions.move',{handle=handle,x=x,y=y,z=z}) end,
-    remove=function(handle) return call('actions.remove',{handle=handle}) end,
-    status=function(id) return call('actions.status',{id=id}) end
-}
-mt2.input = {
-    bind=function(name,scancode,callback)
-        call('input.bind',{key=name,scancode=scancode})
-        return mt2.events.on('input',function(event) if event.name==name and event.owner==_mt2_owner then callback(event) end end)
-    end
-}
-mt2.ui = {
-    app=function(options) return call('ui.app',options) end,
-    native=function(options) return call('ui.native',options) end,
-    document=function(document) return call('ui.document',{document=document}) end,
-    text=function(text) return call('ui.text',{text=tostring(text)}) end,
-    button=function(label) return call('ui.button',{label=label}) end,
-    checkbox=function(label,value) return call('ui.checkbox',{label=label,value=value}) end,
-    number=function(label,value,min,max) return call('ui.number',{label=label,value=value,min=min,max=max}) end,
-    window=function(title,draw)
-        return mt2.events.on('render',function()
-            local visible=call('ui.begin',{title=title})
-            local ok,problem=true,nil
-            if visible then ok,problem=pcall(draw) end
-            call('ui.end')
-            if not ok then error(problem,0) end
-        end)
-    end
-}
-mt2.content = {register=function(definitions) return call('content.register',{definitions=definitions}) end}
-mt2.patches = {
-    add = function(spec,callbacks)
-        local result,problem=patch_add(spec,callbacks)
-        if problem then error(problem,2) end
-        return result
-    end,
-    remove = function(id)
-        local result,problem=patch_remove(id)
-        if problem then error(problem,2) end
-        return result
-    end,
-    targets = function() return call('patches.targets') end,
-    status = function() return call('patches.status') end
-}
-)lua" +
+const std::string& library() {
+    static const std::string source=std::string({
+#include "api_lua.inc"
+    })+
 #include "gameplay_lua.inc"
-+ R"lua(
-_mt2_call=nil; _mt2_on=nil; _mt2_off=nil; _mt2_patch_add=nil; _mt2_patch_remove=nil
-)lua";
+    ;
+    return source;
+}
+// Adds the Lua call stack to an error, so a modder sees the way to the failing line.
+int traced(lua_State* state) {
+    if(auto text=lua_tostring(state,1))luaL_traceback(state,state,text,1);
+    return 1;
+}
+std::string error_text(lua_State* state,const char* fallback) {
+    auto text=lua_tostring(state,-1);std::string result=text?text:fallback;
+    for(const char* internal:{"\n\t[C]: in ?","\n\t[C]: in function <"})
+        if(auto cut=result.rfind(internal);cut!=std::string::npos&&result.find('\n',cut+1)==std::string::npos)result.resize(cut);
+    return result;
+}
+int trace_thread(lua_State* state) {
+    luaL_checktype(state,1,LUA_TTHREAD);
+    luaL_traceback(state,lua_tothread(state,1),luaL_tolstring(state,2,nullptr),0);
+    return 1;
+}
+std::string chunk_name(const fs::path& root,const fs::path& file) {
+    // Lua error messages then read "main.lua:12: ..." instead of a long absolute path.
+    return "@"+path_text(file.lexically_relative(fs::weakly_canonical(root)));
+}
 }
 struct LuaBridge {
     struct Invocation{LuaMod* mod;int reference;const Json* value;};
@@ -164,16 +90,15 @@ struct LuaBridge {
     }
     // file:line of the function at index 2. A callback that the API library wraps,
     // such as mt2.ui.window, is named by the mod line that registered it.
-    static std::string site(lua_State* state,LuaMod& mod) {
+    static std::string site(lua_State* state) {
         lua_Debug info{};lua_pushvalue(state,2);lua_getinfo(state,">S",&info);
         std::string source=info.source;int line=info.linedefined;
         for(int level=1;source=="@mt2fw/api.lua";++level){
             if(!lua_getstack(state,level,&info))return {};
             lua_getinfo(state,"Sl",&info);if(info.currentline>0){source=info.source;line=info.currentline;}
         }
-        const auto root="@"+path_text(mod.plugin_.directory)+"/";
-        if(source.starts_with(root))source.erase(0,root.size());else source=source.substr(source.find_last_of('/')+1);
-        return source+":"+std::to_string(line);
+        // Chunk names are "@" plus the path inside the mod folder, or "=console".
+        return source.substr(1)+":"+std::to_string(line);
     }
     static int require(lua_State* state) {
         const char* module=luaL_checkstring(state,1);std::string problem;
@@ -187,7 +112,7 @@ struct LuaBridge {
             if(fs::file_size(path)>1024*1024)throw std::runtime_error("Lua module exceeds 1 MiB");
             std::ifstream stream(path,std::ios::binary);std::string source(std::istreambuf_iterator<char>{stream},{});
             if(!stream&&!stream.eof())throw std::runtime_error("Lua module read failed");
-            auto chunk="@"+path_text(path);
+            auto chunk=chunk_name(mod.plugin_.directory,path);
             if(luaL_loadbufferx(state,source.data(),source.size(),chunk.c_str(),"t")!=LUA_OK||lua_pcall(state,0,1,0)!=LUA_OK)throw std::runtime_error(lua_tostring(state,-1));
             if(lua_isnil(state,-1)){lua_pop(state,1);lua_pushboolean(state,true);}
             lua_pushvalue(state,-1);lua_setfield(state,-3,module);return 1;
@@ -204,7 +129,7 @@ void* LuaMod::allocate(void* user,void* pointer,size_t before,size_t after) {
 LuaMod::LuaMod(Plugin& plugin):plugin_(plugin) {
     state_=lua_newstate(allocate,this);if(!state_)throw std::runtime_error("Cannot allocate Lua state");
     *static_cast<LuaMod**>(lua_getextraspace(state_))=this;
-    const luaL_Reg libraries[]={{LUA_GNAME,luaopen_base},{LUA_TABLIBNAME,luaopen_table},{LUA_STRLIBNAME,luaopen_string},{LUA_MATHLIBNAME,luaopen_math},{LUA_UTF8LIBNAME,luaopen_utf8},{nullptr,nullptr}};
+    const luaL_Reg libraries[]={{LUA_GNAME,luaopen_base},{LUA_TABLIBNAME,luaopen_table},{LUA_STRLIBNAME,luaopen_string},{LUA_MATHLIBNAME,luaopen_math},{LUA_UTF8LIBNAME,luaopen_utf8},{LUA_COLIBNAME,luaopen_coroutine},{nullptr,nullptr}};
     for(auto* lib=libraries;lib->name;++lib){luaL_requiref(state_,lib->name,lib->func,1);lua_pop(state_,1);}
     for(const char* name:{"dofile","loadfile","load"}){lua_pushnil(state_);lua_setglobal(state_,name);}
     lua_newtable(state_);lua_setfield(state_,LUA_REGISTRYINDEX,"mt2fw.modules");
@@ -212,35 +137,66 @@ LuaMod::LuaMod(Plugin& plugin):plugin_(plugin) {
     lua_pushcfunction(state_,on);lua_setglobal(state_,"_mt2_on");
     lua_pushcfunction(state_,off);lua_setglobal(state_,"_mt2_off");
     lua_pushcfunction(state_,call);lua_setglobal(state_,"_mt2_call");
+    lua_pushcfunction(state_,reference);lua_setglobal(state_,"_mt2_reference");
+    lua_pushcfunction(state_,trace_thread);lua_setglobal(state_,"_mt2_traceback");
     lua_pushcfunction(state_,patch_add);lua_setglobal(state_,"_mt2_patch_add");
     lua_pushcfunction(state_,patch_remove);lua_setglobal(state_,"_mt2_patch_remove");
     lua_pushstring(state_,plugin.manifest.id.c_str());lua_setglobal(state_,"_mt2_owner");
     budget();
-    if(luaL_loadbufferx(state_,library.data(),library.size(),"@mt2fw/api.lua","t")!=LUA_OK||lua_pcall(state_,0,0,0)!=LUA_OK){auto error=std::string(lua_tostring(state_,-1));lua_close(state_);state_=nullptr;throw std::runtime_error(error);}
+    if(luaL_loadbufferx(state_,library().data(),library().size(),"@mt2fw/api.lua","t")!=LUA_OK||lua_pcall(state_,0,0,0)!=LUA_OK){auto error=std::string(lua_tostring(state_,-1));lua_close(state_);state_=nullptr;throw std::runtime_error(error);}
 }
 LuaMod::~LuaMod(){if(state_)lua_close(state_);}
 void LuaMod::budget(){
     {std::lock_guard lock(references_gate_);for(auto reference:released_references_)luaL_unref(state_,LUA_REGISTRYINDEX,reference);released_references_.clear();}
     instructions_=1000000;lua_sethook(state_,LuaBridge::hook,LUA_MASKCOUNT,10000);
 }
+// Runs the function and its arguments on top of the stack. A call that starts while this mod
+// already runs, for example through another mod, shares the budget of the outer call.
+void LuaMod::protected_call(int arguments,int results,const char* fallback) {
+    const int base=lua_gettop(state_)-arguments;
+    lua_pushcfunction(state_,traced);lua_insert(state_,base);
+    ++depth_;const int status=lua_pcall(state_,arguments,results,base);--depth_;
+    if(status!=LUA_OK){auto error=error_text(state_,fallback);lua_settop(state_,base-1);throw std::runtime_error(error);}
+    lua_remove(state_,base);
+}
 void LuaMod::load(const fs::path& path) {
     if(fs::file_size(path)>1024*1024)throw std::runtime_error("Lua entry exceeds 1 MiB");
     std::ifstream stream(path,std::ios::binary);std::string source(std::istreambuf_iterator<char>{stream},{});
     if(!stream&&!stream.eof())throw std::runtime_error("Lua entry read failed: "+path_text(path));
-    budget();auto chunk="@"+path_text(path);
-    if(luaL_loadbufferx(state_,source.data(),source.size(),chunk.c_str(),"t")!=LUA_OK||lua_pcall(state_,0,0,0)!=LUA_OK){auto error=std::string(lua_tostring(state_,-1));lua_pop(state_,1);throw std::runtime_error(error);}
+    budget();auto chunk=chunk_name(plugin_.directory,path);
+    if(luaL_loadbufferx(state_,source.data(),source.size(),chunk.c_str(),"t")!=LUA_OK){auto error=error_text(state_,"Lua entry cannot be compiled");lua_pop(state_,1);throw std::runtime_error(error);}
+    protected_call(0,0,"Lua entry failed with a non-string error value");
+}
+std::string LuaMod::evaluate(const std::string& code) {
+    const int top=lua_gettop(state_);if(!depth_)budget();
+    const auto expression="return "+code;
+    if(luaL_loadbufferx(state_,expression.data(),expression.size(),"=console","t")!=LUA_OK) {
+        lua_settop(state_,top);
+        if(luaL_loadbufferx(state_,code.data(),code.size(),"=console","t")!=LUA_OK){auto error=error_text(state_,"Console input cannot be compiled");lua_settop(state_,top);throw std::runtime_error(error);}
+    }
+    protected_call(0,LUA_MULTRET,"Console input failed with a non-string error value");
+    std::string result;
+    for(int index=top+1,last=lua_gettop(state_);index<=last;++index) {
+        if(index>top+1)result+="\t";
+        std::string text;
+        if(lua_type(state_,index)==LUA_TTABLE)try{text=pull(state_,index).dump(2,' ',false,Json::error_handler_t::replace);}
+            catch(const std::exception&){text.clear();} // A table with functions has no JSON form; print it like Lua does.
+        if(text.empty()){size_t size=0;auto value=luaL_tolstring(state_,index,&size);text.assign(value,size);lua_pop(state_,1);}
+        result+=text;
+    }
+    lua_settop(state_,top);return result;
 }
 void LuaMod::invoke(int reference,const Json& value) {
-    int top=lua_gettop(state_);budget();if(!lua_checkstack(state_,3))throw std::runtime_error("Lua callback stack memory budget exceeded");
+    if(!depth_)budget();if(!lua_checkstack(state_,4))throw std::runtime_error("Lua callback stack memory budget exceeded");
     LuaBridge::Invocation call{this,reference,&value};lua_pushcfunction(state_,LuaBridge::invoke);lua_pushlightuserdata(state_,&call);
-    if(lua_pcall(state_,1,0,0)!=LUA_OK){auto text=lua_tostring(state_,-1);auto error=std::string(text?text:"Lua callback failed with a non-string error value");lua_settop(state_,top);throw std::runtime_error(error);}
-    lua_settop(state_,top);
+    protected_call(1,0,"Lua callback failed with a non-string error value");
 }
 Json LuaMod::invoke_value(int reference,const Json& value) {
-    int top=lua_gettop(state_);budget();if(!lua_checkstack(state_,3))throw std::runtime_error("Lua callback stack memory budget exceeded");
+    if(!depth_)budget();if(!lua_checkstack(state_,4))throw std::runtime_error("Lua callback stack memory budget exceeded");
+    const int top=lua_gettop(state_);
     LuaBridge::Invocation call{this,reference,&value};lua_pushcfunction(state_,LuaBridge::invoke_value);lua_pushlightuserdata(state_,&call);
-    if(lua_pcall(state_,1,1,0)!=LUA_OK){auto text=lua_tostring(state_,-1);auto error=std::string(text?text:"Lua patch callback failed with a non-string error value");lua_settop(state_,top);throw std::runtime_error(error);}
-    try{auto value=pull(state_,-1);lua_settop(state_,top);return value;}catch(...){lua_settop(state_,top);throw;}
+    protected_call(1,1,"Lua callback failed with a non-string error value");
+    try{auto result=pull(state_,-1);lua_settop(state_,top);return result;}catch(...){lua_settop(state_,top);throw;}
 }
 void LuaMod::release_reference(int reference){std::lock_guard lock(references_gate_);released_references_.push_back(reference);}
 bool LuaMod::patch_thread(const Json& value) {
@@ -249,10 +205,11 @@ bool LuaMod::patch_thread(const Json& value) {
     return false;
 }
 namespace {
-struct LuaPatchReference {
+// Keeps a Lua function alive as long as a native callback can call it.
+struct LuaReference {
     LuaMod* mod;
     int reference;
-    ~LuaPatchReference(){mod->release_reference(reference);}
+    ~LuaReference(){mod->release_reference(reference);}
 };
 }
 int LuaMod::patch_add(lua_State* state) {
@@ -269,7 +226,7 @@ int LuaMod::patch_add(lua_State* state) {
             lua_getfield(state,2,phase);
             if(lua_isnil(state,-1)){lua_pop(state,1);continue;}
             if(!lua_isfunction(state,-1)){lua_pop(state,1);throw std::runtime_error(std::string("PATCH_CALLBACK: ")+phase+" must be a function");}
-            auto reference=std::make_shared<LuaPatchReference>();reference->mod=&mod;reference->reference=luaL_ref(state,LUA_REGISTRYINDEX);
+            auto reference=std::make_shared<LuaReference>();reference->mod=&mod;reference->reference=luaL_ref(state,LUA_REGISTRYINDEX);
             auto label="Patch "+mod.plugin_.manifest.id+":"+spec.id+" "+spec.target;
             if(std::strcmp(phase,"before")==0)callbacks.before=[reference,label,mode=spec.mode](const PatchCall& call)->Json{
                 if(!reference->mod->patch_thread(call.data))return nullptr;
@@ -301,12 +258,14 @@ int LuaMod::on(lua_State* state) {
     auto& mod=self(state);
     {
     std::string error;
-    try{lua_pushvalue(state,2);int reference=luaL_ref(state,LUA_REGISTRYINDEX);auto token=mod.plugin_.runtime->subscribe(mod.plugin_,event,[&mod,reference](const Json& value){mod.invoke(reference,value);},LuaBridge::site(state,mod));lua_pushinteger(state,token);return 1;}
+    try{lua_pushvalue(state,2);auto reference=std::make_shared<LuaReference>();reference->mod=&mod;reference->reference=luaL_ref(state,LUA_REGISTRYINDEX);auto token=mod.plugin_.runtime->subscribe(mod.plugin_,event,[&mod,reference](const Json& value){mod.invoke(reference->reference,value);},LuaBridge::site(state));lua_pushinteger(state,token);return 1;}
     catch(const std::exception& problem){error=problem.what();}
     lua_pushlstring(state,error.data(),error.size());
     }
     return lua_error(state);
 }
+// Exported functions and console commands live as long as the mod, so their references are never released.
+int LuaMod::reference(lua_State* state){luaL_checktype(state,1,LUA_TFUNCTION);lua_settop(state,1);lua_pushinteger(state,luaL_ref(state,LUA_REGISTRYINDEX));return 1;}
 int LuaMod::off(lua_State* state){auto token=luaL_checkinteger(state,1);auto& mod=self(state);mod.plugin_.runtime->unsubscribe(mod.plugin_,token);return 0;}
 int LuaMod::call(lua_State* state) {
     const char* op=luaL_checkstring(state,1);auto& mod=self(state);

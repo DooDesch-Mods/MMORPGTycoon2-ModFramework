@@ -2,6 +2,35 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.7.0
+
+Runtime 0.7.0 is for game build 26719430. It adds Lua API 1.4.0 with 43 new functions. Native ABI 1 is unchanged.
+
+### Added
+
+- Lua mods can change the game's own data files with `mt2.data`: prices, capacities, limits, texts, icons and models. Each mod changes only the values it names, so several mods can edit the same file. The Framework reports when two mods set the same value differently. The files in the game folder stay untouched. Such mods need the new `data` capability and a game restart after a change.
+- `mt2.timer` runs functions later or repeatedly. `mt2.task` lets a script wait for time, an event or a confirmed action without stopping the game. Lua coroutines are available too.
+- Mods can offer functions to each other with `mt2.mods.export` and `mt2.mods.call`, and send their own events with `mt2.events.emit`.
+- The developer tools have a Lua console. Type Lua code, or a command that a mod added with `mt2.commands.add`. `/help` lists all commands.
+- Shortcuts take key names and modifiers such as `"Ctrl+Shift+F8"`. `mt2.input.down` tells whether a key is held.
+- New UI parts: overlays, short notices, text input, choice lists, color picker, tables, progress bars, headings, separators and tooltips. Windows can set their first size.
+- Settings can offer a list of options and a description. The new event `config_changed` tells a mod that a setting changed, `day_started` that a new in-game day began.
+- `mt2.files` reads files from the mod folder, `mt2.json` converts JSON, and `mt2.storage` can list and remove stored values.
+- `mt2fw new` has the template `tweak` for a mod that changes game values.
+- Five new examples: `data`, `tasks`, `mods`, `files` and `widgets`.
+
+### Changed
+
+- Lua errors show the call stack and short file names such as `main.lua:12`.
+- A shortcut fires only with exactly its modifiers held. `F8` no longer fires while Ctrl, Shift or Alt is down.
+- The Lua console replaces the JSON console in the developer tools.
+- In co-op, the comparison of shared mods includes changed game data. Pictures, materials, windows and translations do not count.
+
+### Fixed
+
+- `mt2.actions.status` finds an action while `action_completed` runs, also when several actions run in the same frame.
+- `mt2.events.off` now frees the callback. Until now its memory stayed in use until the mod was reloaded.
+
 ## 0.6.7
 
 Runtime 0.6.7 is for game build 26719430. Multiplayer 0.1.0-beta.38 needs this Runtime. Multiplayer 0.1.0-beta.37 runs with Runtime 0.6.5 or later.

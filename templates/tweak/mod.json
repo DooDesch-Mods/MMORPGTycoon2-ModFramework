@@ -1,0 +1,12 @@
+{
+  "id": "example.tweak",
+  "name": "Game Tweak",
+  "version": "1.0.0",
+  "api_version": "1.4.0",
+  "type": "lua",
+  "entry": "main.lua",
+  "capabilities": [
+    "data"
+  ],
+  "multiplayer": "shared"
+}

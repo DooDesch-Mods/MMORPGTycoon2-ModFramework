@@ -2,6 +2,7 @@
 #include "mt2fw/save_metadata.h"
 #include "lua_mod.h"
 #include "crypto.h"
+#include "data_files.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -11,13 +12,14 @@
 #include <fstream>
 #include <regex>
 #include <sstream>
+#include <utility>
 
 namespace mt2fw {
 namespace {
 using Clock = std::chrono::steady_clock;
 constexpr size_t native_capacity = 4 * 1024 * 1024;
-const std::set<std::string> allowed_capabilities = {"ui", "input", "world.read", "objects.read", "objects.write", "camera", "time.write", "content"};
-const std::set<std::string> events = {"start", "stop", "world_ready", "world_leave", "saved", "update", "render", "input", "object_changed", "action_completed"};
+const std::set<std::string> allowed_capabilities = {"ui", "input", "world.read", "objects.read", "objects.write", "camera", "time.write", "content", "data"};
+const std::set<std::string> events = {"start", "stop", "world_ready", "world_leave", "saved", "update", "render", "input", "object_changed", "action_completed", "config_changed", "day_started"};
 struct Version {
     std::array<std::string,3> core;
     std::vector<std::string> prerelease;
@@ -57,6 +59,11 @@ void valid_config(const Json& schema, const Json& value) {
     if (!valid) throw std::runtime_error("Setting has incorrect type: " + type);
     if (value.is_number() && ((schema.contains("min") && value < schema["min"]) || (schema.contains("max") && value > schema["max"])))
         throw std::runtime_error("Setting outside allowed range");
+    if (schema.contains("options")) {
+        const auto& options = schema["options"];
+        if (!options.is_array() || options.empty()) throw std::runtime_error("Setting options must be a nonempty list");
+        if (std::find(options.begin(), options.end(), value) == options.end()) throw std::runtime_error("Setting is not one of its options: " + value.dump());
+    }
 }
 Json plugin_fingerprint(const Plugin& plugin) {
     Json files = Json::object();
@@ -107,7 +114,7 @@ Manifest Manifest::parse(const Json& value) {
     static const std::regex id(R"([a-z][a-z0-9]*(\.[a-z0-9][a-z0-9_-]*)+)");
     if (!std::regex_match(m.id,id)) throw std::runtime_error("Mod ID must be lowercase and namespaced, for example author.my_mod");
     parse_version(m.version);
-    if (!version_matches("1.3.0",">="+text(value,"api_version")) || parse_version(text(value,"api_version")).core[0]!="1")
+    if (!version_matches(MT2FW_API_VERSION,">="+text(value,"api_version")) || parse_version(text(value,"api_version")).core[0]!="1")
         throw std::runtime_error("Mod requires an unsupported API version");
     if (m.type!="lua"&&m.type!="native"&&m.type!="content") throw std::runtime_error("Mod type must be lua, native or content");
     if (fs::path(m.entry).is_absolute() || m.entry.find(':')!=std::string::npos || m.entry.find("..")!=std::string::npos || m.entry.find('\\')!=std::string::npos)
@@ -130,15 +137,15 @@ Manifest Manifest::parse(const Json& value) {
     }
     return m;
 }
-Plugin::Plugin(Runtime* owner):runtime(owner) { static std::atomic<uint64_t> next_instance{1};instance=next_instance.fetch_add(1); host={sizeof(MT2FW_Host),MT2FW_ABI_VERSION,this,native_request,native_subscribe,native_unsubscribe}; }
+Plugin::Plugin(Runtime* owner):runtime(owner),data_changes(std::make_unique<data::Changes>()) { static std::atomic<uint64_t> next_instance{1};instance=next_instance.fetch_add(1); host={sizeof(MT2FW_Host),MT2FW_ABI_VERSION,this,native_request,native_subscribe,native_unsubscribe}; }
 Plugin::~Plugin(){if(native_loaded&&native_shutdown&&!native_retirement_failed&&!native_retained&&!native_pins)native_shutdown();}
-Runtime::Runtime(fs::path root,Adapter adapter):patches([this](const std::string& owner,const std::string& cause){queue_patch_error(owner,cause);}),root_(fs::absolute(root)),adapter_(std::move(adapter)) {
+Runtime::Runtime(fs::path root,Adapter adapter):patches([this](const std::string& owner,const std::string& cause){queue_patch_error(owner,cause);}),data(std::make_unique<data::Files>()),root_(fs::absolute(root)),adapter_(std::move(adapter)) {
     fs::create_directories(root_/"mods");
     if (fs::exists(root_/"settings.json")) settings_=read_json(root_/"settings.json");
     if (!settings_.is_object()) throw std::runtime_error("settings.json must contain an object");
 }
 Runtime::~Runtime() { stop_plugins(); std::lock_guard lock(log_gate_); if(log_stream_.is_open())log_stream_.close(); }
-void Runtime::stop_plugins(){for(auto it=plugins_.rbegin();it!=plugins_.rend();++it)deactivate(**it);}
+void Runtime::stop_plugins(){if(console_)deactivate(*console_);for(auto it=plugins_.rbegin();it!=plugins_.rend();++it)deactivate(**it);}
 // Every line is flushed to the OS at once: a step process end calls
 // TerminateProcess, and its last lines must already be in the file. The file
 // is opened once; reopening and querying it per line cost milliseconds.
@@ -232,12 +239,22 @@ void Runtime::load() {
             for(auto& [id,entries]:found)if(!complete.contains(id)) { auto p=std::make_unique<Plugin>(this); p->manifest=entries.front().first;p->directory=entries.front().second;p->error="Dependency cycle or dependency blocked by cycle";log(id,"error",p->error);plugins_.push_back(std::move(p));complete.insert(id); }
         }
     }
+    try{data->finish(root_/"cache"/"data");if(data->count())log("framework","info","Changed game data files: "+std::to_string(data->count()));}
+    catch(const std::exception& error){log("framework","error",std::string("Changed game data was not applied: ")+error.what());}
+}
+void Runtime::apply_data(Plugin& plugin) {
+    auto changes=std::move(*plugin.data_changes);*plugin.data_changes={};
+    if(changes.files.empty())return;
+    std::string names;for(auto& [path,file]:changes.files)if(names.size()<2048)names+=(names.empty()?"":", ")+path;
+    log(plugin.manifest.id,"info","Changes "+std::to_string(changes.files.size())+" game data files: "+names);
+    for(auto& conflict:data->commit(plugin.manifest.id,std::move(changes)))log(plugin.manifest.id,"warn","Mods change the same game data: "+conflict);
 }
 void Runtime::activate(Plugin& plugin) {
     patches.validate(&plugin,plugin.manifest.id,plugin.patch_registrations);
     plugin.staging=false; plugin.active=true;
     if(plugin.manifest.type=="content") request(plugin,"content.register",{{"definitions",read_json(confined(plugin.directory,plugin.manifest.entry))},{"directory",path_text(plugin.directory)}});
     else if(!plugin.content_definitions.empty())request(plugin,"content.register",{{"definitions",plugin.content_definitions}});
+    apply_data(plugin);
     atomic_json(confined(root_,"data/"+plugin.manifest.id+"/config.json"),plugin.config);
     if(!plugin.profile_data.empty())atomic_json(confined(root_,"data/"+plugin.manifest.id+"/profile.json"),plugin.profile_data);
     if(plugin.active&&!world_.empty())dispatch(plugin,"world_ready",{{"epoch",epoch},{"name",world_}});
@@ -247,7 +264,7 @@ void Runtime::activate(Plugin& plugin) {
 }
 void Runtime::deactivate(Plugin& plugin) {
     if(plugin.active)dispatch(plugin,"stop",Json::object());
-    plugin.active=false; plugin.subscriptions.clear(); plugin.hotkeys.clear();
+    plugin.active=false; plugin.subscriptions.clear(); plugin.hotkeys.clear();plugin.exports.clear();plugin.commands.clear();
     patches.retire(&plugin);plugin.patch_registrations.clear();
     if(native_retire)plugin.native_retirement_failed=!native_retire(plugin);
     if(plugin.native_loaded&&plugin.native_shutdown) {
@@ -256,7 +273,7 @@ void Runtime::deactivate(Plugin& plugin) {
     }
 }
 void Runtime::disable(Plugin& plugin,const std::string& cause) {
-    plugin.active=false; plugin.error=cause; plugin.subscriptions.clear(); plugin.hotkeys.clear(); patches.retire(&plugin);plugin.patch_registrations.clear();log(plugin.manifest.id,"error",cause);
+    plugin.active=false; plugin.error=cause; plugin.subscriptions.clear(); plugin.hotkeys.clear();plugin.exports.clear();plugin.commands.clear(); patches.retire(&plugin);plugin.patch_registrations.clear();log(plugin.manifest.id,"error",cause);
     if(native_retire)plugin.native_retirement_failed=!native_retire(plugin);
     if(!plugin.staging&&!plugin.provisional)for(auto& other:plugins_)if(other->active&&other->manifest.dependencies.contains(plugin.manifest.id))disable(*other,"Dependency failed: "+plugin.manifest.id);
 }
@@ -272,12 +289,15 @@ void Runtime::release_native(Plugin& plugin) {
     }
 }
 uint64_t Runtime::subscribe(Plugin& plugin,const std::string& event,std::function<void(const Json&)> callback,const std::string& site) {
-    if(!events.contains(event))throw std::runtime_error("Unknown event: "+event);
+    // Mods name their own events "author.mod:event".
+    if(!events.contains(event)&&event.find(':')==std::string::npos)throw std::runtime_error("Unknown event: "+event);
     if(plugin.subscriptions.size()>=2048)throw std::runtime_error("Subscription budget exceeded (2048)");
     auto token=next_token_++;plugin.subscriptions.push_back({token,event,std::move(callback),site.empty()?event:event+" "+site});return token;
 }
 void Runtime::unsubscribe(Plugin& plugin,uint64_t token) { std::erase_if(plugin.subscriptions,[&](const auto& sub){return sub.token==token;}); }
 void Runtime::dispatch(Plugin& plugin,const std::string& event,const Json& args) {
+    if(dispatch_depth_>=16)throw std::runtime_error("Events trigger each other too deeply (16): "+event);
+    struct Depth{int& value;explicit Depth(int& depth):value(depth){++value;}~Depth(){--value;}} depth(dispatch_depth_);
     std::vector<uint64_t> tokens;
     for(auto& sub:plugin.subscriptions)if(sub.event==event)tokens.push_back(sub.token);
     for(auto token:tokens) {
@@ -290,7 +310,7 @@ void Runtime::dispatch(Plugin& plugin,const std::string& event,const Json& args)
         plugin.last_ms=std::chrono::duration<double,std::milli>(Clock::now()-begin).count(); plugin.total_ms+=plugin.last_ms;++plugin.calls;
     }
 }
-void Runtime::emit(const std::string& event,const Json& args) { for(auto& p:plugins_)if(p->active&&(event!="input"||args.value("owner",std::string())==p->manifest.id))dispatch(*p,event,args); }
+void Runtime::emit(const std::string& event,const Json& args) { for(auto& p:plugins_)if(p->active&&(event!="input"||args.value("owner",std::string())==p->manifest.id))dispatch(*p,event,args);if(console_&&console_->active&&event!="input")dispatch(*console_,event,args); }
 void Runtime::request_reload(const std::string& id) { if(std::find(pending_reload_.begin(),pending_reload_.end(),id)==pending_reload_.end())pending_reload_.push_back(id); }
 void Runtime::end_frame() {
     std::vector<std::pair<std::string,std::string>> errors;
@@ -301,7 +321,7 @@ void Runtime::end_frame() {
 bool Runtime::reload(const std::string& id) {
     auto old=std::find_if(plugins_.begin(),plugins_.end(),[&](auto& p){return p->manifest.id==id;});
     if(old==plugins_.end())return false;
-    if((*old)->manifest.type!="lua"||(*old)->manifest.capabilities.contains("content")) {log(id,"warn","Content and native plugins require restart");return false;}
+    if((*old)->manifest.needs_restart()) {log(id,"warn","Native, content and data mods require restart");return false;}
     if(patches.busy(old->get())){log(id,"warn","Reload deferred: patch callback still owns the current instance");request_reload(id);return false;}
     try {
         auto manifest=Manifest::parse(read_json((*old)->directory/"mod.json"));
@@ -311,7 +331,7 @@ bool Runtime::reload(const std::string& id) {
         try {
             activate(*candidate);if(!candidate->active)throw std::runtime_error(candidate->error);
         }catch(...) {
-            candidate->active=false;candidate->subscriptions.clear();candidate->hotkeys.clear();patches.retire(candidate.get());
+            candidate->active=false;candidate->subscriptions.clear();candidate->hotkeys.clear();candidate->exports.clear();candidate->commands.clear();patches.retire(candidate.get());
             atomic_json(confined(root_,"data/"+id+"/config.json"),(*old)->config);
             atomic_json(confined(root_,"data/"+id+"/profile.json"),(*old)->profile_data);
             throw;
@@ -322,7 +342,7 @@ bool Runtime::reload(const std::string& id) {
 bool Runtime::set_enabled(const std::string& id,bool enabled) {
     settings_["disabled"][id]=!enabled;atomic_json(root_/"settings.json",settings_);
     for(auto& p:plugins_)if(p->manifest.id==id){
-        if(p->manifest.type!="lua"||p->manifest.capabilities.contains("content")){p->error="Activation setting saved; restart required";continue;}
+        if(p->manifest.needs_restart()){p->error="Activation setting saved; restart required";continue;}
         if(!enabled){deactivate(*p);p->error="Disabled; restart required to enable";}
         else if(!p->active)p->error="Enabled for next start; restart or reload required";
     }
@@ -375,33 +395,38 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         if(!p.config.contains(key))p.config[key]=schema.at("default");valid_config(schema,p.config[key]);return p.config[key];
     }
     if(op=="config.get") {auto key=text(args,"key");if(!p.config_schema.contains(key))throw std::runtime_error("Undefined setting: "+key);return p.config.at(key);}
-    if(op=="config.set") {auto key=text(args,"key");valid_config(p.config_schema.at(key),args.at("value"));p.config[key]=args.at("value");if(!p.staging)atomic_json(confined(root_,"data/"+p.manifest.id+"/config.json"),p.config);return true;}
+    if(op=="config.set") {auto key=text(args,"key");valid_config(p.config_schema.at(key),args.at("value"));const auto old=std::exchange(p.config[key],args.at("value"));
+        if(!p.staging){atomic_json(confined(root_,"data/"+p.manifest.id+"/config.json"),p.config);
+            if(p.active&&old!=p.config[key])dispatch(p,"config_changed",{{"key",key},{"value",p.config[key]},{"old",old}});}
+        return true;}
     if(op.starts_with("storage.")) {
         auto scope=args.value("scope","profile");if(scope!="profile"&&scope!="world")throw std::runtime_error("Storage scope must be profile or world");
         if(scope=="world"&&world_.empty())throw std::runtime_error("World storage requires a loaded world");
-        auto& data=scope=="profile"?p.profile_data:p.world_data;auto key=text(args,"key");
+        auto& data=scope=="profile"?p.profile_data:p.world_data;
+        if(op=="storage.keys"){Json keys=Json::array();for(auto& [name,value]:data.items())keys.push_back(name);return keys;}
+        auto key=text(args,"key");
         if(op=="storage.get")return data.value(key,args.value("default",Json()));
-        if(op!="storage.set")throw std::runtime_error("Unknown storage operation");
-        data[key]=args.at("value");if(data.dump().size()>1024*1024)throw std::runtime_error("Mod storage exceeds 1 MiB");
-        if(scope=="profile"&&!p.staging)atomic_json(confined(root_,"data/"+p.manifest.id+"/profile.json"),data);return true;
+        bool changed=true;
+        if(op=="storage.remove")changed=data.erase(key)!=0;
+        else if(op=="storage.set")data[key]=args.at("value");
+        else throw std::runtime_error("Unknown storage operation");
+        if(data.dump().size()>1024*1024)throw std::runtime_error("Mod storage exceeds 1 MiB");
+        if(scope=="profile"&&!p.staging)atomic_json(confined(root_,"data/"+p.manifest.id+"/profile.json"),data);return changed;
     }
-    if(op=="input.bind") {
-        if(!p.manifest.capabilities.contains("input"))throw std::runtime_error("Missing capability: input");
-        auto key=text(args,"key");int code=args.at("scancode").get<int>();if(code<=0||code>=512||code==67)throw std::runtime_error("Invalid or framework-reserved scancode");
-        for(auto& other:plugins_)for(auto& [name,scan]:other->hotkeys)if(other->manifest.id!=p.manifest.id&&scan==code)throw std::runtime_error("Hotkey already owned by "+other->manifest.id);
-        p.hotkeys[key]=code;return true;
-    }
+    if(Json result;service(p,op,args,result))return result;
     std::string cap;
     if(op=="ui.world_marker"||op=="ui.world_project") {
         cap="ui";
         if(!p.active||!p.native_loaded||p.manifest.type!="native"||p.staging)throw std::runtime_error("World markers require an active native plugin callback");
         if(!p.manifest.capabilities.contains("world.read"))throw std::runtime_error("Missing capability: world.read");
     }
+    else if(op=="ui.notify")cap="ui";
     else if(op.starts_with("ui.")) {cap="ui";if(!rendering)throw std::runtime_error("UI calls belong in ui.window/render callbacks");}
     else if(op.starts_with("world.")||op=="gameplay.query"||op=="gameplay.operations")cap="world.read";
     else if(op=="gameplay.action")cap="objects.write";
     else if(op.starts_with("objects."))cap="objects.read";
     else if(op.starts_with("camera."))cap="camera";
+    else if(op=="input.down")cap="input";
     else if(op=="time.get")cap="world.read";
     else if(op=="time.set")cap="time.write";
     else if(op.starts_with("actions."))cap="objects.write";
@@ -506,7 +531,10 @@ void Runtime::check_save(const std::string& identity) {
     }
     pending_world_metadata_=metadata;
 }
-Json Runtime::shared_manifest() const {Json result=Json::array();for(auto& p:plugins_)if(p->active&&p->manifest.multiplayer=="shared"){auto item=p->fingerprint;item["settings"]=p->config;result.push_back(item);}return result;}
+Json Runtime::shared_manifest() const {Json result=Json::array();for(auto& p:plugins_)if(p->active&&p->manifest.multiplayer=="shared"){auto item=p->fingerprint;item["settings"]=p->config;result.push_back(item);}
+    // Players with different game data simulate different worlds, whichever mod changed it.
+    if(!data->shared_digest().empty())result.push_back({{"id","mt2fw.data"},{"version",MT2FW_VERSION},{"sha256",data->shared_digest()},{"settings",Json::object()}});
+    return result;}
 std::vector<std::string> Runtime::multiplayer_conflicts(const Json& peer) const {
     std::vector<std::string> errors;auto local=shared_manifest();
     if(!peer.is_array())return {"Peer shared manifest is not an array"};
@@ -516,6 +544,6 @@ std::vector<std::string> Runtime::multiplayer_conflicts(const Json& peer) const 
 }
 Json Runtime::status() const {
     Json mods=Json::array();for(auto& p:plugins_)mods.push_back({{"id",p->manifest.id},{"name",p->manifest.name},{"version",p->manifest.version},{"type",p->manifest.type},{"active",p->active},{"error",p->error},{"calls",p->calls},{"last_ms",p->last_ms},{"total_ms",p->total_ms},{"settings",p->config},{"schema",p->config_schema}});
-    return {{"version",MT2FW_VERSION},{"api_version","1.3.0"},{"epoch",epoch},{"world",world_},{"mods",mods},{"multiplayer_bridge",false}};
+    return {{"version",MT2FW_VERSION},{"api_version",MT2FW_API_VERSION},{"epoch",epoch},{"world",world_},{"mods",mods},{"multiplayer_bridge",false}};
 }
 }

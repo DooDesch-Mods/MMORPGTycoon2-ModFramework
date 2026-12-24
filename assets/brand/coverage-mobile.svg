@@ -1,82 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1486" viewBox="0 0 600 1486" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1622" viewBox="0 0 600 1622" role="img" aria-labelledby="title description">
 <title id="title">Framework feature coverage</title>
-<desc id="description">available: 7 of 16; partial: 1 of 16; experimental: 7 of 16; planned: 1 of 16. Each tile is one tracked feature area. Percentages describe the listed areas, not overall project completion or stability.</desc>
-<path fill="#0b1723" d="M0 0h600v1486H0z"/>
+<desc id="description">available: 9 of 18; partial: 1 of 18; experimental: 7 of 18; planned: 1 of 18. Each tile is one tracked feature area. Percentages describe the listed areas, not overall project completion or stability.</desc>
+<path fill="#0b1723" d="M0 0h600v1622H0z"/>
 <text x="28" y="44" font-family="Arial" font-size="30" fill="#f2f7fb" font-weight="700">Framework feature coverage</text>
-<text x="28" y="78" font-family="Arial" font-size="22" fill="#b8cad8" font-weight="400">Framework 0.6.7 - Experimental gameplay tools</text>
-<text x="28" y="124" font-family="Arial" font-size="26" fill="#64e4d5" font-weight="700">43.8% Available (7/16)</text>
-<text x="28" y="162" font-family="Arial" font-size="26" fill="#ffca67" font-weight="700">6.2% Partial (1/16)</text>
-<text x="28" y="200" font-family="Arial" font-size="26" fill="#8cb9ff" font-weight="700">43.8% Experimental (7/16)</text>
-<text x="28" y="238" font-family="Arial" font-size="26" fill="#a8c1d5" font-weight="700">6.2% Planned (1/16)</text>
-<rect x="31.00" y="281.00" width="227.14" height="152.67" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<text x="28" y="78" font-family="Arial" font-size="22" fill="#b8cad8" font-weight="400">Framework 0.7.0 - Experimental gameplay tools</text>
+<text x="28" y="124" font-family="Arial" font-size="26" fill="#64e4d5" font-weight="700">50.0% Available (9/18)</text>
+<text x="28" y="162" font-family="Arial" font-size="26" fill="#ffca67" font-weight="700">5.6% Partial (1/18)</text>
+<text x="28" y="200" font-family="Arial" font-size="26" fill="#8cb9ff" font-weight="700">38.9% Experimental (7/18)</text>
+<text x="28" y="238" font-family="Arial" font-size="26" fill="#a8c1d5" font-weight="700">5.6% Planned (1/18)</text>
+<rect x="31.00" y="281.00" width="130.00" height="266.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
 <g><title>Lua mods and reload: available</title>
-<text x="43" y="367.33" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Lua / reload</text>
+<text x="43" y="409.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Lua /</text>
+<text x="43" y="439.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">reload</text>
 </g>
-<rect x="31.00" y="439.67" width="227.14" height="152.67" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<rect x="167.00" y="281.00" width="130.00" height="266.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
 <g><title>Native C++ plugins: available</title>
-<text x="43" y="526.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">C++ plugins</text>
+<text x="179.0" y="409.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">C++</text>
+<text x="179.0" y="439.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">plugins</text>
 </g>
-<rect x="31.00" y="598.33" width="227.14" height="152.67" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<rect x="303.00" y="281.00" width="130.00" height="266.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
 <g><title>In-game mod apps: available</title>
-<text x="43" y="684.67" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Apps</text>
+<text x="315.0" y="424.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Apps</text>
 </g>
-<rect x="264.14" y="281.00" width="149.43" height="232.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<rect x="439.00" y="281.00" width="130.00" height="266.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<g><title>Game data changes: available</title>
+<text x="451.0" y="409.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Game</text>
+<text x="451.0" y="439.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">data</text>
+</g>
+<rect x="31.00" y="553.00" width="211.60" height="164.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<g><title>Mods that work together: available</title>
+<text x="43" y="645.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Mod to mod</text>
+</g>
+<rect x="31.00" y="723.00" width="211.60" height="164.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
 <g><title>Static GLB scenery: available</title>
-<text x="276.14" y="392.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">GLB</text>
-<text x="276.14" y="422.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">scenery</text>
+<text x="43" y="815.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">GLB scenery</text>
 </g>
-<rect x="419.57" y="281.00" width="149.43" height="232.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<rect x="248.60" y="553.00" width="320.40" height="107.33" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
 <g><title>Camera, objects and world actions: available</title>
-<text x="431.57" y="392.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Game</text>
-<text x="431.57" y="422.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">basics</text>
+<text x="260.6" y="616.67" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Game basics</text>
 </g>
-<rect x="264.14" y="519.00" width="149.43" height="232.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<rect x="248.60" y="666.33" width="157.20" height="220.67" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
 <g><title>Vortex installation: available</title>
-<text x="276.14" y="645.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Vortex</text>
+<text x="260.6" y="786.67" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Vortex</text>
 </g>
-<rect x="419.57" y="519.00" width="149.43" height="232.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
+<rect x="411.80" y="666.33" width="157.20" height="220.67" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
 <g><title>Editor types and agent docs: available</title>
-<text x="431.57" y="630.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Editor</text>
-<text x="431.57" y="660.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">docs</text>
+<text x="423.8" y="771.67" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Editor</text>
+<text x="423.8" y="801.67" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">docs</text>
 </g>
-<rect x="31.00" y="757.00" width="538.00" height="62.00" fill="#3e321f" stroke="#ffca67" stroke-opacity=".65"/>
+<rect x="31.00" y="893.00" width="538.00" height="62.00" fill="#3e321f" stroke="#ffca67" stroke-opacity=".65"/>
 <g><title>Multiplayer mods: partial</title>
-<text x="43" y="798.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">MP</text>
+<text x="43" y="934.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">MP</text>
 </g>
-<rect x="31.00" y="825.00" width="227.14" height="152.67" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
+<rect x="31.00" y="961.00" width="227.14" height="152.67" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
 <g><title>Character design: experimental</title>
-<text x="43" y="911.33" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Characters</text>
+<text x="43" y="1047.33" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Characters</text>
 </g>
-<rect x="31.00" y="983.67" width="227.14" height="152.67" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
+<rect x="31.00" y="1119.67" width="227.14" height="152.67" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
 <g><title>Actors, quests and Monster Zones: experimental</title>
-<text x="43" y="1055.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Actors /</text>
-<text x="43" y="1085.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">quests</text>
+<text x="43" y="1191.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Actors /</text>
+<text x="43" y="1221.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">quests</text>
 </g>
-<rect x="31.00" y="1142.33" width="227.14" height="152.67" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
+<rect x="31.00" y="1278.33" width="227.14" height="152.67" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
 <g><title>Dungeon tools: experimental</title>
-<text x="43" y="1228.67" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Dungeon</text>
+<text x="43" y="1364.67" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Dungeon</text>
 </g>
-<rect x="264.14" y="825.00" width="149.43" height="232.00" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
+<rect x="264.14" y="961.00" width="149.43" height="232.00" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
 <g><title>Modular building tools: experimental</title>
-<text x="276.14" y="951.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Modular</text>
+<text x="276.14" y="1087.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Modular</text>
 </g>
-<rect x="419.57" y="825.00" width="149.43" height="232.00" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
+<rect x="419.57" y="961.00" width="149.43" height="232.00" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
 <g><title>Terrain, paths and scenery tools: experimental</title>
-<text x="431.57" y="936.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">World</text>
-<text x="431.57" y="966.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">tools</text>
+<text x="431.57" y="1072.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">World</text>
+<text x="431.57" y="1102.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">tools</text>
 </g>
-<rect x="264.14" y="1063.00" width="149.43" height="232.00" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
+<rect x="264.14" y="1199.00" width="149.43" height="232.00" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
 <g><title>Management and development tools: experimental</title>
-<text x="276.14" y="1189.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Economy</text>
+<text x="276.14" y="1325.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Economy</text>
 </g>
-<rect x="419.57" y="1063.00" width="149.43" height="232.00" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
+<rect x="419.57" y="1199.00" width="149.43" height="232.00" fill="#1b304a" stroke="#8cb9ff" stroke-opacity=".65"/>
 <g><title>Native patches: experimental</title>
-<text x="431.57" y="1189.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Patches</text>
+<text x="431.57" y="1325.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Patches</text>
 </g>
-<rect x="31.00" y="1301.00" width="538.00" height="62.00" fill="#21303e" stroke="#a8c1d5" stroke-opacity=".65"/>
+<rect x="31.00" y="1437.00" width="538.00" height="62.00" fill="#21303e" stroke="#a8c1d5" stroke-opacity=".65"/>
 <g><title>Animated models and C#: planned</title>
-<text x="43" y="1342.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">C# / anim</text>
+<text x="43" y="1478.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">C# / anim</text>
 </g>
-<text x="28" y="1442" font-family="Arial" font-size="20" fill="#b8cad8" font-weight="400">Each tile is one tracked feature area.</text>
-<text x="28" y="1470" font-family="Arial" font-size="20" fill="#b8cad8" font-weight="400">See feature details for scope and limits.</text>
+<text x="28" y="1578" font-family="Arial" font-size="20" fill="#b8cad8" font-weight="400">Each tile is one tracked feature area.</text>
+<text x="28" y="1606" font-family="Arial" font-size="20" fill="#b8cad8" font-weight="400">See feature details for scope and limits.</text>
 </svg>

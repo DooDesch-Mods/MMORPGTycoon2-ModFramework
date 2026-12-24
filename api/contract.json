@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "framework_version": "0.6.7",
-  "api_version": "1.3.0",
+  "framework_version": "0.7.0",
+  "api_version": "1.4.0",
   "abi_version": 1,
   "capabilities": [
     "ui",
@@ -11,7 +11,8 @@
     "objects.write",
     "camera",
     "time.write",
-    "content"
+    "content",
+    "data"
   ],
   "types": {
     "MT2Handle": {
@@ -35,7 +36,9 @@
       "default": "boolean|string|number",
       "label?": "string",
       "min?": "number",
-      "max?": "number"
+      "max?": "number",
+      "options?": "(string|number)[]",
+      "description?": "string"
     },
     "MT2Camera": {
       "x": "number",
@@ -1137,6 +1140,36 @@
       "row": "integer",
       "index": "integer",
       "height": "number"
+    },
+    "MT2Mod": {
+      "id": "string",
+      "name": "string",
+      "version": "string",
+      "type": "'lua'|'native'|'content'",
+      "active": "boolean",
+      "exports": "string[]"
+    },
+    "MT2DataFile": {
+      "path": "string",
+      "mods": "string[]",
+      "replaced": "boolean"
+    },
+    "MT2DataChanges": {
+      "shared_sha256": "string",
+      "files": "MT2DataFile[]"
+    },
+    "MT2ConfigEvent": {
+      "key": "string",
+      "value": "boolean|string|number",
+      "old": "boolean|string|number"
+    },
+    "MT2DayEvent": {
+      "day": "integer",
+      "epoch": "integer"
+    },
+    "MT2WindowOptions": {
+      "width?": "number",
+      "height?": "number"
     }
   },
   "events": [
@@ -1199,6 +1232,18 @@
       "payload": "MT2Action",
       "summary": "A queued world action has a terminal status; unknown is not success.",
       "since": "1.0.0"
+    },
+    {
+      "name": "config_changed",
+      "payload": "MT2ConfigEvent",
+      "summary": "A setting of this mod changed, in the Mods window or through mt2.config.set.",
+      "since": "1.4.0"
+    },
+    {
+      "name": "day_started",
+      "payload": "MT2DayEvent",
+      "summary": "A new in-game day began.",
+      "since": "1.4.0"
     }
   ],
   "functions": [
@@ -1208,7 +1253,7 @@
       "parameters": [
         {
           "name": "event",
-          "type": "MT2EventName",
+          "type": "MT2EventName|string",
           "description": "One supported event name."
         },
         {
@@ -1260,6 +1305,40 @@
       "example": "examples/events/main.lua"
     },
     {
+      "name": "mt2.events.emit",
+      "group": "events",
+      "parameters": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Your mod ID, a colon and a name, such as \"author.mod:opened\"."
+        },
+        {
+          "name": "data",
+          "type": "table",
+          "description": "JSON-compatible payload.",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Tell other mods that something happened in yours.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Active callbacks.",
+      "side_effects": "Runs the callbacks that mods registered with mt2.events.on for this name.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A name outside your mod ID is refused."
+      ],
+      "host_operations": [
+        "events.emit"
+      ],
+      "example": "examples/mods/main.lua"
+    },
+    {
       "name": "mt2.ui.window",
       "group": "ui",
       "parameters": [
@@ -1272,6 +1351,12 @@
           "name": "draw",
           "type": "fun()",
           "description": "Draw widgets inside this callback."
+        },
+        {
+          "name": "options",
+          "type": "MT2WindowOptions",
+          "description": "First size of the window.",
+          "optional": true
         }
       ],
       "returns": "integer",
@@ -1450,9 +1535,9 @@
           "description": "Mod-local shortcut name."
         },
         {
-          "name": "scancode",
-          "type": "integer",
-          "description": "SDL scancode, 1..511 excluding F10 (67)."
+          "name": "key",
+          "type": "string|integer",
+          "description": "Key name such as \"F8\" or \"Ctrl+Shift+P\", or an SDL scancode. F10 is reserved."
         },
         {
           "name": "callback",
@@ -1478,6 +1563,36 @@
       ],
       "host_operations": [
         "input.bind"
+      ],
+      "example": "examples/input/main.lua"
+    },
+    {
+      "name": "mt2.input.down",
+      "group": "input",
+      "parameters": [
+        {
+          "name": "key",
+          "type": "string|integer",
+          "description": "Key name, optionally with modifiers."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Check whether a key is held right now.",
+      "capabilities": [
+        "input"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Active callbacks.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Unknown key names raise an error. Typing in a text field returns false."
+      ],
+      "host_operations": [
+        "input.down"
       ],
       "example": "examples/input/main.lua"
     },
@@ -1787,6 +1902,28 @@
         "time.set"
       ],
       "example": "examples/time/main.lua"
+    },
+    {
+      "name": "mt2.time.clock",
+      "group": "time",
+      "parameters": [],
+      "returns": "number",
+      "summary": "Measure real time in seconds; only differences between two calls have a meaning.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "time.clock"
+      ],
+      "example": "examples/tasks/main.lua"
     },
     {
       "name": "mt2.actions.place",
@@ -2114,6 +2251,71 @@
       ],
       "host_operations": [
         "storage.set"
+      ],
+      "example": "examples/storage/main.lua"
+    },
+    {
+      "name": "mt2.storage.keys",
+      "group": "storage",
+      "parameters": [
+        {
+          "name": "scope",
+          "type": "'profile'|'world'",
+          "description": "Storage scope.",
+          "optional": true,
+          "default": "profile"
+        }
+      ],
+      "returns": "string[]",
+      "summary": "List the names your mod has stored.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "storage.keys"
+      ],
+      "example": "examples/storage/main.lua"
+    },
+    {
+      "name": "mt2.storage.remove",
+      "group": "storage",
+      "parameters": [
+        {
+          "name": "key",
+          "type": "string",
+          "description": "Mod-local key."
+        },
+        {
+          "name": "scope",
+          "type": "'profile'|'world'",
+          "description": "Storage scope.",
+          "optional": true,
+          "default": "profile"
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Delete a stored value; false when there was none.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Deletes mod-owned data.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "World data is committed only with a confirmed game save.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "storage.remove"
       ],
       "example": "examples/storage/main.lua"
     },
@@ -2471,6 +2673,368 @@
         "ui.document"
       ],
       "example": "examples/document-app/main.lua"
+    },
+    {
+      "name": "mt2.ui.overlay",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "anchor",
+          "type": "'top_left'|'top'|'top_right'|'left'|'center'|'right'|'bottom_left'|'bottom'|'bottom_right'",
+          "description": "Screen position."
+        },
+        {
+          "name": "draw",
+          "type": "fun()",
+          "description": "Draw widgets inside this callback."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Show information on the screen without a window; the mouse passes through.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Register during script preparation or a callback; draw runs only during render.",
+      "side_effects": "Registers a render subscription.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.begin",
+        "ui.end"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.notify",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "string",
+          "description": "Message, at most 512 bytes."
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "description": "Time on screen, 1 to 60.",
+          "optional": true,
+          "default": 4
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Show a short message at the top of the screen.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Active callbacks.",
+      "side_effects": "Queues one message; the newest six stay.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.notify"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.heading",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "string",
+          "description": "Heading."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Start a section with a heading.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.heading"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.separator",
+      "group": "ui",
+      "parameters": [],
+      "returns": "boolean",
+      "summary": "Draw a line between widgets.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.separator"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.same_line",
+      "group": "ui",
+      "parameters": [],
+      "returns": "boolean",
+      "summary": "Put the next widget beside the last one.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.same_line"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.tooltip",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "string",
+          "description": "Explanation."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Explain the last widget when the mouse is over it.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.tooltip"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.progress",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "fraction",
+          "type": "number",
+          "description": "0 to 1."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "Text on the bar.",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Draw a progress bar.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.progress"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.input",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "label",
+          "type": "string",
+          "description": "Widget label; labels in one window differ."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "Current text, at most 1023 bytes."
+        }
+      ],
+      "returns": "string",
+      "summary": "Let the player type text; returns the new text.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.input"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.choice",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "label",
+          "type": "string",
+          "description": "Widget label; labels in one window differ."
+        },
+        {
+          "name": "value",
+          "type": "string|number",
+          "description": "Current option."
+        },
+        {
+          "name": "options",
+          "type": "(string|number)[]",
+          "description": "All options."
+        }
+      ],
+      "returns": "string|number",
+      "summary": "Let the player pick one option from a list; returns it.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.choice"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.color",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "label",
+          "type": "string",
+          "description": "Widget label; labels in one window differ."
+        },
+        {
+          "name": "value",
+          "type": "number[]",
+          "description": "Red, green, blue and optional alpha from 0 to 1."
+        }
+      ],
+      "returns": "number[]",
+      "summary": "Let the player pick a color; returns it.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.color"
+      ],
+      "example": "examples/widgets/main.lua"
+    },
+    {
+      "name": "mt2.ui.table",
+      "group": "ui",
+      "parameters": [
+        {
+          "name": "columns",
+          "type": "string[]",
+          "description": "Column titles, at most 32."
+        },
+        {
+          "name": "rows",
+          "type": "any[][]",
+          "description": "One list per row."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Show rows and columns.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only within ui.window, ui.overlay or a render callback.",
+      "side_effects": "Draws a widget.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "ui.table"
+      ],
+      "example": "examples/widgets/main.lua"
     },
     {
       "name": "mt2.objects.building",
@@ -12470,6 +13034,860 @@
       "host_operations": [
         "gameplay.operations"
       ]
+    },
+    {
+      "name": "mt2.data.read",
+      "group": "data",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Game file such as \"buildings/definitions/Inn.def\"."
+        }
+      ],
+      "returns": "string",
+      "summary": "Read one of the game's text files, including the changes of mods that loaded earlier.",
+      "capabilities": [
+        "data"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Mods with the data capability need a game restart.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A missing file or a file over 8 MiB raises an error."
+      ],
+      "host_operations": [
+        "data.read"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.data.list",
+      "group": "data",
+      "parameters": [
+        {
+          "name": "folder",
+          "type": "string",
+          "description": "Game folder; empty for the top level.",
+          "optional": true,
+          "default": ""
+        }
+      ],
+      "returns": "string[]",
+      "summary": "Find out which game files exist in a folder; subfolders end with \"/\".",
+      "capabilities": [
+        "data"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Mods with the data capability need a game restart.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "data.list"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.data.get",
+      "group": "data",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Game file such as \"buildings/definitions/Inn.def\"."
+        },
+        {
+          "name": "selector",
+          "type": "string",
+          "description": "Names the values: \"block/value\", \"block[name=Wan]/value\", \"block[2]/value\", \"*\" for any block, \"**\" for any depth."
+        }
+      ],
+      "returns": "(boolean|string|number)[]",
+      "summary": "Read single values from a game file, for example every building cost.",
+      "capabilities": [
+        "data"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Mods with the data capability need a game restart.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A missing file raises an error. No match returns an empty list."
+      ],
+      "host_operations": [
+        "data.get"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.data.set",
+      "group": "data",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Game file such as \"buildings/definitions/Inn.def\"."
+        },
+        {
+          "name": "selector",
+          "type": "string",
+          "description": "Names the values: \"block/value\", \"block[name=Wan]/value\", \"block[2]/value\", \"*\" for any block, \"**\" for any depth."
+        },
+        {
+          "name": "value",
+          "type": "boolean|string|number|number[]|fun(old:any,index:integer):any",
+          "description": "New value, or a function that turns each old value into a new one."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Change values of the game, such as prices, capacities or limits; returns how many changed.",
+      "capabilities": [
+        "data"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "At the top of your script or in a start callback. The game reads its data once, so later changes are refused.",
+      "side_effects": "Changes only the named values, so several mods can edit one file. The game files on disk stay as they are.",
+      "reload": "Mods with the data capability need a game restart.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A selector that matches nothing raises an error with the file and selector.",
+        "Local mods may change pictures, materials, windows and translations only."
+      ],
+      "host_operations": [
+        "data.get",
+        "data.set",
+        "data.set_each"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.data.insert",
+      "group": "data",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Game file such as \"buildings/definitions/Inn.def\"."
+        },
+        {
+          "name": "selector",
+          "type": "string",
+          "description": "Block that gets the text; empty for the end of the file."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "description": "Text in the game's own format."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Add new entries to a game file, for example another building definition.",
+      "capabilities": [
+        "data"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "At the top of your script or in a start callback. The game reads its data once, so later changes are refused.",
+      "side_effects": "Adds text to the matching blocks of the file the game reads.",
+      "reload": "Mods with the data capability need a game restart.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A selector that matches nothing raises an error with the file and selector.",
+        "Text with unbalanced braces or quotes is refused."
+      ],
+      "host_operations": [
+        "data.insert"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.data.remove",
+      "group": "data",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Game file such as \"buildings/definitions/Inn.def\"."
+        },
+        {
+          "name": "selector",
+          "type": "string",
+          "description": "Names the values: \"block/value\", \"block[name=Wan]/value\", \"block[2]/value\", \"*\" for any block, \"**\" for any depth."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Remove values or whole blocks from a game file; returns how many.",
+      "capabilities": [
+        "data"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "At the top of your script or in a start callback. The game reads its data once, so later changes are refused.",
+      "side_effects": "Removes the matches from the file the game reads.",
+      "reload": "Mods with the data capability need a game restart.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A selector that matches nothing raises an error with the file and selector."
+      ],
+      "host_operations": [
+        "data.remove"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.data.write",
+      "group": "data",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Game file such as \"buildings/definitions/Inn.def\"."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "description": "Complete new content."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Replace a game text file or add a new one.",
+      "capabilities": [
+        "data"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "At the top of your script or in a start callback. The game reads its data once, so later changes are refused.",
+      "side_effects": "Replaces the whole file and drops the changes of earlier mods to it. Prefer mt2.data.set.",
+      "reload": "Mods with the data capability need a game restart.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Paths outside the game data are refused."
+      ],
+      "host_operations": [
+        "data.write"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.data.overlay",
+      "group": "data",
+      "parameters": [
+        {
+          "name": "folder",
+          "type": "string",
+          "description": "Folder in your mod with the same layout as the game data."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Put your own files, such as icons, models or textures, over the game files; returns how many.",
+      "capabilities": [
+        "data"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "At the top of your script or in a start callback. The game reads its data once, so later changes are refused.",
+      "side_effects": "Replaces every game file with the same path and adds the others.",
+      "reload": "Mods with the data capability need a game restart.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "An empty or missing folder raises an error."
+      ],
+      "host_operations": [
+        "data.overlay"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.data.changes",
+      "group": "data",
+      "parameters": [],
+      "returns": "MT2DataChanges",
+      "summary": "See which game files the installed mods changed in this session.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "data.changes"
+      ],
+      "example": "examples/data/main.lua"
+    },
+    {
+      "name": "mt2.timer.after",
+      "group": "timer",
+      "parameters": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "description": "Real seconds, from 0."
+        },
+        {
+          "name": "callback",
+          "type": "fun()",
+          "description": "Runs once."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Run a function once after a delay.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Runs your callback during a later game update.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A negative time or a missing callback raises an error.",
+        "An error in the callback stops the mod."
+      ],
+      "host_operations": [
+        "time.clock"
+      ],
+      "example": "examples/tasks/main.lua"
+    },
+    {
+      "name": "mt2.timer.every",
+      "group": "timer",
+      "parameters": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "description": "Real seconds, from 0."
+        },
+        {
+          "name": "callback",
+          "type": "fun()",
+          "description": "Runs again and again."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Run a function repeatedly.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Runs your callback during a later game update.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A negative time or a missing callback raises an error.",
+        "An error in the callback stops the mod."
+      ],
+      "host_operations": [
+        "time.clock"
+      ],
+      "example": "examples/tasks/main.lua"
+    },
+    {
+      "name": "mt2.timer.cancel",
+      "group": "timer",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "integer",
+          "description": "Value from after or every."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Stop a timer; false when it already ended.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Removes the timer.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [],
+      "example": "examples/tasks/main.lua"
+    },
+    {
+      "name": "mt2.task.run",
+      "group": "task",
+      "parameters": [
+        {
+          "name": "callback",
+          "type": "fun(...)",
+          "description": "May wait with the other mt2.task functions."
+        },
+        {
+          "name": "...",
+          "type": "any",
+          "description": "Passed to the callback."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Write a sequence of steps as one function that can wait without stopping the game.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Starts at once and continues in later updates.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "An error in the task stops the mod."
+      ],
+      "host_operations": [],
+      "example": "examples/tasks/main.lua"
+    },
+    {
+      "name": "mt2.task.cancel",
+      "group": "task",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "integer",
+          "description": "Value from mt2.task.run."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Stop a task at its current wait; false when it already ended.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "The rest of the task never runs.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [],
+      "example": "examples/tasks/main.lua"
+    },
+    {
+      "name": "mt2.task.wait",
+      "group": "task",
+      "parameters": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "description": "Real seconds; 0 waits for the next update.",
+          "optional": true,
+          "default": 0
+        }
+      ],
+      "returns": "nil",
+      "summary": "Pause this task for a time.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only inside a function started with mt2.task.run.",
+      "side_effects": "Pauses only the task.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Raises an error outside a task."
+      ],
+      "host_operations": [],
+      "example": "examples/tasks/main.lua"
+    },
+    {
+      "name": "mt2.task.wait_event",
+      "group": "task",
+      "parameters": [
+        {
+          "name": "event",
+          "type": "MT2EventName|string",
+          "description": "Event name."
+        },
+        {
+          "name": "timeout",
+          "type": "number",
+          "description": "Seconds until it gives up.",
+          "optional": true
+        }
+      ],
+      "returns": "MT2EventPayload?",
+      "summary": "Pause this task until an event happens; nil after the timeout.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only inside a function started with mt2.task.run.",
+      "side_effects": "Pauses only the task.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Raises an error outside a task."
+      ],
+      "host_operations": [],
+      "example": "examples/tasks/main.lua"
+    },
+    {
+      "name": "mt2.task.wait_action",
+      "group": "task",
+      "parameters": [
+        {
+          "name": "receipt",
+          "type": "MT2Action",
+          "description": "Result of an mt2.actions call or a gameplay action."
+        }
+      ],
+      "returns": "MT2Action",
+      "summary": "Pause this task until the game has confirmed or rejected an action.",
+      "capabilities": [
+        "objects.write"
+      ],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Only inside a function started with mt2.task.run.",
+      "side_effects": "Pauses only the task.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Raises an error outside a task.",
+        "Unknown or expired actions raise an error."
+      ],
+      "host_operations": [
+        "actions.status"
+      ],
+      "example": "examples/tasks/main.lua"
+    },
+    {
+      "name": "mt2.mods.list",
+      "group": "mods",
+      "parameters": [],
+      "returns": "MT2Mod[]",
+      "summary": "See all installed mods and whether they run.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "mods.list"
+      ],
+      "example": "examples/mods/main.lua"
+    },
+    {
+      "name": "mt2.mods.get",
+      "group": "mods",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Mod ID."
+        }
+      ],
+      "returns": "MT2Mod?",
+      "summary": "Check whether another mod is installed; nil when it is not.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "mods.get"
+      ],
+      "example": "examples/mods/main.lua"
+    },
+    {
+      "name": "mt2.mods.export",
+      "group": "mods",
+      "parameters": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Name other mods use."
+        },
+        {
+          "name": "callback",
+          "type": "fun(...):any",
+          "description": "Takes and returns JSON-compatible values."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Offer a function that other mods can call.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Makes the function visible to all mods.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A name can be exported once."
+      ],
+      "host_operations": [
+        "mods.export"
+      ],
+      "example": "examples/mods/main.lua"
+    },
+    {
+      "name": "mt2.mods.call",
+      "group": "mods",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Mod ID."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Exported function."
+        },
+        {
+          "name": "...",
+          "type": "any",
+          "description": "JSON-compatible arguments."
+        }
+      ],
+      "returns": "any",
+      "summary": "Call a function that another mod offers.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Runs the function of the other mod.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A missing mod or function raises an error.",
+        "An error in the function is raised in your mod."
+      ],
+      "host_operations": [
+        "mods.call"
+      ],
+      "example": "examples/mods/main.lua"
+    },
+    {
+      "name": "mt2.commands.add",
+      "group": "commands",
+      "parameters": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Command without the slash."
+        },
+        {
+          "name": "help",
+          "type": "string",
+          "description": "One line for /help."
+        },
+        {
+          "name": "callback",
+          "type": "fun(...:string):any",
+          "description": "Gets the words after the command; its return value is printed."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Add a command such as /spawn to the console in the developer tools.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Registers the command.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "A command name belongs to one mod."
+      ],
+      "host_operations": [
+        "commands.add"
+      ],
+      "example": "examples/mods/main.lua"
+    },
+    {
+      "name": "mt2.files.text",
+      "group": "files",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Path inside your mod folder."
+        }
+      ],
+      "returns": "string",
+      "summary": "Read a file from your mod folder.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Paths outside the mod folder and files over 4 MiB are refused."
+      ],
+      "host_operations": [
+        "files.text"
+      ],
+      "example": "examples/files/main.lua"
+    },
+    {
+      "name": "mt2.files.json",
+      "group": "files",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Path inside your mod folder."
+        }
+      ],
+      "returns": "any",
+      "summary": "Load a JSON file from your mod folder as a Lua table.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid JSON raises an error."
+      ],
+      "host_operations": [
+        "files.json"
+      ],
+      "example": "examples/files/main.lua"
+    },
+    {
+      "name": "mt2.files.list",
+      "group": "files",
+      "parameters": [
+        {
+          "name": "folder",
+          "type": "string",
+          "description": "Folder inside your mod; empty for the mod folder.",
+          "optional": true,
+          "default": ""
+        }
+      ],
+      "returns": "string[]",
+      "summary": "List a folder of your mod; subfolders end with \"/\".",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid arguments raise a Lua error."
+      ],
+      "host_operations": [
+        "files.list"
+      ],
+      "example": "examples/files/main.lua"
+    },
+    {
+      "name": "mt2.json.encode",
+      "group": "json",
+      "parameters": [
+        {
+          "name": "value",
+          "type": "any",
+          "description": "JSON-compatible value."
+        },
+        {
+          "name": "pretty",
+          "type": "boolean",
+          "description": "Adds line breaks.",
+          "optional": true,
+          "default": false
+        }
+      ],
+      "returns": "string",
+      "summary": "Turn a Lua value into JSON text.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Functions and cyclic tables raise an error."
+      ],
+      "host_operations": [
+        "json.encode"
+      ],
+      "example": "examples/files/main.lua"
+    },
+    {
+      "name": "mt2.json.decode",
+      "group": "json",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "string",
+          "description": "JSON text."
+        }
+      ],
+      "returns": "any",
+      "summary": "Turn JSON text into a Lua value.",
+      "capabilities": [],
+      "since": "1.4.0",
+      "stability": "stable-within-api-1",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Reads only.",
+      "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "Invalid JSON raises an error."
+      ],
+      "host_operations": [
+        "json.decode"
+      ],
+      "example": "examples/files/main.lua"
     }
   ],
   "limits": {

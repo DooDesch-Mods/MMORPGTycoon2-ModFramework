@@ -16,6 +16,7 @@
 #include <atomic>
 
 namespace mt2fw {
+namespace data { struct Changes; class Files; }
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 struct Manifest {
@@ -24,6 +25,8 @@ struct Manifest {
     std::map<std::string,std::string> dependencies;
     Json source;
     static Manifest parse(const Json& value);
+    // The game reads this mod's changes once at startup, or native code stays loaded.
+    bool needs_restart() const { return type != "lua" || capabilities.contains("content") || capabilities.contains("data"); }
 };
 bool version_matches(const std::string& version, const std::string& required);
 fs::path confined(const fs::path& root, const fs::path& relative);
@@ -36,6 +39,15 @@ void store_save_metadata(const fs::path& root, Json metadata, const std::string&
 struct LogEntry { std::string mod, level, message; };
 // label is the event name, plus file:line of the callback for a Lua mod.
 struct Subscription { uint64_t token; std::string event; std::function<void(const Json&)> callback; std::string label; };
+// A keyboard shortcut such as "Ctrl+Shift+F8". It fires only with exactly these modifiers held.
+struct KeyBinding {
+    enum : int { ctrl = 1, shift = 2, alt = 4 };
+    int scancode = 0, modifiers = 0;
+    bool operator==(const KeyBinding&) const = default;
+    // Takes a key name with optional modifiers, or an SDL scancode number.
+    static KeyBinding parse(const Json& value);
+};
+struct Command { int reference; std::string help; };
 class LuaMod;
 class Runtime;
 struct Plugin {
@@ -57,7 +69,10 @@ struct Plugin {
     Json fingerprint;
     Json content_definitions = Json::array();
     bool content_registered = false;
-    std::map<std::string,int> hotkeys;
+    std::map<std::string,KeyBinding> hotkeys;
+    std::unique_ptr<data::Changes> data_changes;
+    std::map<std::string,int> exports;
+    std::map<std::string,Command> commands;
     std::string error;
     // Last error the mod logged; names the cause when its native load is rejected.
     std::string last_logged_error;
@@ -90,6 +105,10 @@ public:
     void emit(const std::string& event, const Json& args = Json::object());
     Json request(Plugin& plugin, const std::string& operation, const Json& args);
     Json status() const;
+    // Runs Lua code, or a mod's command when the line starts with "/". Returns the printed result.
+    std::string console(const std::string& line);
+    // True while the mod instance that queued an action still runs.
+    bool running(const std::string& id,uint64_t instance) const;
     void log(const std::string& mod, const std::string& level, const std::string& message);
     uint64_t subscribe(Plugin& plugin, const std::string& event, std::function<void(const Json&)> callback, const std::string& site = {});
     void unsubscribe(Plugin& plugin, uint64_t token);
@@ -118,6 +137,8 @@ public:
     bool rendering = false;
     uint64_t epoch = 0;
     Json object_bindings = Json::object();
+    // Changes to the game's own data files. The adapter connects it before load().
+    std::unique_ptr<data::Files> data;
 private:
     fs::path root_;
     Adapter adapter_;
@@ -126,6 +147,8 @@ private:
     std::vector<std::pair<std::string,std::string>> patch_errors_;
     std::atomic<uint64_t> patch_epoch_{0};
     std::vector<std::unique_ptr<Plugin>> plugins_;
+    std::unique_ptr<Plugin> console_;
+    int dispatch_depth_ = 0;
     std::vector<void*> pinned_modules_;
     std::deque<LogEntry> logs_;
     // One append handle for logs/framework.jsonl, opened on the first line and
@@ -144,5 +167,8 @@ private:
     void deactivate(Plugin& plugin);
     Json run_request(Plugin& plugin, const std::string& operation, const Json& args);
     void dispatch(Plugin& plugin, const std::string& event, const Json& args);
+    void apply_data(Plugin& plugin);
+    // Operations that need no game: storage, files, JSON, other mods, commands and shortcuts.
+    bool service(Plugin& plugin, const std::string& operation, const Json& args, Json& result);
 };
 }
