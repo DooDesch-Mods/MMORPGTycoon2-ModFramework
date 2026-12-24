@@ -53,6 +53,7 @@ int main(int argc,char** argv) {
             for(const char* passive:{"ui.begin","ui.end","ui.text","ui.heading","ui.separator","ui.same_line","ui.tooltip","ui.progress","ui.table","ui.notify","ui.alert"})if(op==passive)return true;
             if(op=="ui.app")return {{"open_requested",true},{"desktop",{{"requested",false},{"registered",false},{"visible",nullptr},{"visibility_known",false},{"error",""}}}};
             if(op=="ui.native")return {{"ready",true},{"open",args.at("open")},{"visible",true},{"visibility_known",true},{"suspended",false},{"clicked",Json::array()},{"values",Json::object()}};
+            if(op=="tools.state")return {{"selected",true},{"x",1},{"y",2},{"z",3}};
             if(op=="ui.rows")return {{"available",true},{"visible",true},{"uid","1"},{"clicked",Json::array({"open"})},{"checked",Json::object()}};
             if(op=="ui.document")return {{"open",true},{"clicked",Json::array()},{"values",Json::object()}};
             throw std::runtime_error("Fixture has no operation: "+op);

@@ -259,6 +259,17 @@ mt2.task = {
     end
 }
 
+mt2.tools = {
+    add = function(tool) return call('tools.add', tool) end,
+    on = function(id, callback)
+        check_function(callback, 'callback')
+        return on('tool', function(event) if event.tool == id then callback(event) end end)
+    end,
+    state = function(id) return call('tools.state', {id = id}) end,
+    update = function(id, changes) return call('tools.update', {id = id, changes = changes}) end,
+    things = function(id, things) return call('tools.things', {id = id, things = things}) end
+}
+
 local function drawn(options, draw)
     check_function(draw, 'draw')
     return on('render', function()

@@ -2,6 +2,7 @@
 #include "mt2fw/core.h"
 #include "data_document.h"
 #include "data_files.h"
+#include "build_tools.h"
 #include "window_rows.h"
 #include <chrono>
 #include <fstream>
@@ -101,6 +102,7 @@ struct Host {
     std::map<std::string, Json> actions;
     std::vector<std::string> notices;
     Json row_state = Json::object();
+    Json tool_state = Json::object();
     std::unique_ptr<Runtime> runtime;
     explicit Host(const std::string& name) : root(fs::current_path() / "evidence" / ("modding-api-" + name + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))) {}
     void mod(const std::string& id, const std::string& script, std::vector<std::string> capabilities = {}, Json more = Json::object()) {
@@ -116,6 +118,7 @@ struct Host {
             if (op == "actions.status") return actions.at(args.at("id"));
             if (op == "content.register") return {{"registered", args.at("definitions").size()}};
             if (op == "ui.rows") { row_state = args; return {{"available", args.at("available")}, {"visible", true}, {"clicked", {"open"}}, {"checked", Json::object()}, {"uid", "7"}}; }
+            if (op == "tools.state") { tool_state = args; return {{"selected", true}, {"x", 1.0}, {"y", 2.0}, {"z", 3.0}}; }
             if (op == "ui.notify") { notices.push_back(args.at("text")); return true; }
             if (op == "world.status") return {{"loaded", true}, {"name", "Fixture"}, {"epoch", 1}};
             throw std::runtime_error("Unexpected fixture operation: " + op);
@@ -124,7 +127,7 @@ struct Host {
             const auto found = game.find(path);
             return found == game.end() ? std::nullopt : std::optional(found->second);
         };
-        runtime->data->source_list = [](const std::string& folder) { return folder.empty() ? std::vector<std::string>{"network.def", "folder/"} : std::vector<std::string>{"b.def"}; };
+        runtime->data->source_list = [](const std::string& folder) { if (folder == "i18n") return std::vector<std::string>{"english/", "german/"}; return folder.empty() ? std::vector<std::string>{"network.def", "folder/"} : std::vector<std::string>{"b.def"}; };
         runtime->data->mount = [this](const std::vector<fs::path>& folders) { mounted = folders; };
         runtime->data->serve = [this](const std::map<std::string, std::string_view>& texts) { for (const auto& [path, text] : texts) served[path] = std::string(text); };
         runtime->data->hold = [this](const fs::path& path) { held.push_back(path.filename().string()); return held.size() > 1; };
@@ -410,6 +413,107 @@ end))lua", {"ui"});
     write(host.root / "mods/a.quests/main.lua", "mt2.ui.add_rows('npc.quests', {{id='new', type='text'}})");
     expect(!runtime.reload("a.quests") && host.logged("Restart the game to change the rows"), "Changed rows were accepted without a restart");
 }
+std::string bar_tab(const std::string& name, const std::vector<int>& used) {
+    std::string result = "mmoActionBarContent { id \"" + name + "\"; configuration {\n";
+    for (const int slot : used) result += "mmoActionBarButtonConfiguration { slot " + std::to_string(slot) + "; itemName \"@Game\"; }\n";
+    return result + "} }\n";
+}
+void build_tools() {
+    Host host("build-tools");
+    std::string bar = "mmoActionBar { id \"OnFoot\"; tab { } actionBarContent { } }\nmmoActionBar\n{\nid \"Edit\";\ntab\n{\nmmoActionBarTab { name \"Interact\"; key \"k\"; }\n}\nactionBarContent\n{\n";
+    for (const char* name : {"Interact", "Scenery", "Buildings", "Paths", "NPCs", "Grid", "Network"}) bar += bar_tab(name, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11});
+    host.game["actionbars.win"] = bar + bar_tab("Terrain", {0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11}) + "}\n}\n";
+    host.game["CursorBehaviours.txt"] = "mmoCursorBehaviourDestroy { name \"@Destroy\"; }\n";
+    host.game["i18n/english/00-base.vrt"] = "item_destroy_displayname \"Destroy\"";
+    host.game["i18n/german/00-base.vrt"] = "item_destroy_displayname \"Zerstören\"\n";
+    auto png = std::string("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x20\0\0\0\x20", 24) + std::string(32, 'x');
+    write(host.root / "mods/a.weather/cloud.png", png);
+    host.mod("a.weather", R"lua(
+local cloud = {id="clouds", name={english="Clouds", german="Wolken"}, description="Line one\nline two", icon="cloud.png", tab="Terrain", radius=45,
+    choices={{id="rain", name="Rain", icon="cloud.png"}, {id="snow", name="Snow", icon="icon-inspect"}}}
+assert(mt2.tools.add(cloud))
+local function refused(changes, expected)
+    local copy = {}
+    for key, value in pairs(cloud) do copy[key] = value end
+    copy.id = "other"
+    for key, value in pairs(changes) do copy[key] = value end
+    local ok, cause = pcall(mt2.tools.add, copy)
+    assert(not ok and cause:find(expected, 1, true), tostring(cause))
+end
+refused({id="clouds"}, "used twice")
+refused({id="a b"}, "Tool IDs take")
+refused({name='say "hi"'}, "cannot contain quotes")
+refused({name={german="Wolken"}}, "needs a text for english")
+refused({icon="missing.png"}, "not found")
+refused({icon="main.lua"}, "icon material")
+refused({tab="Mods"}, "Unknown build bar tab")
+refused({radius=501}, "0 to 500")
+refused({sounds=1}, "true or false")
+refused({type="button"}, "no choices")
+refused({choices={cloud.choices[1]}}, "at least two")
+refused({choices={cloud.choices[1], cloud.choices[1]}}, "used twice")
+assert(mt2.tools.add({id="window", name="Weather", icon="icon-inspect", type="button"}))
+local seen = {}
+mt2.tools.on("clouds", function(event)
+    seen[#seen + 1] = event.action .. ":" .. tostring(event.choice) .. ":" .. tostring(event.x) .. ":" .. tostring(event.thing)
+    mt2.storage.set("seen", table.concat(seen, " "))
+end)
+mt2.tools.on("window", function(event) mt2.storage.set("window", event.action) end)
+mt2.events.on("world_ready", function()
+    local state = mt2.tools.state("clouds")
+    assert(state.available and state.selected and state.choice == "rain" and state.x == 1)
+    assert(not pcall(mt2.tools.state, "nothing"))
+    assert(not pcall(mt2.tools.add, cloud))
+    assert(not pcall(mt2.tools.update, "clouds", {radius=60, choice="hail"}))
+    assert(mt2.tools.update("clouds", {choice="snow"}))
+    assert(mt2.tools.things("clouds", {{id="far", x=10, z=0, radius=20}, {id="near", x=2, z=0, radius=20}}))
+    assert(not pcall(mt2.tools.things, "clouds", {{id="", x=0, z=0, radius=1}}))
+end))lua", {"ui"}, {{"multiplayer", "local"}});
+    host.mod("b.many", "for i = 1, 6 do assert(mt2.tools.add({id='t' .. i, name='T' .. i, icon='icon-inspect', tab='Terrain'})) end\nassert(not pcall(mt2.tools.add, {id='t7', name='T7', icon='icon-inspect'}))", {"ui"});
+    for (const char* id : {"c.many", "d.many", "e.many"}) host.mod(id, "for i = 1, 6 do mt2.tools.add({id='t' .. i, name='T' .. i, icon='icon-inspect'}) end", {"ui"});
+    host.mod("f.none", "local ok, cause = pcall(mt2.tools.add, {id='x', name='X', icon='icon-inspect'}) assert(not ok and cause:find('Missing capability: ui'))");
+    host.mod("g.broken", "mt2.tools.add({id='x', name='X', icon='icon-inspect'})\nerror('stop here')", {"ui"});
+    auto& runtime = host.start();
+    for (const char* id : {"a.weather", "b.many", "c.many", "d.many", "e.many", "f.none"}) host.active(id);
+    const auto& tools = runtime.build_tools->tools();
+    expect(tools.size() == 26, "A failed mod left a tool, or one is missing: " + std::to_string(tools.size()));
+    expect(tools[0].tab == "Terrain" && tools[0].slot == 4, "The wanted tab was not used");
+    expect(tools[1].tab == "MT2FWMods" && tools[1].slot == 0 && tools[2].tab == "MT2FWMods" && tools[2].slot == 1, "A full tab did not lead to the shared tab");
+    expect(tools[12].tab == "MT2FWMods2" && tools[12].slot == 0 && tools[22].slot == 10 && tools[23].slot == -1, "The second shared tab differs");
+    expect(host.logged("The build bar has no room left for the tool t4"), "A tool without room was not reported");
+    data::Document bars(read(host.root / "cache/data/actionbars.win"));
+    const std::string edit = "mmoActionBar[id=Edit]", shared = edit + "/actionBarContent/mmoActionBarContent[id=MT2FWMods]/configuration/mmoActionBarButtonConfiguration";
+    expect(bars.get(edit + "/tab/mmoActionBarTab/name") == Json({"Interact", "MT2FWMods", "MT2FWMods2"}), "The shared tabs differ");
+    expect(bars.get(shared + "/slot").size() == 12 && bars.get(shared + "[slot=11]/itemName") == Json({"@Destroy"}), "The shared tab has no demolition tool");
+    expect(bars.get(edit + "/actionBarContent/mmoActionBarContent[id=Terrain]/configuration/mmoActionBarButtonConfiguration[slot=4]/itemName") == Json({"@mt2fw_tool_0"}), "The button points at another tool");
+    data::Document behaviours(read(host.root / "cache/data/CursorBehaviours.txt"));
+    expect(behaviours.get("mmoCursorBehaviourCheatDetect[name=@mt2fw_tool_0]/radius") == Json({45}) && behaviours.get("mmoCursorBehaviourDestroy/name").size() == 1, "The tool entry differs");
+    const auto german = read(host.root / "cache/data/i18n/german/00-base.vrt"), english = read(host.root / "cache/data/i18n/english/00-base.vrt");
+    expect(german.find("mt2fw_tool_0_displayname \"Wolken\"\n") != std::string::npos && german.find("mt2fw_tool_0_choice0 \"Rain\"\n") != std::string::npos, "German texts differ");
+    expect(english.find("Destroy\"\nactionbar_tab_mt2fw_mods \"Mods\"\n") != std::string::npos && english.find("_description \"Line one\\nline two\"\n") != std::string::npos, "English texts differ");
+    expect(read(host.root / "cache/data/icons/mt2fw_tool_0.png") == png && read(host.root / "cache/data/materials/mt2fw_tool_0_choice0.mat").find("icons/mt2fw_tool_0_choice0.png") != std::string::npos, "The icon did not reach the game");
+    data::Document window(read(host.root / "cache/data/mt2fw_ui/mt2fw_tool_0.win"));
+    expect(window.get("**/command") == Json({"MessageTo Mode MT2FWTool 0 0", "MessageTo Mode MT2FWTool 0 1"}), "The choices differ");
+    expect(runtime.shared_manifest().dump().find("mt2fw.data") == std::string::npos, "Tools of one player block multiplayer");
+
+    runtime.world_ready("Fixture"); host.active("a.weather");
+    expect(host.tool_state.at("number") == 0 && tools[0].radius == 45 && tools[0].choice == 1, "A refused change applied in part");
+    const auto ready = [&](const BuildTool& tool) { return runtime.tool_ready(tool.number); };
+    expect(runtime.build_tools->thing_at(0, 0, ready) == std::pair<int, std::string>(0, "near") && !runtime.build_tools->thing_at(100, 0, ready), "Another thing would be removed");
+    runtime.tool_event(0, {{"action", "click"}, {"x", 5}, {"y", 0}, {"z", 7}});
+    runtime.tool_event(0, {{"action", "choice"}, {"index", 0}});
+    runtime.tool_event(0, {{"action", "remove"}, {"thing", "near"}});
+    runtime.tool_event(1, {{"action", "click"}});
+    rejects([&] { runtime.tool_event(0, {{"action", "choice"}, {"index", 2}}); }, "has no choice 2");
+    rejects([&] { runtime.tool_event(99, {{"action", "click"}}); }, "Unknown build bar tool");
+    const auto& stored = host.plugin("a.weather").profile_data;
+    expect(stored.at("seen") == "click:snow:5:nil choice:rain:nil:nil remove:rain:nil:near" && stored.at("window") == "click", "Events differ: " + stored.dump());
+    expect(runtime.reload("a.weather"), "A mod with tools cannot reload"); host.active("a.weather");
+    runtime.build_tools->at(0)->enabled = false;
+    expect(!runtime.tool_ready(0) && runtime.tool_ready(1) && !runtime.tool_ready(23), "The state of a tool differs");
+    write(host.root / "mods/a.weather/main.lua", "mt2.tools.add({id='new', name='New', icon='icon-inspect'})");
+    expect(!runtime.reload("a.weather") && host.logged("Restart the game to change the tool new"), "A new tool was accepted without a restart");
+}
 }
 
 int main() {
@@ -421,6 +525,7 @@ int main() {
         tasks();
         services();
         window_rows();
+        build_tools();
         std::cout << checks << " modding API conditions passed\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << "error: " << error.what() << '\n'; return 1; }

@@ -178,6 +178,22 @@ bool Runtime::service(Plugin& p, const std::string& op, const Json& args, Json& 
         result = !rows.empty();
         p.data_changes->rows.insert(p.data_changes->rows.end(), rows.begin(), rows.end());
     }
+    else if (op == "tools.add") {
+        if (!p.manifest.capabilities.contains("ui")) throw std::runtime_error("Missing capability: ui");
+        if (!p.staging) throw std::runtime_error("The game reads its build bar once at startup. Add tools at the top of your script or in a start callback");
+        auto tool = build_tools->declare(p, args);
+        auto& added = p.data_changes->tools;
+        for (const auto& other : added) if (other.id == tool.id) throw std::runtime_error("Tool ID is used twice: " + tool.id);
+        if (added.size() >= BuildTools::tools_per_mod) throw std::runtime_error("A mod can add " + std::to_string(BuildTools::tools_per_mod) + " tools at most");
+        added.push_back(std::move(tool));
+        result = true;
+    }
+    else if (op == "tools.update" || op == "tools.things") {
+        auto& tool = build_tools->find(p.manifest.id, text(args, "id"));
+        if (op == "tools.update") build_tools->update(tool, args.at("changes"));
+        else build_tools->set_things(tool, args);
+        result = true;
+    }
     else if (op == "data.changes") result = data->report();
     else if (op.starts_with("data.")) {
         if (!p.manifest.capabilities.contains("data")) throw std::runtime_error("Missing capability: data");

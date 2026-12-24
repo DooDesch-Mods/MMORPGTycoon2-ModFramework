@@ -1,0 +1,13 @@
+{
+  "id": "example.build_tool",
+  "name": "Build Tool",
+  "version": "1.0.0",
+  "api_version": "1.6.0",
+  "type": "lua",
+  "entry": "main.lua",
+  "capabilities": [
+    "ui",
+    "world.read"
+  ],
+  "multiplayer": "local"
+}

@@ -106,6 +106,21 @@ Capability: `ui`. Needs Framework 0.8.0 and `"api_version": "1.5.0"`.
 - `uid` names the selected quest giver or zone.
 - Restart the game after you change the rows themselves. Texts, clicks and all other code reload as usual.
 
+## Add a tool to the build bar
+
+The player picks your tool like every other one: the circle follows the mouse, a click places something, a right click puts the tool away, and the demolition tool removes what you placed.
+
+<<< ../../examples/build-tool/main.lua{lua}
+
+Capabilities: `ui` and `world.read`. Needs Framework 0.9.0 and `"api_version": "1.6.0"`.
+
+- Name the tab where players look for the tool: `Interact`, `Terrain`, `Scenery`, `Buildings`, `Paths`, `NPCs`, `Grid` or `Network`. Without a free place there it goes to the tab "Mods".
+- Give variants of one thing as `choices`, not as many tools. The game shows them above the bar while the tool is in hand.
+- `type = "button"` makes a button that acts at once, for example to open your window.
+- Leave `radius` out to draw your own marker at the place from `mt2.tools.state`.
+- In co-op only the player who clicked gets the event. Your mod shares the result.
+- A C++ mod sends `tools.add`, `tools.state`, `tools.update` and `tools.things` as requests and subscribes to the event `tool`. `tools.update` takes the values in `changes`.
+
 ## Add a command for testing
 
 Open the developer tools in the Mods window and type `/speed 5`:
@@ -129,6 +144,7 @@ Capability: `time.write`.
 | `mods` | Functions and events for other mods, and a console command |
 | `files` | A JSON file in the mod folder |
 | `price-panel` | Buttons that change prices, explained in [Change the world](world-actions.md) |
+| `build-tool` | A tool in the build bar with two choices |
 | `window-rows` | Own rows in the quest tab of a quest giver |
 | `native-app` | A window in the style of the game |
 | `document-app` | A searchable list with a detail view |

@@ -1,5 +1,5 @@
 {
-  "api_version": "1.5.0",
+  "api_version": "1.6.0",
   "added": [
     "mt2.actors.add_phase_ability",
     "mt2.actors.boss_phases",
@@ -246,6 +246,11 @@
     "mt2.timer.after",
     "mt2.timer.cancel",
     "mt2.timer.every",
+    "mt2.tools.add",
+    "mt2.tools.on",
+    "mt2.tools.state",
+    "mt2.tools.things",
+    "mt2.tools.update",
     "mt2.ui.add_rows",
     "mt2.ui.alert",
     "mt2.ui.app",

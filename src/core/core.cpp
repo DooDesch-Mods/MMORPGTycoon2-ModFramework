@@ -19,7 +19,7 @@ namespace {
 using Clock = std::chrono::steady_clock;
 constexpr size_t native_capacity = 4 * 1024 * 1024;
 const std::set<std::string> allowed_capabilities = {"ui", "input", "world.read", "objects.read", "objects.write", "camera", "time.write", "content", "data"};
-const std::set<std::string> events = {"start", "stop", "world_ready", "world_leave", "saved", "update", "render", "input", "object_changed", "action_completed", "config_changed", "day_started"};
+const std::set<std::string> events = {"start", "stop", "world_ready", "world_leave", "saved", "update", "render", "input", "object_changed", "action_completed", "config_changed", "day_started", "tool"};
 struct Version {
     std::array<std::string,3> core;
     std::vector<std::string> prerelease;
@@ -168,7 +168,7 @@ Manifest Manifest::parse(const Json& value) {
 }
 Plugin::Plugin(Runtime* owner):runtime(owner),data_changes(std::make_unique<data::Changes>()) { static std::atomic<uint64_t> next_instance{1};instance=next_instance.fetch_add(1); host={sizeof(MT2FW_Host),MT2FW_ABI_VERSION,this,native_request,native_subscribe,native_unsubscribe}; }
 Plugin::~Plugin(){if(native_loaded&&native_shutdown&&!native_retirement_failed&&!native_retained&&!native_pins)native_shutdown();}
-Runtime::Runtime(fs::path root,Adapter adapter):patches([this](const std::string& owner,const std::string& cause){queue_patch_error(owner,cause);}),data(std::make_unique<data::Files>()),window_rows(std::make_unique<WindowRows>()),root_(fs::absolute(root)),adapter_(std::move(adapter)) {
+Runtime::Runtime(fs::path root,Adapter adapter):patches([this](const std::string& owner,const std::string& cause){queue_patch_error(owner,cause);}),data(std::make_unique<data::Files>()),window_rows(std::make_unique<WindowRows>()),build_tools(std::make_unique<BuildTools>()),root_(fs::absolute(root)),adapter_(std::move(adapter)) {
     fs::create_directories(root_/"mods");
     if (fs::exists(root_/"settings.json")) settings_=read_json(root_/"settings.json");
     if (!settings_.is_object()) throw std::runtime_error("settings.json must contain an object");
@@ -270,6 +270,7 @@ void Runtime::load() {
         }
     }
     apply_window_rows();
+    apply_build_tools();
     try{for(const auto& problem:data->finish(root_/"cache"/"data"))log("framework",problem.lost?"error":"warn",problem.text);if(data->count())log("framework","info","Changed game data files: "+std::to_string(data->count()));}
     catch(const std::exception& error){log("framework","error",std::string("Changed game data was not applied: ")+error.what());}
 }
@@ -286,9 +287,31 @@ void Runtime::apply_window_rows() {
     }
     window_rows->finish(written);
 }
+void Runtime::apply_build_tools() {
+    try{
+        for(const auto& tool:build_tools->write(*data))log(tool.mod,"warn","The build bar has no room left for the tool "+tool.id);
+        for(const auto& tool:build_tools->tools())if(tool.slot>=0)log(tool.mod,"info","Tool "+tool.id+" is in the build bar: "+tool.tab+", place "+std::to_string(tool.slot+1));
+    }catch(const std::exception& error){log("framework","error",std::string("Tools of mods are missing in the build bar: ")+error.what());}
+}
+bool Runtime::tool_ready(int number) const {
+    const auto* tool=std::as_const(*build_tools).at(number);
+    return tool&&tool->slot>=0&&tool->enabled&&std::any_of(plugins_.begin(),plugins_.end(),[&](auto& p){return p->active&&p->manifest.id==tool->mod;});
+}
+void Runtime::tool_event(int number,Json event) {
+    auto* tool=build_tools->at(number);
+    if(!tool)throw std::runtime_error("Unknown build bar tool: "+std::to_string(number));
+    if(event.contains("index")){
+        const auto index=event.at("index").get<size_t>();event.erase("index");
+        if(index>=tool->choices.size())throw std::runtime_error("Tool "+tool->id+" has no choice "+std::to_string(index));
+        tool->choice=index;
+    }
+    event["tool"]=tool->id;if(!tool->choices.empty())event["choice"]=tool->choices[tool->choice].id;
+    for(auto& p:plugins_)if(p->active&&p->manifest.id==tool->mod){dispatch(*p,"tool",event);return;}
+}
 void Runtime::apply_data(Plugin& plugin) {
     auto changes=std::move(*plugin.data_changes);*plugin.data_changes={};
     window_rows->add(changes.rows);
+    build_tools->add(changes.tools);
     if(changes.files.empty())return;
     std::string names;for(auto& [path,file]:changes.files)if(names.size()<2048)names+=(names.empty()?"":", ")+path;
     log(plugin.manifest.id,"info","Changes "+std::to_string(changes.files.size())+" game data files: "+names);
@@ -465,7 +488,7 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         if(!p.active||!p.native_loaded||p.manifest.type!="native"||p.staging)throw std::runtime_error("World markers require an active native plugin callback");
         if(!p.manifest.capabilities.contains("world.read"))throw std::runtime_error("Missing capability: world.read");
     }
-    else if(op=="ui.notify"||op=="ui.alert")cap="ui";
+    else if(op=="ui.notify"||op=="ui.alert"||op=="tools.state")cap="ui";
     else if(op.starts_with("ui.")) {cap="ui";if(!rendering)throw std::runtime_error("UI calls belong in ui.window/render callbacks");}
     else if(op.starts_with("world.")||op=="gameplay.query"||op=="gameplay.operations")cap="world.read";
     else if(op=="gameplay.action")cap="objects.write";
@@ -509,6 +532,11 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         catch(...){patches.end(run,{{"original_returned",false},{"outcome","unknown"}});throw;}
     }
     if(op=="ui.rows"){forwarded=window_rows->resolve(p.manifest.id,args);forwarded["mod_id"]=p.manifest.id;}
+    if(op=="tools.state"){
+        const auto& tool=build_tools->find(p.manifest.id,args.at("id").get<std::string>());
+        forwarded["number"]=tool.number;
+        auto result=adapter_(op,forwarded);if(!tool.choices.empty())result["choice"]=tool.choices[tool.choice].id;result["available"]=tool.slot>=0;return result;
+    }
     auto result=adapter_(op,forwarded);if(op=="content.register"){p.content_registered=true;data->content(args.at("definitions"),p.directory);}return result;
 }
 void Runtime::world_ready(const std::string& identity) {

@@ -1,5 +1,6 @@
 #pragma once
 #include "mt2fw/core.h"
+#include "build_tools.h"
 #include "window_rows.h"
 #include <optional>
 
@@ -8,6 +9,8 @@ struct File {
     std::string text;             // changed text; used when source is empty
     fs::path source;              // file in a mod folder that replaces the game file
     std::vector<std::string> mods;
+    // The text without entries that only change what one player sees; empty when the file has no other change.
+    std::optional<std::string> shared;
 };
 // The start of a file as the game would read it, and its whole size.
 struct Part {
@@ -29,6 +32,7 @@ struct Changes {
     std::vector<ValueChange> values;
     std::vector<fs::path> overlays;
     std::vector<WindowRow> rows;
+    std::vector<BuildTool> tools;
 };
 
 // All data changes of this game start. Mods apply in load order, each on top of the one before.
@@ -49,8 +53,14 @@ public:
     Json request(Plugin& plugin, Changes& changes, const std::string& operation, const Json& args);
     // Returns one line per value that two mods set differently.
     std::vector<std::string> commit(const std::string& mod, Changes&& changes);
-    // Applies an edit of the Framework for these mods on top of all committed changes.
-    void edit(const std::string& path, const std::vector<std::string>& mods, const std::function<void(Document&)>& change);
+    // Applies an edit of the Framework for these mods on top of all committed changes. A local edit changes
+    // nothing in the simulation and stays out of the digest that players in one world compare.
+    void edit(const std::string& path, const std::vector<std::string>& mods, const std::function<void(Document&)>& change, bool local = false);
+    // Adds text at the end of a file, or a file that the game does not have.
+    void append(const std::string& path, const std::vector<std::string>& mods, const std::string& text);
+    void add(const std::string& path, const std::vector<std::string>& mods, std::string bytes);
+    // Names of the folders below a folder of the game's data.
+    std::vector<std::string> names(const std::string& folder) const;
     // Hands the changed files to the game, checks that it gets them and keeps a copy below cache.
     // Call once, after all mods loaded. Returns what went wrong for single files.
     std::vector<Problem> finish(const fs::path& cache);
@@ -72,6 +82,7 @@ private:
 
     bool arrived(const std::string& path, const File& file, std::string& cause) const;
     std::optional<std::string> read(const Changes& changes, const std::string& path) const;
+    void put(const std::string& path, const std::vector<std::string>& mods, std::string text, std::optional<std::string> shared);
 };
 // Raises an error unless path is a plain relative path to a game file.
 std::string checked_path(const std::string& path);

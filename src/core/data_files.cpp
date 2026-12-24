@@ -91,7 +91,7 @@ Json Files::request(Plugin& plugin, Changes& changes, const std::string& operati
             if (!entry.is_regular_file()) continue;
             const auto name = checked_path(path_text(entry.path().lexically_relative(folder)));
             writable(name);
-            added[name] = {{}, confined(folder, name), {plugin.manifest.id}};
+            added[name] = {{}, confined(folder, name), {plugin.manifest.id}, {}};
         }
         if (added.empty()) throw std::runtime_error("Overlay folder is empty: " + path_text(folder));
         for (auto& [name, file] : added) changes.files[name] = std::move(file);
@@ -105,7 +105,7 @@ Json Files::request(Plugin& plugin, Changes& changes, const std::string& operati
         std::vector<std::string> mods;
         if (const auto found = files_.find(path); found != files_.end() && operation != "data.write") mods = found->second.mods;
         if (std::find(mods.begin(), mods.end(), plugin.manifest.id) == mods.end()) mods.push_back(plugin.manifest.id);
-        changes.files[path] = {std::move(value), {}, std::move(mods)};
+        changes.files[path] = {std::move(value), {}, std::move(mods), {}};
     };
     if (operation == "data.write") {
         store(argument(args, "text"));
@@ -146,15 +146,33 @@ std::vector<std::string> Files::commit(const std::string& mod, Changes&& changes
     return conflicts;
 }
 
-void Files::edit(const std::string& path, const std::vector<std::string>& mods, const std::function<void(Document&)>& change) {
+void Files::put(const std::string& path, const std::vector<std::string>& mods, std::string text, std::optional<std::string> shared) {
+    if (finished_) throw std::runtime_error("Game data was already handed to the game");
+    auto owners = files_.contains(path) ? files_.at(path).mods : std::vector<std::string>();
+    for (const auto& mod : mods) if (std::find(owners.begin(), owners.end(), mod) == owners.end()) owners.push_back(mod);
+    files_[path] = {std::move(text), {}, std::move(owners), std::move(shared)};
+}
+void Files::append(const std::string& path, const std::vector<std::string>& mods, const std::string& text) {
+    auto old = read({}, path);
+    if (!old) throw std::runtime_error("Game data file not found: " + path);
+    put(path, mods, *old + text, {});
+}
+void Files::add(const std::string& path, const std::vector<std::string>& mods, std::string bytes) { put(path, mods, std::move(bytes), {}); }
+std::vector<std::string> Files::names(const std::string& folder) const {
+    std::vector<std::string> result;
+    if (!source_list) throw std::runtime_error("Game data is unavailable in this host");
+    for (const auto& name : source_list(folder)) if (name.ends_with('/')) result.push_back(name.substr(0, name.size() - 1));
+    return result;
+}
+void Files::edit(const std::string& path, const std::vector<std::string>& mods, const std::function<void(Document&)>& change, bool local) {
     if (finished_) throw std::runtime_error("Game data was already handed to the game");
     auto text = read({}, path);
     if (!text) throw std::runtime_error("Game data file not found: " + path);
+    std::optional<std::string> shared;
+    if (local) shared = files_.contains(path) ? *text : std::string();
     Document document(std::move(*text));
     change(document);
-    auto owners = files_.contains(path) ? files_.at(path).mods : std::vector<std::string>();
-    for (const auto& mod : mods) if (std::find(owners.begin(), owners.end(), mod) == owners.end()) owners.push_back(mod);
-    files_[path] = {document.text(), {}, std::move(owners)};
+    put(path, mods, document.text(), std::move(shared));
 }
 
 bool Files::arrived(const std::string& path, const File& file, std::string& cause) const {
@@ -235,7 +253,7 @@ std::vector<Problem> Files::finish(const fs::path& cache) {
             problems.push_back({true, "The game does not get the changed file " + path + " from " + mods + ": " + missing->second});
         }
         // A player with a lost file runs other data, so the digest must differ from that of the others.
-        if (!cosmetic(path)) shared += path + "\n" + (missing != lost.end() ? "lost" : file.source.empty() ? digest(file.text) : file_digest(file.source)) + "\n";
+        if (!cosmetic(path) && !(file.shared && file.shared->empty())) shared += path + "\n" + (missing != lost.end() ? "lost" : file.source.empty() ? digest(file.shared.value_or(file.text)) : file_digest(file.source)) + "\n";
     }
     shared_files_ = std::move(shared);
     return problems;
