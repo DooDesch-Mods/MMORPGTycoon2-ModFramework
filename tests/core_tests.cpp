@@ -12,6 +12,13 @@ static void write(const fs::path& file,const std::string& text){fs::create_direc
 static std::string text(const fs::path& file){std::ifstream stream(file);return {std::istreambuf_iterator<char>(stream),{}};}
 static Json manifest(const std::string& id){return {{"id",id},{"name",id},{"version","1.0.0"},{"api_version","1.0.0"},{"type","lua"},{"entry","main.lua"},{"capabilities",Json::array({"ui","world.read"})},{"multiplayer","local"}};}
 static void mod(const fs::path& root,const std::string& id,const std::string& script,Json m=Json()) {atomic_json(root/"mods"/id/"mod.json",m.is_null()?manifest(id):m);write(root/"mods"/id/"main.lua",script);}
+struct RecordingTrace final : CallbackTrace {
+    std::vector<std::string> lines;uint64_t next=0,open=0;bool active=true;
+    bool tracing() const noexcept override{return active;}
+    Scope enter(const std::string& mod,const char* kind,const std::string& name) noexcept override{lines.push_back(mod+" "+kind+":"+name);++open;return {1,1,++next};}
+    void leave(const Scope&) noexcept override{--open;}
+    bool saw(const std::string& line) const{return std::find(lines.begin(),lines.end(),line)!=lines.end();}
+};
 int main(){
     auto root=fs::current_path()/"evidence"/("mt2fw-core-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     try {
@@ -76,6 +83,13 @@ int main(){
         write(content_root/"mods/test.content/assets/model.vmb","fixture");write(content_root/"mods/test.content/assets/model.mat","fixture");
         int registrations=0;Runtime scripted_content(content_root,[&](const std::string& op,const Json&){CHECK(op=="content.register");++registrations;return Json(true);});
         scripted_content.load();CHECK(registrations==1&&scripted_content.plugins()[0]->active&&scripted_content.plugins()[0]->content_registered);CHECK(!scripted_content.reload("test.content"));checks+=2;
+        auto traced_root=root/"callback-trace";RecordingTrace trace;
+        mod(traced_root,"test.traced","\nmt2.events.on('update',function()\n mt2.config.define('a',{type='boolean',default=true}) end)\nmt2.ui.window('w',function() end)\nmt2.patches.add({id='watch',target='game.update'},{before=function() end})");
+        {Runtime traced(traced_root);traced.set_callback_trace(&trace);traced.load();traced.emit("update");
+            auto run=traced.patches.begin("game.update",Json::object());traced.patches.end(run);traced.emit("render");
+            CHECK(trace.saw("test.traced event:update main.lua:2"));CHECK(trace.saw("test.traced api:config.define"));
+            CHECK(trace.saw("test.traced event:render main.lua:4"));CHECK(trace.saw("test.traced patch:game.update watch"));CHECK(trace.open==0);
+            trace.active=false;const auto count=trace.lines.size();traced.emit("update");CHECK(trace.lines.size()==count);checks+=6;}
         auto inputs=root/"input-owners";mod(inputs,"test.a","mt2.events.on('input',function() mt2.log.info('a input') end)");mod(inputs,"test.b","mt2.events.on('input',function() mt2.log.info('b input') end)");
         Runtime input_runtime(inputs);input_runtime.load();input_runtime.emit("input",{{"owner","test.a"},{"name","example"}});
         CHECK(input_runtime.plugins()[0]->calls==1&&input_runtime.plugins()[1]->calls==0);++checks;

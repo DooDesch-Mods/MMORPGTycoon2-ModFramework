@@ -271,10 +271,10 @@ void Runtime::release_native(Plugin& plugin) {
         plugin.native_shutdown();plugin.native_shutdown=nullptr;plugin.native_loaded=false;plugin.native_shutdown_pending=false;
     }
 }
-uint64_t Runtime::subscribe(Plugin& plugin,const std::string& event,std::function<void(const Json&)> callback) {
+uint64_t Runtime::subscribe(Plugin& plugin,const std::string& event,std::function<void(const Json&)> callback,const std::string& site) {
     if(!events.contains(event))throw std::runtime_error("Unknown event: "+event);
     if(plugin.subscriptions.size()>=2048)throw std::runtime_error("Subscription budget exceeded (2048)");
-    auto token=next_token_++;plugin.subscriptions.push_back({token,event,std::move(callback)});return token;
+    auto token=next_token_++;plugin.subscriptions.push_back({token,event,std::move(callback),site.empty()?event:event+" "+site});return token;
 }
 void Runtime::unsubscribe(Plugin& plugin,uint64_t token) { std::erase_if(plugin.subscriptions,[&](const auto& sub){return sub.token==token;}); }
 void Runtime::dispatch(Plugin& plugin,const std::string& event,const Json& args) {
@@ -285,7 +285,8 @@ void Runtime::dispatch(Plugin& plugin,const std::string& event,const Json& args)
         auto found=std::find_if(plugin.subscriptions.begin(),plugin.subscriptions.end(),[&](auto& s){return s.token==token;});
         if(found==plugin.subscriptions.end())continue;
         auto callback=found->callback;auto begin=Clock::now();
-        try {callback(args);}catch(const std::exception& error){disable(plugin,error.what());}
+        {CallbackSpan span(callback_trace_,plugin.manifest.id,"event",found->label);
+            try {callback(args);}catch(const std::exception& error){disable(plugin,error.what());}}
         plugin.last_ms=std::chrono::duration<double,std::milli>(Clock::now()-begin).count(); plugin.total_ms+=plugin.last_ms;++plugin.calls;
     }
 }
@@ -354,6 +355,13 @@ Json Runtime::patch_status() const {
     result["authority"]={{"api.time.set",{{"allowed",allowed},{"reason",reason}}}};return result;
 }
 Json Runtime::request(Plugin& p,const std::string& op,const Json& args) {
+    if(!callback_trace_||!callback_trace_->tracing())return run_request(p,op,args);
+    // Gameplay calls share two operations; the inner name says which one ran.
+    const bool gameplay=(op=="gameplay.query"||op=="gameplay.action")&&args.is_object()&&args.contains("operation")&&args["operation"].is_string();
+    CallbackSpan span(callback_trace_,p.manifest.id,"api",gameplay?args["operation"].get<std::string>():op);
+    return run_request(p,op,args);
+}
+Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
     if(!args.is_object())throw std::runtime_error("API arguments must be an object");
     if(rendering&&(op=="gameplay.query"||op=="gameplay.action"))throw std::runtime_error("Gameplay queries and actions belong in game-thread callbacks, not render callbacks");
     if(op=="patches.targets")return patches.targets();

@@ -6,7 +6,7 @@
 #include <mutex>
 
 namespace mt2fw::mt2 {
-class NativeServices {
+class NativeServices final : public CallbackTrace {
 public:
     using Lookup = std::function<Plugin*(const MT2FW_Host*)>;
     using Install = std::function<bool(void*,void*,void**,std::string&)>;
@@ -21,6 +21,9 @@ public:
     void end_frame(bool original_returned);
     bool in_frame() const { return frame_depth_!=0; }
     bool has_hooks() const { return !hooks_.empty(); }
+    bool tracing() const noexcept override { return active_capture_.load(std::memory_order_acquire)!=0; }
+    Scope enter(const std::string& mod,const char* kind,const std::string& name) noexcept override;
+    void leave(const Scope& scope) noexcept override;
     using PreviewProof=std::function<bool(std::string&)>;
     void character_preview_backend(uintptr_t image,PreviewProof proof);
     void set_game_thread(uint64_t thread){preview_thread_.store(thread,std::memory_order_release);}
@@ -38,7 +41,8 @@ private:
     struct FrameRun {MT2FW_MT2_Frame frame{sizeof(MT2FW_MT2_Frame)};std::array<Pair,128> entered{};size_t count=0;};
     struct Target {void* address=nullptr;bool reserved=false;};
     struct Hook {uint64_t token;Owner* owner;std::string name;};
-    struct Section {Owner* owner=nullptr;std::string name;};
+    // owner is null for a section the Framework measures by itself.
+    struct Section {Owner* owner=nullptr;std::string mod,name;};
     fs::path game_,profile_;
     Lookup lookup_;
     Install install_;
@@ -66,6 +70,10 @@ private:
     [[noreturn]] void character_preview_fail(CharacterPreviewLease*,const char*);
     std::array<Section,4096> sections_;
     std::atomic<uint32_t> section_count_{0};
+    std::mutex sections_gate_;
+    std::map<std::pair<std::string,std::string>,uint32_t> callback_sections_;
+    std::atomic<bool> trace_reported_{false};
+    void trace_failure(const std::string& cause) noexcept;
     std::atomic<uint64_t> active_capture_{0},next_scope_{1},dropped_{0},current_frame_{0};
     std::mutex trace_gate_;
     std::vector<MT2FW_MT2_TraceEvent> trace_;

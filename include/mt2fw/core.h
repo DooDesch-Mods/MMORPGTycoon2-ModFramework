@@ -34,7 +34,8 @@ Json read_json(const fs::path& path);
 void atomic_json(const fs::path& path, const Json& value);
 void store_save_metadata(const fs::path& root, Json metadata, const std::string& identity);
 struct LogEntry { std::string mod, level, message; };
-struct Subscription { uint64_t token; std::string event; std::function<void(const Json&)> callback; };
+// label is the event name, plus file:line of the callback for a Lua mod.
+struct Subscription { uint64_t token; std::string event; std::function<void(const Json&)> callback; std::string label; };
 class LuaMod;
 class Runtime;
 struct Plugin {
@@ -90,7 +91,7 @@ public:
     Json request(Plugin& plugin, const std::string& operation, const Json& args);
     Json status() const;
     void log(const std::string& mod, const std::string& level, const std::string& message);
-    uint64_t subscribe(Plugin& plugin, const std::string& event, std::function<void(const Json&)> callback);
+    uint64_t subscribe(Plugin& plugin, const std::string& event, std::function<void(const Json&)> callback, const std::string& site = {});
     void unsubscribe(Plugin& plugin, uint64_t token);
     void disable(Plugin& plugin, const std::string& cause);
     bool set_enabled(const std::string& id, bool enabled);
@@ -108,6 +109,7 @@ public:
     void release_native(Plugin& plugin);
     void stop_plugins();
     std::function<bool(Plugin&)> native_retire;
+    void set_callback_trace(CallbackTrace* trace) { callback_trace_=trace; patches.callback_trace=trace; }
     std::function<void(const Manifest&,const char*)> mod_notice;
     const fs::path& root() const { return root_; }
     const std::vector<std::unique_ptr<Plugin>>& plugins() const { return plugins_; }
@@ -136,9 +138,11 @@ private:
     Json settings_ = Json::object();
     Json pending_world_metadata_, last_world_metadata_;
     uint64_t next_token_ = 1;
+    CallbackTrace* callback_trace_ = nullptr;
     std::unique_ptr<Plugin> prepare(const Manifest& manifest, const fs::path& directory);
     void activate(Plugin& plugin);
     void deactivate(Plugin& plugin);
+    Json run_request(Plugin& plugin, const std::string& operation, const Json& args);
     void dispatch(Plugin& plugin, const std::string& event, const Json& args);
 };
 }

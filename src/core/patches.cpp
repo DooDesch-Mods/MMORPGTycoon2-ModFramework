@@ -196,7 +196,7 @@ PatchRegistry::Run PatchRegistry::begin(const std::string& target,Json data,cons
     for(auto& entry:run.selected_){auto& registration=entry->registration;
         try{
             if(registration.spec.mode=="modify"&&!allow_modify)throw std::runtime_error("PATCH_AUTHORITY_UNKNOWN: mutable target requires acknowledged authority");
-            if(registration.callbacks.before){CallbackScope scope(this,registration.spec.mode=="observe");auto values=registration.callbacks.before({run.data,native});
+            if(registration.callbacks.before){CallbackScope scope(this,registration.spec.mode=="observe");CallbackSpan span(callback_trace,entry->owner_id,"patch",target+" "+registration.spec.id);auto values=registration.callbacks.before({run.data,native});
                 validate_values(registration.spec.mode,values);
                 if(registration.spec.mode=="modify"&&!values.is_null())for(auto it=values.begin();it!=values.end();++it)run.data[it.key()]=it.value();
             }
@@ -212,7 +212,7 @@ void PatchRegistry::end(Run& run,Json after,const void* native) noexcept {
         if(after.is_object())for(auto it=after.begin();it!=after.end();++it)run.data[it.key()]=it.value();
         run.data["phase"]="after";
         for(auto it=run.entered_.rbegin();it!=run.entered_.rend();++it){auto& entry=**it;
-            if(entry.registration.callbacks.after)try{CallbackScope scope(this,entry.registration.spec.mode=="observe");entry.registration.callbacks.after({run.data,native});}
+            if(entry.registration.callbacks.after)try{CallbackScope scope(this,entry.registration.spec.mode=="observe");CallbackSpan span(callback_trace,entry.owner_id,"patch",run.target_+" "+entry.registration.spec.id);entry.registration.callbacks.after({run.data,native});}
             catch(const std::exception& problem){report(entry,"after",problem.what());}catch(...){report(entry,"after","unknown native exception");}
         }
     }catch(const std::exception& problem){std::fprintf(stderr,"Patch completion failed: %s\n",problem.what());}

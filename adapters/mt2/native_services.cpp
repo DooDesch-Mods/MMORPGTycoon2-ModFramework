@@ -1,6 +1,7 @@
 #include "native_services.h"
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <thread>
 #ifdef _WIN32
@@ -68,7 +69,8 @@ void NativeServices::begin_frame(void* game,float dt){
         if(!pair.owner->alive.load()||!pair.owner->plugin->active)continue;
         auto& plugin=*pair.owner->plugin;++plugin.native_pins;
         try{
-            if(pair.begin(pair.user,&frame))run.entered[run.count++]=pair;
+            int entered=0;{CallbackSpan span(this,plugin.manifest.id,"frame","begin");entered=pair.begin(pair.user,&frame);}
+            if(entered)run.entered[run.count++]=pair;
             else plugin.runtime->release_native(plugin);
         }catch(const std::exception& problem){plugin.runtime->disable(plugin,std::string("Native frame begin failed: ")+problem.what());plugin.runtime->release_native(plugin);}
         catch(...){plugin.runtime->disable(plugin,"Native frame begin failed: unknown native exception");plugin.runtime->release_native(plugin);}
@@ -79,7 +81,7 @@ void NativeServices::end_frame(bool original_returned){
     auto& run=*frame_slots_[frame_depth_-1];auto& frame=run.frame;frame.original_returned=original_returned?1:0;
     for(size_t i=run.count;i>0;--i){auto& pair=run.entered[i-1];
         auto& plugin=*pair.owner->plugin;
-        try{pair.end(pair.user,&frame);}catch(const std::exception& problem){plugin.runtime->disable(plugin,std::string("Native frame end failed: ")+problem.what());}
+        try{CallbackSpan span(this,plugin.manifest.id,"frame","end");pair.end(pair.user,&frame);}catch(const std::exception& problem){plugin.runtime->disable(plugin,std::string("Native frame end failed: ")+problem.what());}
         catch(...){plugin.runtime->disable(plugin,"Native frame end failed: unknown native exception");}
         plugin.runtime->release_native(plugin);
     }
@@ -140,11 +142,35 @@ bool NativeServices::retire(Plugin& plugin){
 uint32_t MT2FW_CALL NativeServices::section_register(void* context,const char* name){
     auto value=owner(context);if(!value||!name)return 0;
     try{auto length=std::strlen(name);if(!length||length>=MT2FW_MT2_NAME_BYTES||value->plugin->manifest.id.size()>=MT2FW_MT2_ID_BYTES)return 0;
-        auto& service=*value->service;auto count=service.section_count_.load();
+        auto& service=*value->service;std::lock_guard lock(service.sections_gate_);auto count=service.section_count_.load();
         for(uint32_t i=0;i<count;++i)if(service.sections_[i].owner==value&&service.sections_[i].name==name)return i+1;
         if(count==service.sections_.size()){error(*value->plugin,"Native trace section budget exceeded (4096)");return 0;}
-        service.sections_[count]={value,name};service.section_count_.store(count+1,std::memory_order_release);return count+1;
+        service.sections_[count]={value,value->plugin->manifest.id,name};service.section_count_.store(count+1,std::memory_order_release);return count+1;
     }catch(const std::exception& problem){error(*value->plugin,std::string("Native trace section registration failed: ")+problem.what());return 0;}
+}
+void NativeServices::trace_failure(const std::string& cause) noexcept{
+    dropped_.fetch_add(1);if(trace_reported_.exchange(true))return;
+    try{std::lock_guard lock(trace_gate_);if(capture_owner_&&capture_owner_->alive.load())error(*capture_owner_->plugin,cause);else std::fprintf(stderr,"error: %s\n",cause.c_str());}
+    catch(const std::exception& problem){std::fprintf(stderr,"error: %s; logging failed: %s\n",cause.c_str(),problem.what());}
+}
+CallbackTrace::Scope NativeServices::enter(const std::string& mod,const char* kind,const std::string& name) noexcept{
+    const auto epoch=active_capture_.load(std::memory_order_acquire);if(!epoch)return {};
+    uint32_t section=0;
+    try{
+        auto label=std::string(kind)+":"+name;
+        if(label.size()>=MT2FW_MT2_NAME_BYTES){size_t size=MT2FW_MT2_NAME_BYTES-1;while(size&&(static_cast<unsigned char>(label[size])&0xc0)==0x80)--size;label.resize(size);}
+        if(mod.size()>=MT2FW_MT2_ID_BYTES)throw std::runtime_error("mod ID exceeds the section owner size: "+mod);
+        std::lock_guard lock(sections_gate_);auto& known=callback_sections_[{mod,label}];
+        if(!known){
+            const auto count=section_count_.load();if(count==sections_.size())throw std::runtime_error("section budget exceeded (4096)");
+            sections_[count]={nullptr,mod,std::move(label)};section_count_.store(count+1,std::memory_order_release);known=count+1;
+        }
+        section=known;
+    }catch(const std::exception& problem){trace_failure(std::string("Mod callback trace failed: ")+problem.what());return {};}
+    const auto token=next_scope_.fetch_add(1);record(MT2FW_MT2_SCOPE_BEGIN,section,token,epoch);return {section,epoch,token};
+}
+void NativeServices::leave(const Scope& scope) noexcept{
+    if(scope.epoch==active_capture_.load(std::memory_order_acquire))record(MT2FW_MT2_SCOPE_END,scope.section,scope.token,scope.epoch);
 }
 void NativeServices::record(uint32_t kind,uint32_t section,uint64_t token,uint64_t epoch) noexcept{
     std::unique_lock lock(trace_gate_,std::try_to_lock);
@@ -172,7 +198,7 @@ MT2FW_MT2_Result MT2FW_CALL NativeServices::capture_start(void* context,uint32_t
     auto value=owner(context);if(!value)return MT2FW_MT2_UNAVAILABLE;if(!epoch||capacity<64||capacity>1048576)return MT2FW_MT2_INVALID;
     auto& service=*value->service;
     try{std::lock_guard lock(service.trace_gate_);if(service.active_capture_.load())return MT2FW_MT2_BUSY;
-        service.trace_.assign(capacity,{});service.trace_head_=0;service.trace_count_=0;service.sequence_=0;service.dropped_.store(0);
+        service.trace_.assign(capacity,{});service.trace_head_=0;service.trace_count_=0;service.sequence_=0;service.dropped_.store(0);service.trace_reported_.store(false);
         service.capture_owner_=value;*epoch=++service.capture_epoch_;service.active_capture_.store(*epoch,std::memory_order_release);return MT2FW_MT2_OK;
     }catch(const std::exception& problem){error(*value->plugin,std::string("Native trace capture start failed: ")+problem.what());return MT2FW_MT2_FAILED;}
 }
@@ -193,7 +219,7 @@ MT2FW_MT2_Result MT2FW_CALL NativeServices::section_read(void* context,uint32_t 
     auto value=owner(context);if(!value)return MT2FW_MT2_UNAVAILABLE;
     if(!result||result->size<sizeof(*result)||!section||section>value->service->section_count_.load(std::memory_order_acquire))return MT2FW_MT2_INVALID;
     auto& source=value->service->sections_[section-1];*result={sizeof(*result),section};
-    std::memcpy(result->owner,source.owner->plugin->manifest.id.c_str(),source.owner->plugin->manifest.id.size()+1);
+    std::memcpy(result->owner,source.mod.c_str(),source.mod.size()+1);
     std::memcpy(result->name,source.name.c_str(),source.name.size()+1);return MT2FW_MT2_OK;
 }
 #include "native_character_preview.inc"
