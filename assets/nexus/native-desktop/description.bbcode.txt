@@ -70,7 +70,6 @@ The importer supports static geometry, materials and embedded PNG/JPEG textures.
 [*]Game updates can require a framework update. An unsupported build is reported before installation.
 [*]Lua scripts can be reloaded in game. Native plugins and scenery changes require a restart.
 [*]Keep scenery packs installed while using worlds that contain their objects.
-[*]Multiplayer compatibility has not been confirmed.
 [/list]
 
 [size=5][b]Remove[/b][/size]
