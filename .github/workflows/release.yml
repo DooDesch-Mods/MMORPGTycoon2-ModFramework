@@ -110,3 +110,13 @@ jobs:
         env:
           NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
         run: python tools/nexus_listing.py --directory artifacts/release
+
+  announce:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' && github.event_name == 'push' }}
+    permissions:
+      contents: write # Mark the release as announced.
+    uses: DooDesch-Mods/.github/.github/workflows/mt2-announce.yml@main
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
