@@ -121,6 +121,8 @@ def outputs(c):
     result['api/generated/content.schema.json']=encoded(schema(c,True))
     result['docs/public/api/'+c['api_version']+'/mod.schema.json']=encoded(schema(c))
     result['docs/public/api/'+c['api_version']+'/content.schema.json']=encoded(schema(c,True))
+    # This page is written by hand. Only its links to the schemas follow the API version.
+    result['docs/reference/manifests.md']=re.sub(r'public/api/[0-9.]+/','public/api/'+c['api_version']+'/',(ROOT/'docs/reference/manifests.md').read_text(encoding='utf-8'))
     def link(f):return 'functions/'+f['name'][4:].replace('.','-')+'.md'
     result['docs/reference/index.md']=page('API reference',reference_pages.index(c,link))
     for f in c['functions']:

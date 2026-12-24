@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "framework_version": "0.7.4",
+  "framework_version": "0.8.0",
   "api_version": "1.5.0",
   "abi_version": 1,
   "capabilities": [
@@ -1386,7 +1386,7 @@
       "stability": "stable-within-api-1",
       "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
       "lifecycle": "Register during script preparation or a callback; draw runs only during render.",
-      "side_effects": "Create the window once, at the top of main.lua, not in update.",
+      "side_effects": "Every call adds a window. Call it once, at the top of main.lua or when the player opens the window, not in every update or render.",
       "reload": "Subscriptions owned by the old instance are removed on a successful replacement.",
       "persistence": "No implicit persistence.",
       "errors": [

@@ -3,7 +3,7 @@
   "support_slug": "modframework",
   "repository_url": "https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework",
   "version_label": "{version}",
-  "release_label": "Framework {version} - Change game values and files",
+  "release_label": "Framework {version} - Rows in game windows",
   "graphic_title": "More room for your ideas.",
   "coverage_title": "Framework feature coverage",
   "asset_directory": "assets/brand",
@@ -61,7 +61,7 @@
       "name": "In-game mod apps",
       "short_name": "Apps",
       "status": "available",
-      "scope": "Windows, overlays, messages and an entry in the Mods window or on the game desktop. [Windows and apps](docs/recipes/lua-apps.md)."
+      "scope": "Windows, overlays, messages, an entry in the Mods window or on the game desktop, own rows in two windows of the game and notices in its alert list. [Windows and apps](docs/recipes/lua-apps.md)."
     },
     {
       "name": "Mods that work together",

@@ -208,7 +208,7 @@ VALUES['monsters.erase_zones','region']=(OWNED_REGION,'region.id')
 # Optional parameters that make the example clearer than leaving them out.
 SHOW={('storage.get','default'),('time.set','speed'),('quests.set_rewards','defaults'),('quests.set_rewards','xp'),('quests.set_rewards','gold'),('network.place_pipe','end'),('actors.create_boss_phase','name'),('data.list','folder'),('events.emit','data'),('ui.progress','label'),('task.wait','seconds')}
 # Values the reader has to supply, because no function returns them.
-ZONE_SHAPE='`shape` is a list of outlines, each with three or more points `{x = ..., z = ...}` in whole numbers. The `shape` field of `mt2.monsters.zones()` uses the same numbers, so read an existing zone first.'
+ZONE_SHAPE='`shape` is a list of outlines, each with three or more points `{x = ..., z = ...}` in whole numbers. They are positions in the world times 1024, so `x = 512000` is the position 500. The `shape` field of `mt2.monsters.zones()` uses the same numbers.'
 NOTES={
     'data.remove':'The example lets players research Instant Messages without the Friends List.',
     'data.write':'The example replaces the file with `tweak.vrt` from the mod folder.',
