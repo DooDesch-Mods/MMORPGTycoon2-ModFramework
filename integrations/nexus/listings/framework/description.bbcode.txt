@@ -45,6 +45,7 @@ Open [b]Mods...[/b] in the game's menu to see your installed mods, change their 
 [*]Close the game before installing, updating or removing mods.[/*]
 [*]A game update can need a Framework update. Until then, features whose game code changed stay off. [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/docs/compatibility.md]Supported game versions[/url][/*]
 [*]In co-op, every player needs the same Multiplayer and Runtime version. Other mods share their changes only if they bring their own multiplayer support.[/*]
+[*]Known issue in 0.8.3: at some starts, the game can still use its own shaders instead of those a mod changed. The protection against locked files does not cover this case.[/*]
 [*]Keep scenery packs installed while playing worlds that use their objects.[/*]
 [*]Your profile keeps its own mods, settings and worlds. Existing saves are not copied into it automatically.[/*]
 [*]To remove the Framework, purge in Vortex or follow the manual guide. Your profile and saves stay.[/*]
