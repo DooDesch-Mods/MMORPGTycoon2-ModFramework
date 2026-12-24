@@ -95,6 +95,8 @@ struct Host {
     fs::path root;
     std::map<std::string, std::string> game{{"network.def", nodes}, {"icons/a.png", "original"}, {"folder/b.def", "b 1;"}};
     std::vector<fs::path> mounted;
+    std::map<std::string, std::string> served;
+    std::map<std::string, int> blocked;   // reads for which a changed file does not reach the game
     std::map<std::string, Json> actions;
     std::vector<std::string> notices;
     Json row_state = Json::object();
@@ -123,6 +125,17 @@ struct Host {
         };
         runtime->data->source_list = [](const std::string& folder) { return folder.empty() ? std::vector<std::string>{"network.def", "folder/"} : std::vector<std::string>{"b.def"}; };
         runtime->data->mount = [this](const std::vector<fs::path>& folders) { mounted = folders; };
+        runtime->data->serve = [this](const std::map<std::string, std::string_view>& texts) { for (const auto& [path, text] : texts) served[path] = std::string(text); };
+        runtime->data->peek = [this](const std::string& path, size_t limit) -> std::optional<data::Part> {
+            std::optional<std::string> found;
+            if (const auto original = game.find(path); original != game.end()) found = original->second;
+            if (const auto held = blocked.find(path); held == blocked.end() || held->second-- <= 0) {
+                for (const auto& folder : mounted) if (fs::is_regular_file(folder / path)) found = read(folder / path);
+                if (const auto text = served.find(path); text != served.end()) found = text->second;
+            }
+            if (!found) return std::nullopt;
+            return data::Part{found->size(), found->substr(0, limit)};
+        };
         runtime->load();
         return *runtime;
     }
@@ -178,6 +191,33 @@ void data_mods() {
     visual.start();
     visual.active("a.look");
     expect(visual.runtime->data->count() == 1 && visual.runtime->shared_manifest().empty(), "A picture blocks multiplayer");
+}
+
+void lost_data() {
+    const auto prepare = [](Host& host) {
+        host.mod("a.data", "mt2.data.write('folder/b.def', 'b 2;') mt2.data.write('folder/c.def', 'c 1;')", {"data"});
+        host.mod("b.look", "mt2.data.overlay('files')", {"data"}, {{"multiplayer", "local"}});
+        write(host.root / "mods/b.look/files/icons/a.png", "replaced");
+    };
+    Host good("data-arrives");
+    prepare(good);
+    good.blocked = {{"folder/b.def", 2}, {"icons/a.png", 1}};
+    const auto copy = good.root / "cache/data/folder/c.def";
+    write(copy, "c 1;");
+    fs::last_write_time(copy, fs::last_write_time(copy) - std::chrono::hours(1));
+    const auto before = fs::last_write_time(copy);
+    good.start();
+    expect(good.served == std::map<std::string, std::string>{{"folder/b.def", "b 2;"}, {"folder/c.def", "c 1;"}}, "Changed texts are not served from memory");
+    expect(!good.logged("does not get"), "A file that arrived late was reported as lost");
+    expect(fs::last_write_time(copy) == before, "An unchanged copy was written again");
+
+    Host bad("data-lost");
+    prepare(bad);
+    bad.blocked = {{"folder/b.def", 1000}, {"icons/a.png", 1000}};
+    bad.start();
+    expect(bad.logged("The game does not get the changed file folder/b.def from a.data: it gets other content"), "A lost text was not reported");
+    expect(bad.logged("The game does not get the changed file icons/a.png from b.look"), "A lost picture was not reported");
+    expect(bad.runtime->data->shared_digest() != good.runtime->data->shared_digest(), "A lost file keeps the shared digest");
 }
 
 void shared_content() {
@@ -373,6 +413,7 @@ int main() {
     try {
         documents();
         data_mods();
+        lost_data();
         shared_content();
         tasks();
         services();

@@ -32,23 +32,23 @@ inline bool entry_name(const std::string& name){
     return true;
 }
 
-inline std::vector<uint8_t> stored_zip(const std::vector<Entry>& entries){
-    if(entries.empty()||entries.size()>8)throw std::runtime_error("Resync archive needs one to eight entries");
+// Names are UTF-8 paths with forward slashes. Date and time are in the DOS format, the default is 1980-01-01.
+inline std::vector<uint8_t> write_zip(const std::vector<Entry>& entries,uint16_t date=0x21,uint16_t time=0){
+    if(entries.empty()||entries.size()>=0xFFFF)throw std::runtime_error("Archive needs 1 to 65534 entries");
+    constexpr uint32_t utf8_names=0x800;
     std::vector<uint8_t> out,central;
     auto put16=[](std::vector<uint8_t>& v,uint32_t x){v.push_back(uint8_t(x));v.push_back(uint8_t(x>>8));};
     auto put32=[&](std::vector<uint8_t>& v,uint32_t x){put16(v,x&0xFFFF);put16(v,x>>16);};
     for(const auto& entry:entries){
-        if(!entry_name(entry.name))throw std::runtime_error("Resync archive entry name invalid");
-        for(const auto& other:entries)if(&other!=&entry&&other.name==entry.name)throw std::runtime_error("Resync archive entry name repeated");
         const auto size=entry.bytes.size();
-        if(size>0x7FFFFFFFull||out.size()+size+entry.name.size()+30>0x7FFFFFFFull)throw std::runtime_error("Resync archive exceeds ZIP32 limits");
+        if(size>0x7FFFFFFFull||out.size()+size+entry.name.size()+30>0x7FFFFFFFull)throw std::runtime_error("Archive exceeds ZIP32 limits");
         const auto crc=crc32(reinterpret_cast<const uint8_t*>(entry.bytes.data()),size);const auto offset=uint32_t(out.size());
-        // Local header: version 1.0, no flags, method 0 (stored), DOS time 0.
-        put32(out,0x04034b50);put16(out,10);put16(out,0);put16(out,0);put16(out,0);put16(out,0x21);
+        // Local header: version 1.0, UTF-8 names, method 0 (stored).
+        put32(out,0x04034b50);put16(out,10);put16(out,utf8_names);put16(out,0);put16(out,time);put16(out,date);
         put32(out,crc);put32(out,uint32_t(size));put32(out,uint32_t(size));put16(out,uint32_t(entry.name.size()));put16(out,0);
         out.insert(out.end(),entry.name.begin(),entry.name.end());
         out.insert(out.end(),entry.bytes.begin(),entry.bytes.end());
-        put32(central,0x02014b50);put16(central,10);put16(central,10);put16(central,0);put16(central,0);put16(central,0);put16(central,0x21);
+        put32(central,0x02014b50);put16(central,10);put16(central,10);put16(central,utf8_names);put16(central,0);put16(central,time);put16(central,date);
         put32(central,crc);put32(central,uint32_t(size));put32(central,uint32_t(size));put16(central,uint32_t(entry.name.size()));
         put16(central,0);put16(central,0);put16(central,0);put16(central,0);put32(central,0);put32(central,offset);
         central.insert(central.end(),entry.name.begin(),entry.name.end());
@@ -58,5 +58,14 @@ inline std::vector<uint8_t> stored_zip(const std::vector<Entry>& entries){
     put32(out,0x06054b50);put16(out,0);put16(out,0);put16(out,uint32_t(entries.size()));put16(out,uint32_t(entries.size()));
     put32(out,uint32_t(central.size()));put32(out,central_offset);put16(out,0);
     return out;
+}
+
+inline std::vector<uint8_t> stored_zip(const std::vector<Entry>& entries){
+    if(entries.empty()||entries.size()>8)throw std::runtime_error("Resync archive needs one to eight entries");
+    for(const auto& entry:entries){
+        if(!entry_name(entry.name))throw std::runtime_error("Resync archive entry name invalid");
+        for(const auto& other:entries)if(&other!=&entry&&other.name==entry.name)throw std::runtime_error("Resync archive entry name repeated");
+    }
+    return write_zip(entries);
 }
 }

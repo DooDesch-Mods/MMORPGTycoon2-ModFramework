@@ -1,4 +1,6 @@
 #include "game_files.h"
+#include "resync_archive.h"
+#include <algorithm>
 #include <windows.h>
 
 namespace mt2fw::mt2 {
@@ -31,8 +33,23 @@ void mount(const std::vector<fs::path>& folders) {
     for (const auto& folder : folders)
         if (!prepend(path_text(folder).c_str(), nullptr, 0)) throw std::runtime_error("Changed game data cannot be mounted: " + path_text(folder));
 }
+
+void serve(const std::map<std::string, std::string_view>& texts) {
+    std::vector<resync_archive::Entry> entries;
+    for (const auto& [path, text] : texts) entries.push_back({path, text});
+    // The time of this start, so that the game sees the files as newer than anything it made from old ones.
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    const auto date = uint16_t((now.wYear - 1980) << 9 | now.wMonth << 5 | now.wDay);
+    const auto time = uint16_t(now.wHour << 11 | now.wMinute << 5 | now.wSecond / 2);
+    // The game reads from this memory until it ends.
+    static std::vector<uint8_t> archive;
+    archive = resync_archive::write_zip(entries, date, time);
+    const auto mount_memory = physfs<int(*)(const void*, uint64_t, void(*)(void*), const char*, const char*, int)>("PHYSFS_mountMemory");
+    if (!mount_memory(archive.data(), archive.size(), nullptr, "mt2fw-data.zip", nullptr, 0)) throw std::runtime_error("PHYSFS_mountMemory failed");
 }
-std::optional<std::string> read_game_file(const std::string& path) {
+
+std::optional<data::Part> peek(const std::string& path, size_t limit) {
     Stat info{};
     if (!stat(path, info) || info.kind == directory_kind) return std::nullopt;
     const auto close = physfs<int(*)(void*)>("PHYSFS_close");
@@ -41,16 +58,26 @@ std::optional<std::string> read_game_file(const std::string& path) {
     void* file = physfs<void*(*)(const char*)>("PHYSFS_openRead")(path.c_str());
     if (!file) throw std::runtime_error("Game data file cannot be opened: " + path);
     const auto size = length(file);
-    if (size < 0 || size > 8 * 1024 * 1024) { close(file); throw std::runtime_error("Game data file has no usable size: " + path); }
-    std::string bytes(size_t(size), '\0');
-    const auto count = read_bytes(file, bytes.data(), uint64_t(size));
+    if (size < 0) { close(file); throw std::runtime_error("Game data file has no usable size: " + path); }
+    data::Part result{uint64_t(size), std::string((std::min)(size_t(size), limit), '\0')};
+    const auto count = read_bytes(file, result.start.data(), result.start.size());
     close(file);
-    if (count != size) throw std::runtime_error("Game data file read is incomplete: " + path);
-    return bytes;
+    if (count != int64_t(result.start.size())) throw std::runtime_error("Game data file read is incomplete: " + path);
+    return result;
+}
+}
+std::optional<std::string> read_game_file(const std::string& path) {
+    constexpr size_t limit = 8 * 1024 * 1024;
+    auto part = peek(path, limit);
+    if (!part) return std::nullopt;
+    if (part->size > limit) throw std::runtime_error("Game data file has no usable size: " + path);
+    return std::move(part->start);
 }
 void connect_game_files(data::Files& files) {
     files.source = read_game_file;
     files.source_list = list;
     files.mount = mount;
+    files.serve = serve;
+    files.peek = peek;
 }
 }
