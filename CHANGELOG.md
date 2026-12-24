@@ -2,6 +2,12 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## Unreleased
+
+### Added
+
+- Native mods can now hook three quest functions of a visitor: taking a quest from a giver, choosing the next goal, and the cleanup of quests after a level-up. The names are `quest.visitor.collect.3f1020`, `quest.visitor.goals.3f11b0` and `quest.visitor.level_cleanup.3efc50`.
+
 ## 0.7.0
 
 Runtime 0.7.0 is for game build 26719430. It adds Lua API 1.4.0 with 43 new functions. Native ABI 1 is unchanged.

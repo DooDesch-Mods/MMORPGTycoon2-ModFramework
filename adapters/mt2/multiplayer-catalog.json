@@ -1133,6 +1133,30 @@
       }
     },
     {
+      "name": "quest.visitor.level_cleanup.3efc50",
+      "rva": 4127824,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Quest progress cleanup for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original mmoToon removal of invalid and outlevelled quest progress after a level gain or a world load."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 12,
+        "bytes": "4154555756534883ec2031ff",
+        "sha256": "18e1f9149d7e02c94d91a70e193c07b1bb2877285a508539e70b162ad835d827",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 4127824,
+        "length": 377,
+        "sha256": "866f8a00036efdf35990f06924c0c6865f133d5923555202e0b182835575ac5e"
+      }
+    },
+    {
       "name": "mp.interventions.toon-command.3eb9f0",
       "rva": 4130048,
       "shared": false,
@@ -1143,6 +1167,54 @@
           "site": "Existing Character/Toon command dispatch and Boss stream observation; exact native ownership, command scope, borrowed arguments and ordered replay remain consumer-owned."
         }
       ]
+    },
+    {
+      "name": "quest.visitor.collect.3f1020",
+      "rva": 4132896,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Quest pickup for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original mmoToon quest pickup from a giver; returns whether the visitor received a quest."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 12,
+        "bytes": "41554154555756534883ec48",
+        "sha256": "82b3066c6d88e8d26cbbe7bc214a7c14d7c5c71f1a822cffb71b856a7f31efe1",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 4132896,
+        "length": 400,
+        "sha256": "a8a4365f3dd6312397dbfdea1e511136013da792aaa265aa11baf96df3815dd2"
+      }
+    },
+    {
+      "name": "quest.visitor.goals.3f11b0",
+      "rva": 4133296,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Visitor goal list for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original mmoToon goal list rebuild, including one goal for each open quest giver."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 12,
+        "bytes": "415741564155415455575653",
+        "sha256": "d393681b03ebd1e4c31723a459806587cc83999615196cd82855d0e8e01c075e",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 4133296,
+        "length": 3436,
+        "sha256": "15273954a61399b397c46f5735439c3a95be92690cb956b2c3be62864259cbbc"
+      }
     },
     {
       "name": "mp.thought-d1-lifetime.3f0fc0",

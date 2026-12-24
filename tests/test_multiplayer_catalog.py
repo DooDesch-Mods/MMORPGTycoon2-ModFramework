@@ -96,6 +96,16 @@ class MultiplayerCatalogTests(unittest.TestCase):
         self.assertEqual(row['body_guard']['length'], 6816)
         self.assertEqual(row['body_guard']['sha256'], '2c83236299d0f9f98cda64d612d4ddf02d3aab8b8543e25b6744c2628e56cfc5')
 
+    def test_quest_visitor_entries_are_exclusive_whole_function_targets(self):
+        for name, rva, length in [('quest.visitor.level_cleanup.3efc50', 0x3efc50, 377),
+                                  ('quest.visitor.collect.3f1020', 0x3f1020, 400),
+                                  ('quest.visitor.goals.3f11b0', 0x3f11b0, 3436)]:
+            inside = [row for row in self.targets if rva <= row['rva'] < rva + length]
+            self.assertEqual([row['name'] for row in inside], [name])
+            self.assertIs(inside[0]['shared'], False)
+            self.assertEqual(inside[0]['body_guard']['rva'], rva)
+            self.assertEqual(inside[0]['body_guard']['length'], length)
+
     def test_gm_window_command_is_an_exclusive_pinned_entry(self):
         matches = [row for row in self.targets if row['rva'] == 0x6f1a10]
         self.assertEqual(len(matches), 1)
