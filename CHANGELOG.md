@@ -8,7 +8,7 @@ Runtime 0.9.1 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unc
 
 ### Fixed
 
-- Tools and buttons of mods now appear in the build bar. In 0.9.0 their places stayed empty, because the game shows only items from its own list `EditInventory.cfg` and the Framework did not add them there.
+- The places of mod tools and buttons in the build bar stayed empty in 0.9.0. The game shows only items from its own list `EditInventory.cfg`, and mod tools were missing there. The Framework now adds them to this list.
 
 ### Known issues
 
