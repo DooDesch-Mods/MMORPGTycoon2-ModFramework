@@ -98,8 +98,17 @@ int main(){
         int executions=0;Runtime abi(root/"abi",[&](const std::string&,const Json&){++executions;return Json(true);});Plugin client(&abi);
         client.manifest=Manifest::parse(manifest("test.abi"));client.active=true;client.staging=false;
         auto capacity=client.host.request(client.host.context,"world.status","{}",nullptr,0);CHECK(capacity>0&&executions==0);
-        std::vector<char> buffer(capacity);client.host.request(client.host.context,"world.status","{}",buffer.data(),capacity-1);CHECK(executions==0);
+        std::vector<char> buffer(capacity);client.host.request(client.host.context,"world.status","{}",buffer.data(),0);CHECK(executions==0);
         client.host.request(client.host.context,"world.status","{}",buffer.data(),capacity);CHECK(executions==1&&Json::parse(buffer.data())["ok"]==true);checks+=3;
+        char small[8]{'x'};const auto needed=client.host.request(client.host.context,"world.status","{}",small,sizeof(small));
+        CHECK(executions==2&&needed>sizeof(small)&&small[0]==0);
+        CHECK(client.last_failed_request.find("needs "+std::to_string(needed)+" bytes, the buffer has 8")!=std::string::npos);
+        std::vector<char> exact(needed);CHECK(client.host.request(client.host.context,"world.status","{}",exact.data(),needed)==needed);
+        CHECK(executions==2&&Json::parse(exact.data())["ok"]==true);
+        client.host.request(client.host.context,"world.status","{}",small,sizeof(small));
+        client.host.request(client.host.context,"unknown.operation","{}",buffer.data(),capacity);CHECK(Json::parse(buffer.data())["ok"]==false);
+        CHECK(client.last_failed_request.starts_with("unknown.operation: "));
+        client.host.request(client.host.context,"world.status","{}",buffer.data(),capacity);CHECK(executions==4);checks+=8;
         auto content_root=root/"scripted-content";auto content_manifest=manifest("test.content");content_manifest["multiplayer"]="singleplayer";content_manifest["capabilities"]=Json::array({"content"});
         mod(content_root,"test.content","mt2.content.register({{id='test.content:pyramid',variant='test',model='assets/model.vmb',material='assets/model.mat'}})",content_manifest);
         write(content_root/"mods/test.content/assets/model.vmb","fixture");write(content_root/"mods/test.content/assets/model.mat","fixture");

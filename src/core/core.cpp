@@ -77,15 +77,44 @@ Json plugin_fingerprint(const Plugin& plugin) {
     return {{"id",plugin.manifest.id},{"version",plugin.manifest.version},{"sha256",digest(files.dump())},{"settings",plugin.config}};
 }
 size_t MT2FW_CALL native_request(void* context,const char* operation,const char* arguments,char* output,size_t capacity) {
-    if (!output || capacity < native_capacity) return native_capacity;
-    Json response;
-    try {
-        if (!context || !operation || !arguments) throw std::runtime_error("Native request requires context, operation and JSON arguments");
-        auto& plugin = *static_cast<Plugin*>(context);
-        response = {{"ok",true},{"result",plugin.runtime->request(plugin,operation,Json::parse(arguments))}};
-    } catch (const std::exception& error) { response = {{"ok",false},{"error",error.what()}}; }
-    auto encoded = response.dump();
-    if (encoded.size()+1 > capacity) encoded = R"({"ok":false,"error":"Result exceeds ABI buffer; execution may have occurred; do not replay"})";
+    if (!output || !capacity) return native_capacity;
+    auto* plugin = static_cast<Plugin*>(context);
+    std::string encoded;
+    if (!plugin || !operation || !arguments) encoded = R"({"ok":false,"error":"Native request requires context, operation and JSON arguments"})";
+    else {
+        const auto call = std::string(operation)+'\n'+arguments;
+        // An answer that did not fit waits for the same call with a larger buffer, so nothing runs twice.
+        {
+            std::lock_guard lock(plugin->answer_gate);
+            if (plugin->waiting_call == call) encoded = std::move(plugin->waiting_answer);
+            plugin->waiting_call.clear(); plugin->waiting_answer.clear();
+        }
+        if (encoded.empty()) {
+            std::string problem;
+            try { encoded = Json({{"ok",true},{"result",plugin->runtime->request(*plugin,operation,Json::parse(arguments))}}).dump(); }
+            catch (const std::exception& error) {
+                problem = error.what();
+                encoded = Json({{"ok",false},{"error",problem}}).dump(-1,' ',false,Json::error_handler_t::replace);
+            }
+            std::lock_guard lock(plugin->answer_gate);
+            if (!problem.empty()) plugin->last_failed_request = std::string(operation)+": "+problem;
+        }
+        if (encoded.size()+1 > capacity) {
+            const auto size = encoded.size()+1;
+            const auto cause = "The answer to "+std::string(operation)+" needs "+std::to_string(size)+" bytes, the buffer has "+std::to_string(capacity);
+            bool first;
+            {
+                std::lock_guard lock(plugin->answer_gate);
+                plugin->last_failed_request = cause;
+                plugin->waiting_call = call; plugin->waiting_answer = std::move(encoded);
+                first = !std::exchange(plugin->small_buffer_logged,true);
+            }
+            if (first) plugin->runtime->log(plugin->manifest.id,"warn",cause+". The same call with a larger buffer returns it. Later cases are not logged");
+            *output = 0;
+            return size;
+        }
+    }
+    if (encoded.size()+1 > capacity) { *output = 0; return encoded.size()+1; }
     std::memcpy(output, encoded.c_str(), encoded.size()+1);
     return encoded.size()+1;
 }
@@ -189,9 +218,10 @@ std::unique_ptr<Plugin> Runtime::prepare(const Manifest& manifest,const fs::path
         if(!query(&info)||info.size<sizeof(info)||info.abi_version!=MT2FW_ABI_VERSION)throw std::runtime_error("Native plugin info size or ABI version differs");
         if(!info.id||!info.version||manifest.id!=info.id||manifest.version!=info.version)throw std::runtime_error("Native metadata differs from mod.json");
         if(!load(&p->host)) {
-            const auto cause=p->last_logged_error;
+            const auto cause=!p->last_logged_error.empty()?p->last_logged_error:!p->last_failed_request.empty()?p->last_failed_request:
+                std::string("MT2FW_PluginLoad returned 0 and logged no error");
             p->native_shutdown(); p->native_shutdown=nullptr;
-            throw std::runtime_error("Native plugin initialization rejected"+(cause.empty()?std::string():": "+cause));
+            throw std::runtime_error("Native plugin initialization rejected: "+cause);
         }
         p->native_loaded=true;
 #else
