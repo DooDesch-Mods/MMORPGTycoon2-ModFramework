@@ -77,7 +77,8 @@ bool begin(const std::string& mod, const Json& args, size_t index, bool ignore_i
     };
     const auto display = ImGui::GetIO().DisplaySize;
     const int columns = (std::max)(1, int((display.x - 40) / 400));
-    ImGui::SetNextWindowPos(ImVec2(24 + float(index % columns) * 400, 64 + float(index / columns) * 290), ImGuiCond_FirstUseEver);
+    // Below the status panel of the game in the upper left corner.
+    ImGui::SetNextWindowPos(ImVec2(24 + float(index % columns) * 400, 228 + float(index / columns) * 290), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(size("width", 376), size("height", 260)), ImGuiCond_FirstUseEver);
     return ImGui::Begin(id.c_str(), nullptr, ignore_input ? ImGuiWindowFlags_NoInputs : ImGuiWindowFlags_None);
 }

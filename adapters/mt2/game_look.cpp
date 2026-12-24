@@ -101,10 +101,14 @@ Fonts load_fonts(const ReadFile& read) {
     auto* atlas = ImGui::GetIO().Fonts;
     for (auto& source : sources) {
         source.target = base_font(float(source.font.line));
+        // The game places its capitals above the middle of the line, ImGui centres whole lines in buttons.
+        const auto capital = std::find_if(source.font.glyphs.begin(), source.font.glyphs.end(), [](const Glyph& glyph) { return glyph.code == 72; });
+        const int lower = capital == source.font.glyphs.end() ? 0 :
+            std::clamp((source.font.line - capital->height) / 2 - capital->top, 0, source.font.line / 8);
         for (const auto& glyph : source.font.glyphs) {
             const bool visible = glyph.code >= 32 && glyph.code < 0xFFFF && glyph.width > 0 && glyph.height > 0;
             source.rects.push_back(visible ? atlas->AddCustomRectFontGlyph(source.target, ImWchar(glyph.code), glyph.width, glyph.height,
-                float(glyph.advance), ImVec2(float(glyph.left), float(glyph.top))) : -1);
+                float(glyph.advance), ImVec2(float(glyph.left), float(glyph.top + lower))) : -1);
         }
     }
     unsigned char* pixels = nullptr;

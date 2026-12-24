@@ -22,7 +22,7 @@ const std::string description =
     "page id=0 file=\"test.png\"\n"
     "chars count=2\n"
     "char id=32      x=0    y=0    width=0    height=0    xoffset=0    yoffset=0    xadvance=5    page=0    chnl=0\n"
-    "char id=65      x=2    y=1    width=3    height=2    xoffset=1    yoffset=6    xadvance=9    page=0    chnl=0\n";
+    "char id=72      x=2    y=1    width=3    height=2    xoffset=1    yoffset=6    xadvance=9    page=0    chnl=0\n";
 
 // An 8 x 4 image whose opacity is 10 * row + column + 1.
 std::string image() {
@@ -59,8 +59,8 @@ void fonts() {
     const auto png = image();
     const auto loaded = look::load_fonts([&](const std::string& name) { return std::optional(name.ends_with(".fnt") ? description : png); });
     check(ImGui::GetIO().FontDefault == loaded.text && loaded.body && loaded.heading, "Fonts are not in use");
-    const auto* glyph = loaded.text->FindGlyphNoFallback(65);
-    check(glyph && glyph->AdvanceX == 9 && glyph->X0 == 1 && glyph->Y0 == 6 && glyph->X1 == 4 && glyph->Y1 == 8, "Character of the game font has a wrong shape");
+    const auto* glyph = loaded.text->FindGlyphNoFallback(72);
+    check(glyph && glyph->AdvanceX == 9 && glyph->X0 == 1 && glyph->Y0 == 8 && glyph->X1 == 4 && glyph->Y1 == 10, "Character of the game font has a wrong shape");
     const auto x = int(glyph->U0 * atlas->TexWidth + .5f), y = int(glyph->V0 * atlas->TexHeight + .5f);
     for (int row = 0; row < 2; ++row) for (int column = 0; column < 3; ++column)
         check(atlas->TexPixelsAlpha8[(y + row) * atlas->TexWidth + x + column] == 10 * (row + 1) + column + 3, "Character of the game font has wrong pixels");
