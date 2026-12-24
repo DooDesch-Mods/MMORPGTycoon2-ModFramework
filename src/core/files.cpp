@@ -38,8 +38,14 @@ void atomic_json(const fs::path& path,const Json& value) {
     fs::create_directories(path.parent_path());auto temporary=path;temporary+=".tmp";
     {std::ofstream stream(temporary,std::ios::binary|std::ios::trunc);stream<<bytes<<'\n';stream.close();if(!stream)throw std::runtime_error("Cannot write JSON: "+path_text(temporary));}
 #ifdef _WIN32
-    BOOL replaced=fs::exists(path)?ReplaceFileW(path.c_str(),temporary.c_str(),nullptr,0,nullptr,nullptr):MoveFileExW(temporary.c_str(),path.c_str(),MOVEFILE_WRITE_THROUGH);
-    if(!replaced)throw std::runtime_error("Atomic JSON replacement failed Win32="+std::to_string(GetLastError()));
+    // Another program, such as a virus scanner, can hold the file for a moment. A longer lock is an error, because the game waits here.
+    const auto deadline=GetTickCount64()+100;
+    for(;;){
+        if(fs::exists(path)?ReplaceFileW(path.c_str(),temporary.c_str(),nullptr,0,nullptr,nullptr):MoveFileExW(temporary.c_str(),path.c_str(),MOVEFILE_WRITE_THROUGH))break;
+        const auto error=GetLastError();
+        if((error!=ERROR_SHARING_VIOLATION&&error!=ERROR_LOCK_VIOLATION)||GetTickCount64()>=deadline)throw std::runtime_error("Atomic JSON replacement failed Win32="+std::to_string(error));
+        Sleep(1);
+    }
 #else
     fs::rename(temporary,path);
 #endif

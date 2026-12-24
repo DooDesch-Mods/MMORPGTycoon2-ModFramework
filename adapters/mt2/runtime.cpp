@@ -882,7 +882,9 @@ void update(void* game,float dt) {
             catch(const std::exception& error){runtime->log("console","error",error.what());}
         }
         diagnostics();
-        auto finish=std::chrono::steady_clock::now();if(finish-previous_status>std::chrono::seconds(1)){previous_status=finish;atomic_json(root/"status.json",status());}
+        auto finish=std::chrono::steady_clock::now();if(finish-previous_status>std::chrono::seconds(1)){previous_status=finish;
+            // The next write follows in one second.
+            try{atomic_json(root/"status.json",status());}catch(const std::exception& error){runtime->log("framework","warn",std::string("status.json is not up to date: ")+error.what());}}
         double core_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count()+auxiliary+auxiliary_ms+paired_ms;auxiliary_ms=0;
         timings.push_back(core_ms);original_timings.push_back(original_ms);total_timings.push_back(original_ms+core_ms);
         if(timings.size()>2048){timings.pop_front();original_timings.pop_front();total_timings.pop_front();}
