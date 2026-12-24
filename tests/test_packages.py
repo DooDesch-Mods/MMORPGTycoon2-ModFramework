@@ -17,7 +17,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(packages.validate_manifest(value)['api_version'],'1.2.0')
         value['api_version']=packages.API_VERSION
         self.assertEqual(packages.validate_manifest(value)['api_version'],packages.API_VERSION)
-        value['api_version']='1.6.0'
+        value['api_version']='1.7.0'
         with self.assertRaises(packages.PackageError):packages.validate_manifest(value)
     def test_new_project_includes_current_agent_contract_and_license(self):
         mod=self.root/'agent-project';packages.new_mod(mod,'test.agent')

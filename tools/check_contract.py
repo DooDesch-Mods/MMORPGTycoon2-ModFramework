@@ -70,6 +70,7 @@ def main():
         required_examples={
             'native-app':{'ui.app','ui.native'},
             'window-rows':{'ui.rows','ui.input'},
+            'build-tool':{'tools.state'},
             'document-app':{'ui.app','ui.document'},
             'world-dashboard':{'ui.app','ui.native','objects.building','world.region','world.simulation','world.software'},
             'terrain-reader':{'gameplay.query','camera.get','world.status'},

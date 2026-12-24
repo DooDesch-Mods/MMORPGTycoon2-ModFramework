@@ -4,11 +4,11 @@ title: Compatibility
 
 # Compatibility
 
-Framework Runtime **0.8.5** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer needs Runtime **0.6.7** or later.
+Framework Runtime **0.9.0** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer needs Runtime **0.6.7** or later.
 
 | Part | Version |
 | --- | --- |
-| Lua API | 1.5.0, since Framework 0.8.0 |
+| Lua API | 1.6.0, since Framework 0.9.0 |
 | Native C++ ABI | 1 |
 | Lua | 5.4 |
 

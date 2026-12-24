@@ -2,6 +2,23 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.9.0
+
+Runtime 0.9.0 is for game build 26719430. Lua API 1.6.0 adds the functions below. Native ABI 1 is unchanged, and existing mods keep working without a change.
+
+### Added
+
+- Mods can add tools and buttons to the build bar of the game with `mt2.tools`. A tool goes into the tab where players look for it, for example Terrain or Scenery. If that tab is full, it goes to a new tab "Mods", which exists only while a mod uses it.
+- A tool works like the game's own ones: a circle follows the mouse, a click places something, and another tool or a right click puts it away. Up to eight choices, such as kinds of clouds, open above the bar.
+- The game's demolition tool can remove what a mod placed. The mod lists its things with `mt2.tools.things`.
+- New event `tool`, new example `build-tool` and a new part of the cookbook. C++ mods use the same operations.
+- Tools of one player do not affect co-op: they use no shared object numbers and are not part of the comparison between players.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Versions 0.7.4 to 0.8.5 have the same problem.
+
 ## 0.8.5
 
 Runtime 0.8.5 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working without a change.

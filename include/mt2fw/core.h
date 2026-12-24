@@ -18,6 +18,7 @@
 namespace mt2fw {
 namespace data { struct Changes; class Files; }
 class WindowRows;
+class BuildTools;
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 struct Manifest {
@@ -147,6 +148,12 @@ public:
     std::unique_ptr<data::Files> data;
     // Rows that mods add to windows of the game.
     std::unique_ptr<WindowRows> window_rows;
+    // Buttons that mods add to the build bar of the game.
+    std::unique_ptr<BuildTools> build_tools;
+    // Tells the owner of a tool what the player did with it.
+    void tool_event(int number, Json event);
+    // Whether a tool can be used: its mod runs and has not switched it off.
+    bool tool_ready(int number) const;
 private:
     fs::path root_;
     Adapter adapter_;
@@ -179,6 +186,7 @@ private:
     void dispatch(Plugin& plugin, const std::string& event, const Json& args);
     void apply_data(Plugin& plugin);
     void apply_window_rows();
+    void apply_build_tools();
     // Operations that need no game: storage, files, JSON, other mods, commands and shortcuts.
     bool service(Plugin& plugin, const std::string& operation, const Json& args, Json& result);
 };

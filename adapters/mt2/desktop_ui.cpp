@@ -1,6 +1,7 @@
 #include "desktop_ui.h"
 #include "native_extensions.h"
 #include "window_rows.h"
+#include "bar_tools.h"
 #include "crypto.h"
 #include "native_input.h"
 #include "native_app_state.h"
@@ -720,6 +721,19 @@ Json window_rows(const Json& args) {
     }
     return result;
 }
+bool choice_window(const std::string& name, const std::string& file, bool visible, size_t count, size_t selected) {
+    if (mode_index != 3 || !mode || !thread) return false;
+    require(thread == GetCurrentThreadId(), "Tool choices are outside the game thread");
+    void* window = nullptr; check(window_lookup(&window, name.c_str()), "Tool choices lookup");
+    if (!window) {
+        if (!visible) return true;
+        check(string_call(0xbca950, static_cast<unsigned char*>(mode) + 0x98, file.c_str()), "Append tool choices");
+        check(window_lookup(&window, name.c_str()), "Tool choices registry"); require(window, "The game did not open the choices of a tool: " + file);
+    }
+    check(show(window, visible), "Tool choices visibility");
+    if (visible) for (size_t i = 0; i < count; ++i) check(toggle_row(native_pane(window, "choice" + std::to_string(i)), i == selected), "Tool choice state");
+    return true;
+}
 std::vector<Hook> hooks() {
     constexpr unsigned char launch_bytes[]{0x41,0x54,0x55,0x57,0x56,0x53,0x48,0x81,0xec,0xf0,0x00,0x00,0x00};
     constexpr unsigned char destroy_bytes[]{0x56,0x53,0x48,0x83,0xec,0x28};
@@ -841,6 +855,11 @@ bool command(void* receiver, const void* input) {
             }
             require(handled, "Native app command is not registered");
         } catch (const std::exception& error) { log_error(error.what()); }
+        return true;
+    }
+    if (value.starts_with("MT2FWTool ")) {
+        try { require(receiver == mode && thread == GetCurrentThreadId(), "Tool choice command owner differs"); bar_tools::choose(value.substr(10)); }
+        catch (const std::exception& error) { log_error(error.what()); }
         return true;
     }
     if (value.starts_with("MT2FWRow ")) {

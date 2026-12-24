@@ -51,8 +51,8 @@ int main() {
         auto folder=root/"mods/test.expansion";fs::create_directories(folder);
         Json manifest{{"id","test.expansion"},{"name","Expansion"},{"version","1.0.0"},{"api_version","1.1.0"},{"type","lua"},{"entry","main.lua"},{"capabilities",{"ui","world.read","objects.read"}},{"multiplayer","local"}};
         atomic_json(folder/"mod.json",manifest);
-        auto supported=manifest;supported["api_version"]="1.5.0";
-        expect(Manifest::parse(supported).source.at("api_version")=="1.5.0","Current API minor version was rejected");
+        auto supported=manifest;supported["api_version"]="1.6.0";
+        expect(Manifest::parse(supported).source.at("api_version")=="1.6.0","Current API minor version was rejected");
         auto future=manifest;future["api_version"]="1.6.0";
         rejects([&] { Manifest::parse(future); }, "API");
         write(folder/"main.lua",R"lua(

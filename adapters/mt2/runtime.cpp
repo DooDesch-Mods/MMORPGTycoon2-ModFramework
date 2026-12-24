@@ -20,6 +20,7 @@
 #include "game_look.h"
 #include "ui_widgets.h"
 #include "desktop_ui.h"
+#include "bar_tools.h"
 #include "world_markers.h"
 #include "document_ui.h"
 #include "native_services.h"
@@ -564,7 +565,7 @@ void observe_click(const SDL_Event& event,bool forwarded) {
 Json status() {
     auto value=runtime->status();value["pid"]=GetCurrentProcessId();value["frames"]=frames;value["running"]=running;value["ui_ready"]=ui_ready;value["menu_open"]=show_menu||mt2::desktop::visible();
     value["patches"]=runtime->patch_status();if(native_patches)value["patches"]["session_authority"]=native_patches->status();
-    value["desktop_app"]=mt2::desktop::status();
+    value["desktop_app"]=mt2::desktop::status();value["bar_tools"]=mt2::bar_tools::status();
     value["determinism_lab"]=step_runtime::lab::load_status();
     if(native_steps)value["step_service"]=native_steps->status();
     value["step_presentation"]=step_runtime::presentation_status();
@@ -874,6 +875,7 @@ void update(void* game,float dt) {
         if(step_runtime::lab::active()||benchmark_mode=="baseline")mt2::measurement_frame();else {
             mt2::frame(*runtime,dt);mt2::world_markers::frame();drain_saves();runtime->end_frame();mt2::desktop::end_frame();
             try{mt2::desktop::frame(german);}catch(const std::exception& error){report(std::string("Mods desktop failed: ")+error.what());}
+            try{mt2::bar_tools::frame();}catch(const std::exception& error){report(std::string("Build bar tools failed: ")+error.what());}
         }++frames;
         auto lines=std::move(console_lines);console_lines.clear();
         for(auto& line:lines){
@@ -1159,7 +1161,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         root=receipt->profile;fs::create_directories(root/"diagnostics");mt2::initialize(receipt->game,root);
         FILETIME created{},exited{},kernel{},user{};if(!GetProcessTimes(GetCurrentProcess(),&created,&exited,&kernel,&user))throw std::runtime_error("Process creation time unavailable");
         process_started=std::to_string((uint64_t(created.dwHighDateTime)<<32)|created.dwLowDateTime);
-        runtime=std::make_unique<Runtime>(root,[](const std::string& op,const Json& args)->Json{if(op.starts_with("ui."))return ui_request(op,args);if(op=="input.down")return key_down(args.at("key"));return mt2::request(op,args);});
+        runtime=std::make_unique<Runtime>(root,[](const std::string& op,const Json& args)->Json{if(op.starts_with("ui."))return ui_request(op,args);if(op=="input.down")return key_down(args.at("key"));if(op=="tools.state")return mt2::bar_tools::state(args);return mt2::request(op,args);});
         mt2::connect_game_files(*runtime->data);
         auto notice=[](const std::string& message){
             std::string error;
@@ -1209,7 +1211,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
             });
         if(fs::exists(root/"benchmark.json"))benchmark_mode=read_json(root/"benchmark.json").at("mode");
         if(benchmark_mode!="reference"&&benchmark_mode!="empty"&&benchmark_mode!="baseline")throw std::runtime_error("Unknown measurement mode");
-        if(benchmark_mode=="reference"){runtime->load();take_early_files(receipt->game);}auto result=MH_Initialize();if(result!=MH_OK)throw std::runtime_error(std::string("MinHook initialization failed: ")+MH_StatusToString(result));
+        if(benchmark_mode=="reference"){runtime->load();try{mt2::bar_tools::install(*runtime);}catch(const std::exception& error){report(std::string("Tools of mods do not work in the build bar: ")+error.what());}take_early_files(receipt->game);}auto result=MH_Initialize();if(result!=MH_OK)throw std::runtime_error(std::string("MinHook initialization failed: ")+MH_StatusToString(result));
         native_services->backend([](void* target,void* detour,void** original,std::string& error){
             auto created=MH_CreateHook(target,detour,original);if(created!=MH_OK){error=MH_StatusToString(created);return false;}
             auto enabled=MH_EnableHook(target);if(enabled==MH_OK)return true;

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "framework_version": "0.8.5",
-  "api_version": "1.5.0",
+  "framework_version": "0.9.0",
+  "api_version": "1.6.0",
   "abi_version": 1,
   "capabilities": [
     "ui",
@@ -1188,6 +1188,50 @@
     "MT2WindowOptions": {
       "width?": "number",
       "height?": "number"
+    },
+    "MT2ToolChoice": {
+      "id": "string",
+      "name": "string|table<string, string>",
+      "icon": "string"
+    },
+    "MT2Tool": {
+      "id": "string",
+      "name": "string|table<string, string>",
+      "icon": "string",
+      "description?": "string|table<string, string>",
+      "type?": "'tool'|'button'",
+      "tab?": "'Interact'|'Terrain'|'Scenery'|'Buildings'|'Paths'|'NPCs'|'Grid'|'Network'",
+      "radius?": "number",
+      "sounds?": "boolean",
+      "choices?": "MT2ToolChoice[]"
+    },
+    "MT2ToolChanges": {
+      "radius?": "number",
+      "choice?": "string",
+      "enabled?": "boolean"
+    },
+    "MT2ToolState": {
+      "available": "boolean",
+      "selected": "boolean",
+      "choice?": "string",
+      "x?": "number",
+      "y?": "number",
+      "z?": "number"
+    },
+    "MT2ToolThing": {
+      "id": "string",
+      "x": "number",
+      "z": "number",
+      "radius": "number"
+    },
+    "MT2ToolEvent": {
+      "tool": "string",
+      "action": "'selected'|'put_away'|'click'|'choice'|'remove'",
+      "choice?": "string",
+      "x?": "number",
+      "y?": "number",
+      "z?": "number",
+      "thing?": "string"
     }
   },
   "events": [
@@ -1262,6 +1306,12 @@
       "payload": "MT2DayEvent",
       "summary": "A new in-game day began.",
       "since": "1.4.0"
+    },
+    {
+      "name": "tool",
+      "payload": "MT2ToolEvent",
+      "summary": "The player used one of your tools in the build bar. Only your mod gets it.",
+      "since": "1.6.0"
     }
   ],
   "functions": [
@@ -14029,6 +14079,174 @@
       "host_operations": [
         "gameplay.operations"
       ]
+    },
+    {
+      "name": "mt2.tools.add",
+      "group": "tools",
+      "parameters": [
+        {
+          "name": "tool",
+          "type": "MT2Tool",
+          "description": "id, name and icon, and what else the tool needs. name and description are one text, or a table with one text per language folder of the game and at least english."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Add a button to the game's build bar: a tool with a circle at the mouse, or a button that acts at once.",
+      "capabilities": [
+        "ui"
+      ],
+      "since": "1.6.0",
+      "minimum_framework_version": "0.9.0",
+      "stability": "experimental",
+      "thread": "Mod start.",
+      "lifecycle": "At the top of your script or in a start callback. The game reads its build bar once.",
+      "side_effects": "The tool gets a free place in the tab you name. Without a tab, or when it is full, it goes to the tab \"Mods\", which exists only while it has tools.",
+      "reload": "A reload keeps the tool. Restart the game after you change its ID, type, texts, icons or choices.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "icon is a PNG file of your mod with 512 x 512 pixels at most, or the name of an icon material of the game such as \"icon-inspect\".",
+        "A mod can add 6 tools with 8 choices each. The game shows the choices above the bar while the tool is in hand.",
+        "radius is 0 to 500. Without a radius no circle is shown.",
+        "A tool plays the game's sounds for placing and removing. sounds = false turns them off.",
+        "available in mt2.tools.state is false when the bar had no room left."
+      ],
+      "host_operations": [
+        "tools.add"
+      ],
+      "example": "examples/build-tool/main.lua"
+    },
+    {
+      "name": "mt2.tools.on",
+      "group": "tools",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "ID of your tool from mt2.tools.add."
+        },
+        {
+          "name": "callback",
+          "type": "fun(event:MT2ToolEvent)",
+          "description": "Your function. event.action says what the player did."
+        }
+      ],
+      "returns": "integer",
+      "summary": "Run a function when the player uses your tool.",
+      "capabilities": [],
+      "since": "1.6.0",
+      "minimum_framework_version": "0.9.0",
+      "stability": "experimental",
+      "thread": "Game thread callbacks.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "A mod can have 2048 subscriptions.",
+      "reload": "Subscriptions of the old script are removed.",
+      "persistence": "The returned number is valid until the mod is reloaded. mt2.events.off ends the subscription.",
+      "errors": [
+        "\"click\" has the place on the ground in x, y and z; for a button it has none.",
+        "\"remove\" comes from the game's demolition tool and names one of your things.",
+        "In co-op only the player who clicked gets the event."
+      ],
+      "host_operations": [],
+      "example": "examples/build-tool/main.lua"
+    },
+    {
+      "name": "mt2.tools.state",
+      "group": "tools",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "ID of your tool from mt2.tools.add."
+        }
+      ],
+      "returns": "MT2ToolState",
+      "summary": "Read whether your tool is in the player's hand and where it points.",
+      "capabilities": [],
+      "since": "1.6.0",
+      "minimum_framework_version": "0.9.0",
+      "stability": "experimental",
+      "thread": "Game thread callbacks.",
+      "lifecycle": "Active callback.",
+      "side_effects": "None.",
+      "reload": "The tool stays in the bar. The new script declares it again.",
+      "persistence": "No implicit persistence.",
+      "errors": [
+        "x, y and z are missing while the mouse is over the interface or the sky.",
+        "A tool that was not added at startup raises an error."
+      ],
+      "host_operations": [
+        "tools.state"
+      ],
+      "example": "examples/build-tool/main.lua"
+    },
+    {
+      "name": "mt2.tools.update",
+      "group": "tools",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "ID of your tool from mt2.tools.add."
+        },
+        {
+          "name": "changes",
+          "type": "MT2ToolChanges",
+          "description": "New radius, choice or enabled. Values you leave out stay."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Change the circle, the choice or the state of your tool.",
+      "capabilities": [],
+      "since": "1.6.0",
+      "minimum_framework_version": "0.9.0",
+      "stability": "experimental",
+      "thread": "Game thread callbacks.",
+      "lifecycle": "Active callback.",
+      "side_effects": "A tool that is not enabled is grey in the bar and cannot stay in hand.",
+      "reload": "The tool stays in the bar. The new script declares it again.",
+      "persistence": "The values last until the game ends.",
+      "errors": [
+        "A tool that was not added at startup raises an error."
+      ],
+      "host_operations": [
+        "tools.update"
+      ],
+      "example": "examples/build-tool/main.lua"
+    },
+    {
+      "name": "mt2.tools.things",
+      "group": "tools",
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "ID of your tool from mt2.tools.add."
+        },
+        {
+          "name": "things",
+          "type": "MT2ToolThing[]",
+          "description": "Everything you placed that the player may remove: id, place and radius. The list replaces the last one."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Tell the game's demolition tool what it can remove for you.",
+      "capabilities": [],
+      "since": "1.6.0",
+      "minimum_framework_version": "0.9.0",
+      "stability": "experimental",
+      "thread": "Game thread callbacks.",
+      "lifecycle": "Active callback.",
+      "side_effects": "A click with the demolition tool inside a radius sends \"remove\" with the ID. Objects of the game come first.",
+      "reload": "The tool stays in the bar. The new script declares it again.",
+      "persistence": "The list lasts until the game ends.",
+      "errors": [
+        "A tool can have 256 things at most.",
+        "Pass an empty list when a world closes."
+      ],
+      "host_operations": [
+        "tools.things"
+      ],
+      "example": "examples/build-tool/main.lua"
     }
   ],
   "limits": {

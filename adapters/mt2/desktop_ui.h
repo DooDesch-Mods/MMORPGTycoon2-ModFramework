@@ -19,6 +19,8 @@ Json app(const Json& args);
 Json new_world(const Json& args);
 Json native_window(const Json& args);
 Json window_rows(const Json& args);
+// Shows or hides the choices of a build bar tool. False while no world is open.
+bool choice_window(const std::string& name, const std::string& file, bool visible, size_t count, size_t selected);
 Json alert(const Json& args);
 Json terminal_activate(const Json& args);
 Json terminal_status();
