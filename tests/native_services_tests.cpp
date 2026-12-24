@@ -1,4 +1,5 @@
 #include "native_services.h"
+#include <cstring>
 #include <iostream>
 #include <thread>
 
@@ -104,6 +105,16 @@ int main(){try{
     frames.begin_frame(nullptr,0);frames.end_frame(true);check(first.begin==2&&first.end==2,"retired owner receives no later pair");
     check(api.frame_subscribe(api.context,begin,end,&first)==0,"retired interface rejects registrations");
     check(profiler.capture_start(profiler.context,64,&next)==MT2FW_MT2_OK,"other mod remains usable");
-    check(service.retire(b),"capture owner retires");
+    check(service.tracing(),"a running capture asks for mod callbacks");
+    const std::string lua_mod="test.lua";
+    {CallbackSpan outer(&service,lua_mod,"event","update main.lua:3");CallbackSpan inner(&service,lua_mod,"api","objects.list");}
+    {CallbackSpan again(&service,lua_mod,"event","update main.lua:3");}
+    check(profiler.capture_read(profiler.context,events,64,&status)==MT2FW_MT2_OK&&status.written==6&&!status.dropped,"mod callbacks are recorded without a section of their own");
+    check(events[1].token==events[2].token&&events[0].token==events[3].token&&events[0].section==events[4].section,"nested callback scopes and stable section");
+    check(profiler.section_read(profiler.context,events[1].section,&definition)==MT2FW_MT2_OK&&std::string(definition.owner)==lua_mod&&std::string(definition.name)=="api:objects.list","callback section names its mod");
+    check(profiler.scope_begin(profiler.context,events[1].section).token==0,"a plugin cannot write into a Framework section");
+    {CallbackSpan longer(&service,lua_mod,"event",std::string(200,'x'));}
+    check(profiler.capture_read(profiler.context,events,64,&status)==MT2FW_MT2_OK&&status.written==2&&profiler.section_read(profiler.context,events[0].section,&definition)==MT2FW_MT2_OK&&std::strlen(definition.name)==MT2FW_MT2_NAME_BYTES-1,"a long callback label is bounded");
+    check(service.retire(b),"capture owner retires");check(!service.tracing(),"no capture leaves mod callbacks unmeasured");
     std::cout<<checks<<" native service checks passed\n";return 0;
 }catch(const std::exception& problem){std::cerr<<"Native service failure after "<<checks<<" checks: "<<problem.what()<<"\n";return 1;}}

@@ -42,6 +42,8 @@ The owner lease covers selection, the original call and trace completion, includ
 
 ## Optional profiling feed
 
+While a capture runs, the Framework records every call into a mod as a section of that mod, without a registration. The section name starts with the kind of call: `event:update main.lua:12` (Lua callbacks carry file and line), `api:objects.list`, `patch:game.update my_patch`, `frame:begin` and `frame:end`. Render, input and ordinary update callbacks run outside the frame markers. Code in your own hooks is not measured until you register a section for it.
+
 Register immutable named sections once. Cache the service and section IDs. `scope_begin` returns `{epoch, token}`; always pass the same section/token to `scope_end`. With no capture active, begin returns zero before reading a clock or allocating memory. No per-scope JSON, file access or observer callback runs.
 
 Only one plugin owns a capture at a time. `capture_start` preallocates 64 to 1,048,576 fixed 56-byte event slots. Producers use a bounded try-lock write and count overflow or contention as dropped events. The capture owner drains batches with `capture_read`, then stops and drains remaining records. Stop preserves the queue. Starting another capture explicitly replaces the previous queue and advances its epoch. Old scope tokens cannot close scopes in another epoch.

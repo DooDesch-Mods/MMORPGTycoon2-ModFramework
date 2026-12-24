@@ -1,4 +1,5 @@
 #pragma once
+#include "callback_trace.h"
 #include <nlohmann/json.hpp>
 #include <cstdint>
 #include <functional>
@@ -61,6 +62,7 @@ public:
     void end(Run&,Json after = Json::object(),const void* native = nullptr) noexcept;
     bool in_observer() const;
     bool in_callback() const;
+    CallbackTrace* callback_trace = nullptr;
 private:
     struct Entry {
         void* owner = nullptr;

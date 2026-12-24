@@ -1089,6 +1089,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
             notice(std::string(state)+" mod "+mod.id+" "+mod.version+" ("+mod.type+")");
         };
         native_services=std::make_unique<mt2::NativeServices>(receipt->game,root,[](const MT2FW_Host* host){return runtime?runtime->native_plugin(host):nullptr;});
+        runtime->set_callback_trace(native_services.get());
         native_routes=std::make_shared<mt2::NativeRoutes>([](const MT2FW_Host* host){return runtime?runtime->native_plugin(host):nullptr;});
         native_routes->set_patch_runtime(runtime.get());
         native_patches=std::make_unique<mt2::NativePatches>(*runtime,[]{return uint64_t(GetCurrentThreadId());},[](uint64_t& epoch,std::string& cause){

@@ -162,6 +162,19 @@ struct LuaBridge {
         auto& mod=self(state); mod.instructions_-=10000;
         if(mod.instructions_<=0)mt2fw_lua_budget_error(state);
     }
+    // file:line of the function at index 2. A callback that the API library wraps,
+    // such as mt2.ui.window, is named by the mod line that registered it.
+    static std::string site(lua_State* state,LuaMod& mod) {
+        lua_Debug info{};lua_pushvalue(state,2);lua_getinfo(state,">S",&info);
+        std::string source=info.source;int line=info.linedefined;
+        for(int level=1;source=="@mt2fw/api.lua";++level){
+            if(!lua_getstack(state,level,&info))return {};
+            lua_getinfo(state,"Sl",&info);if(info.currentline>0){source=info.source;line=info.currentline;}
+        }
+        const auto root="@"+path_text(mod.plugin_.directory)+"/";
+        if(source.starts_with(root))source.erase(0,root.size());else source=source.substr(source.find_last_of('/')+1);
+        return source+":"+std::to_string(line);
+    }
     static int require(lua_State* state) {
         const char* module=luaL_checkstring(state,1);std::string problem;
         try {
@@ -288,7 +301,7 @@ int LuaMod::on(lua_State* state) {
     auto& mod=self(state);
     {
     std::string error;
-    try{lua_pushvalue(state,2);int reference=luaL_ref(state,LUA_REGISTRYINDEX);auto token=mod.plugin_.runtime->subscribe(mod.plugin_,event,[&mod,reference](const Json& value){mod.invoke(reference,value);});lua_pushinteger(state,token);return 1;}
+    try{lua_pushvalue(state,2);int reference=luaL_ref(state,LUA_REGISTRYINDEX);auto token=mod.plugin_.runtime->subscribe(mod.plugin_,event,[&mod,reference](const Json& value){mod.invoke(reference,value);},LuaBridge::site(state,mod));lua_pushinteger(state,token);return 1;}
     catch(const std::exception& problem){error=problem.what();}
     lua_pushlstring(state,error.data(),error.size());
     }
