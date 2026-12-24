@@ -4,7 +4,7 @@
 
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
 
-![MT2 Mod Framework - Make room for your ideas](assets/brand/readme-banner.svg)
+![MT2 Mod Framework - Install once. Play community mods.](assets/nexus/banner.jpg)
 
 The mod loader and modding interface for **MMORPG Tycoon 2**. What BepInEx and MelonLoader are for Unity games and UE4SS is for Unreal games, this is for MMORPG Tycoon 2: it loads mods and gives them functions to read and change the game.
 

@@ -1,20 +1,21 @@
 [size=6][b]MT2 Mod Framework[/b][/size]
-[size=4]Install once. Play community mods.[/size]
+Install once. Play community mods.
 
 🛟 [b]Need help or found a bug?[/b] Get support at [url=https://support.doodesch.de/modframework]support.doodesch.de/modframework[/url].
 
-[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/native-desktop/thumbnail.png[/img]
+[url=https://mods.doodesch.de][img]https://mods.doodesch.de/img/badge.png[/img][/url]
+
+[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/banner.jpg[/img]
 
 [b]MT2 Mod Framework[/b] runs community mods for MMORPG Tycoon 2, such as co-op Multiplayer and Card Vault. If a mod sent you here, download the [b]Runtime[/b] from the [b]Files[/b] tab and follow the steps below.
 
-Runtime 0.8.4 is for game build 26719430. Multiplayer needs Runtime 0.6.7 or later.
+[size=5][b]Requirements[/b][/size]
+MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), and Vortex 2.8.2 or later.
 
-[size=5][b]Install[/b][/size]
-Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.8.4.
-
+[size=5][b]Installation[/b][/size]
 [list=1]
 [*]Install the [b]MMORPG Tycoon 2 Vortex Extension[/b] ([url=https://www.nexusmods.com/site/mods/2465]https://www.nexusmods.com/site/mods/2465[/url]) and restart Vortex.[/*]
-[*]Install the [b]Framework Runtime[/b] [font=Courier New]MT2Framework-0.8.4-windows-x64.zip[/font] from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]https://www.nexusmods.com/mmorpgtycoon2/mods/25[/url] (not the SDK ZIP).[/*]
+[*]Install the [b]Framework Runtime[/b] ZIP from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]https://www.nexusmods.com/mmorpgtycoon2/mods/25[/url] (not the SDK ZIP).[/*]
 [*]Install the mod (for Multiplayer: the Multiplayer ZIP from [url=https://www.nexusmods.com/mmorpgtycoon2/mods/28]https://www.nexusmods.com/mmorpgtycoon2/mods/28[/url]), enable it and deploy.[/*]
 [*]Start the game through Steam.[/*]
 [/list]
@@ -22,12 +23,11 @@ If mods show 'Symbolic links are not allowed', move the Vortex Mod Staging Folde
 
 Prefer to install by hand? Follow the [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/packaging/runtime/README.md][b]manual installation guide[/b][/url]. If you used the old helper, choose [b]Remove framework[/b] there before switching to Vortex.
 
-[size=5][b]Your mods, one menu[/b][/size]
+[size=5][b]How to use[/b][/size]
 Open [b]Mods...[/b] in the game's menu to see your installed mods, change their settings and open their windows. At the title screen, use the [b]Mods[/b] desktop icon. [b]F10[/b] opens it too.
 
-[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/native-desktop/gallery/03-mods-menu.png[/img]
-
 [size=5][b]Mods to start with[/b][/size]
+[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/mods.jpg[/img]
 [list]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/28][b]Multiplayer - Early Beta[/b][/url] - Invite a friend into your MMO world and build together.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/36][b]Radiance[/b][/url] - New lighting: bounced sunlight, soft shadows and reflections in the water.[/*]
@@ -36,7 +36,7 @@ Open [b]Mods...[/b] in the game's menu to see your installed mods, change their 
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/26][b]Card Vault[/b][/url] - Browse community character cards in game and share your own.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/34][b]Quest Chains[/b][/url] - Make a quest wait for a quest of another quest giver.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/33][b]Milestones[/b][/url] - Earn 18 trophies as your MMO grows.[/*]
-[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/35][b]Performance[/b][/url] - More frames per second in busy worlds. Early version.[/*]
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/35][b]Performance[/b][/url] - Less work for your processor in busy worlds. Early version.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/27][b]Profiler[/b][/url] - See which mod slows your game down.[/*]
 [/list]These are separate downloads. Check each mod's requirements before installing.
 
@@ -54,7 +54,7 @@ Open [b]Mods...[/b] in the game's menu to see your installed mods, change their 
 [size=5][b]Make your own mods[/b][/size]
 Want a new in-game tool or your own scenery? Get the separate [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases][b]MT2Framework-SDK on GitHub[/b][/url]. It includes the helper, ready-to-edit examples, a 3D model importer and offline guides. A text editor is enough to start with Lua.
 
-[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/native-desktop/gallery/01-create.png[/img]
+[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/make-a-mod.jpg[/img]
 
 [list=1]
 [*]Extract the SDK outside the game folder and open [font=Courier New]mt2fw/MT2FW-Helper.exe[/font].[/*]
@@ -62,13 +62,10 @@ Want a new in-game tool or your own scenery? Get the separate [url=https://githu
 [*]Start the game. Edit the message on the first line of [font=Courier New]main.lua[/font] in a text editor and save it.[/*]
 [*]Open [b]Mods...[/b], select your mod and choose [b]Reload Lua[/b] to see your change without restarting.[/*]
 [/list]
-[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/native-desktop/gallery/02-reload.png[/img]
 
 Use [b]Check mod[/b], then [b]Pack mod ZIP[/b] when you're ready to share. If you use Vortex, keep your working project outside its managed folders and install a packed ZIP.
 
 [b]Bring your own scenery:[/b] Choose [b]Import GLB[/b] in the helper, check the model's size and direction, then export a scenery pack. Install it and restart the game to add it to the build catalog. Static models with textures work; animated models do not yet.
-
-[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/native-desktop/gallery/04-scenery.png[/img]
 
 [b]Change the game's own values:[/b] Write a few lines of Lua to change prices, capacities, limits, texts, icons or models. Several mods can edit the same game file, and the Framework tells you when two mods set the same value differently. The files in your game folder stay untouched. In the helper, choose [b]Create a mod > Game Tweak[/b] to start.
 
