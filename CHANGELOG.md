@@ -2,6 +2,21 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.8.2
+
+Runtime 0.8.2 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
+
+### Fixed
+
+- Native plugins with an answer buffer under 4 MiB now load. Before, the Framework ran none of their requests. If an answer does not fit, `request` returns the size it needs, and the same call with a larger buffer returns the answer without running the operation again.
+- When a native plugin does not load, the log always names a cause. Before, it could end at "Native plugin initialization rejected".
+
+Automated tests cover both changes. They have not been checked in the running game yet.
+
+### Known issues
+
+- In co-op, loading a medium-sized world can stop at "ShardManager PostLoad" and never finish. Versions 0.7.4 to 0.8.1 have the same problem. A fix is being tested.
+
 ## 0.8.1
 
 Runtime 0.8.1 is for game build 26719430. Lua API 1.5.0 and native ABI 1 are unchanged. Existing mods keep working and get the new look without a change.
