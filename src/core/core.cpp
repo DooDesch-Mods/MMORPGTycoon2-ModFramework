@@ -479,7 +479,7 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         catch(...){patches.end(run,{{"original_returned",false},{"outcome","unknown"}});throw;}
     }
     if(op=="ui.rows"){forwarded=window_rows->resolve(p.manifest.id,args);forwarded["mod_id"]=p.manifest.id;}
-    auto result=adapter_(op,forwarded);if(op=="content.register")p.content_registered=true;return result;
+    auto result=adapter_(op,forwarded);if(op=="content.register"){p.content_registered=true;data->content(args.at("definitions"),p.directory);}return result;
 }
 void Runtime::world_ready(const std::string& identity) {
     if(world_==identity)return;if(!world_.empty())world_leave();world_=identity;++epoch;patch_epoch_.store(epoch,std::memory_order_release);
@@ -557,7 +557,7 @@ void Runtime::check_save(const std::string& identity) {
 }
 Json Runtime::shared_manifest() const {Json result=Json::array();for(auto& p:plugins_)if(p->active&&p->manifest.multiplayer=="shared"){auto item=p->fingerprint;item["settings"]=p->config;result.push_back(item);}
     // Players with different game data simulate different worlds, whichever mod changed it.
-    if(!data->shared_digest().empty())result.push_back({{"id","mt2fw.data"},{"version",MT2FW_VERSION},{"sha256",data->shared_digest()},{"settings",Json::object()}});
+    if(const auto shared=data->shared_digest();!shared.empty())result.push_back({{"id","mt2fw.data"},{"version",MT2FW_VERSION},{"sha256",shared},{"settings",Json::object()}});
     return result;}
 std::vector<std::string> Runtime::multiplayer_conflicts(const Json& peer) const {
     std::vector<std::string> errors;auto local=shared_manifest();

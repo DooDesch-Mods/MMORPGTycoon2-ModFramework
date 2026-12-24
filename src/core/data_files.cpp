@@ -174,15 +174,28 @@ void Files::finish(const fs::path& cache) {
         }
         if (!cosmetic(path)) shared += path + "\n" + (file.source.empty() ? digest(file.text) : file_digest(file.source)) + "\n";
     }
-    if (!shared.empty()) shared_digest_ = digest(shared);
+    shared_files_ = std::move(shared);
     auto layers = overlays_;
     if (written) layers.push_back(cache);
     mount(layers);
 }
 
+void Files::content(const Json& definitions, const fs::path& directory) {
+    std::map<std::string, std::string> added;
+    for (const auto& row : definitions)
+        added[row.at("id").get<std::string>()] = row.at("variant").get<std::string>() + "\n" + file_digest(confined(directory, row.at("model").get<std::string>()));
+    content_.merge(added);
+}
+
+std::string Files::shared_digest() const {
+    auto shared = shared_files_;
+    for (const auto& [id, value] : content_) shared += "content " + id + "\n" + value + "\n";
+    return shared.empty() ? "" : digest(shared);
+}
+
 Json Files::report() const {
     Json rows = Json::array();
     for (const auto& [path, file] : files_) rows.push_back({{"path", path}, {"mods", file.mods}, {"replaced", !file.source.empty()}});
-    return {{"shared_sha256", shared_digest_}, {"files", rows}};
+    return {{"shared_sha256", shared_digest()}, {"files", rows}};
 }
 }

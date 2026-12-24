@@ -111,6 +111,7 @@ struct Host {
         runtime = std::make_unique<Runtime>(root, [this](const std::string& op, const Json& args) -> Json {
             if (op == "actions.place") { actions["one"] = {{"id", "one"}, {"status", "accepted"}}; return actions["one"]; }
             if (op == "actions.status") return actions.at(args.at("id"));
+            if (op == "content.register") return {{"registered", args.at("definitions").size()}};
             if (op == "ui.rows") { row_state = args; return {{"available", args.at("available")}, {"visible", true}, {"clicked", {"open"}}, {"checked", Json::object()}, {"uid", "7"}}; }
             if (op == "ui.notify") { notices.push_back(args.at("text")); return true; }
             if (op == "world.status") return {{"loaded", true}, {"name", "Fixture"}, {"epoch", 1}};
@@ -177,6 +178,34 @@ void data_mods() {
     visual.start();
     visual.active("a.look");
     expect(visual.runtime->data->count() == 1 && visual.runtime->shared_manifest().empty(), "A picture blocks multiplayer");
+}
+
+void shared_content() {
+    Host host("content");
+    host.mod("a.props", "mt2.content.register({{id='a.props:rock', name='Rock', variant='a_rock', model='assets/rock.vmb', material='assets/rock.mat'}})", {"content"});
+    write(host.root / "mods/a.props/assets/rock.vmb", "model one");
+    write(host.root / "mods/a.props/assets/rock.mat", "grey");
+    auto& runtime = host.start();
+    host.active("a.props");
+    const auto shared = runtime.data->shared_digest();
+    expect(!shared.empty() && runtime.data->report().at("shared_sha256") == shared && runtime.shared_manifest().back().at("sha256") == shared, "Added scenery is missing in the shared digest");
+
+    const auto a = host.root / "mods/a.props", b = host.root / "other";
+    write(b / "assets/rock.vmb", "model one");
+    write(b / "assets/tree.vmb", "model two");
+    const Json rock = Json::array({{{"id", "a.props:rock"}, {"name", "Stein"}, {"variant", "a_rock"}, {"model", "assets/rock.vmb"}, {"material", "assets/blue.mat"}}});
+    const Json tree = Json::array({{{"id", "b.props:tree"}, {"variant", "b_tree"}, {"model", "assets/tree.vmb"}, {"material", "assets/tree.mat"}}});
+    data::Files first, second;
+    first.content(rock, b);
+    expect(first.shared_digest() == shared, "Name, material or folder of scenery blocks multiplayer");
+    first.content(tree, b);
+    second.content(tree, b);
+    second.content(rock, a);
+    expect(first.shared_digest() == second.shared_digest() && first.shared_digest() != shared, "The order of mods changes the shared digest");
+    write(b / "assets/rock.vmb", "model changed");
+    data::Files changed;
+    changed.content(rock, b);
+    expect(changed.shared_digest() != shared, "Another model has the same shared digest");
 }
 
 void update(Runtime& runtime, int times = 1) {
@@ -344,6 +373,7 @@ int main() {
     try {
         documents();
         data_mods();
+        shared_content();
         tasks();
         services();
         window_rows();
