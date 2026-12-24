@@ -1,6 +1,7 @@
 #pragma once
 #include "native_steps.h"
 #include "native_step_recovery.h"
+#include "sdk/native_step_membership_draft.h"
 #include "native_patches.h"
 #include <algorithm>
 #include <cstring>
@@ -29,12 +30,17 @@ public:
             std::function<void(const MT2FW_MT2_ResyncRecord*)> bind;
             std::function<void()> unbind;
         } resync;
+        // pending throws to reject a member list change and returns a cause while
+        // it has to wait; retain changes the frozen native identity.
+        struct Membership {std::function<std::string()> pending;std::function<void(uint8_t)> retain;} membership;
     };
     NativeStepAdapter(Runtime& runtime,NativePatches& patches,NativeStepKernel::Thread thread,NativeStepKernel::Thread bound,std::function<bool()> lab)
         :runtime_(runtime),patches_(patches),thread_(std::move(thread)),bound_(std::move(bound)),lab_(std::move(lab)){}
     bool configure(Driver);
     MT2FW_MT2_Result query(const MT2FW_Host*,uint32_t,MT2FW_MT2_StepServiceDraftV1*,uint32_t);
     MT2FW_MT2_Result query_recovery(const MT2FW_Host*,uint32_t,MT2FW_MT2_StepRecoveryDraftV1*,uint32_t);
+    MT2FW_MT2_Result query_membership(const MT2FW_Host*,uint32_t,MT2FW_MT2_StepMembershipDraftV1*,uint32_t);
+    MT2FW_MT2_Result retain_members(const MT2FW_MT2_RetainMembersRequest*,MT2FW_MT2_StepReceipt*);
     const MT2FW_MT2_RecoveryReceipt* recovery_snapshot()const{return recovery_&&recovery_->active()?&recovery_->receipt():nullptr;}
     bool retire(Plugin&);
     bool retained()const{return kernel_&&kernel_->held();}

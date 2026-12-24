@@ -271,6 +271,9 @@ end
 mt2.ui = {
     app = function(options) return call('ui.app', options) end,
     native = function(options) return call('ui.native', options) end,
+    alert = function(title, text, style) return call('ui.alert', {title = title, text = text, style = style or 'info'}) end,
+    add_rows = function(place, rows) return call('ui.add_rows', {place = place, rows = rows}) end,
+    rows = function(place, rows) return call('ui.rows', {place = place, rows = rows}) end,
     document = function(document) return call('ui.document', {document = document}) end,
     window = function(title, draw, options)
         options = options or {}

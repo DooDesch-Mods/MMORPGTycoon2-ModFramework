@@ -1,0 +1,35 @@
+{
+  "contract": "mt2-native-step-membership",
+  "version": 1,
+  "stability": "experimental",
+  "availability": "Optional export; query the exact version and size. An absent export means the world has to be loaded again.",
+  "base_step_draft": 10,
+  "documentation": "experimental/step-membership.html",
+  "header": "adapters/mt2/sdk/native_step_membership_draft.h",
+  "header_sha256": "411f57cd119881c990b045efa59a61807196d0755aa84da831999ddf27bba49d",
+  "export": "MT2FW_MT2_QueryStepMembershipDraft",
+  "service_type": "MT2FW_MT2_StepMembershipDraftV1",
+  "owner": "Exact active doodesch.multiplayer native owner with a bound Step lease and Recovery observer",
+  "thread": "Bound game thread, inside the held Step service",
+  "layouts_windows_x64": {
+    "service_bytes": 24,
+    "request_bytes": 112
+  },
+  "functions": {
+    "retain_members": "Continue the session after the last completed tick with a smaller member list"
+  },
+  "results": {
+    "OK": "The new list applies from the next tick",
+    "BUSY": "Nothing changed, still HELD; an ordered snapshot or native Save is not finished",
+    "INVALID": "Nothing changed, still HELD; the request was rejected",
+    "FAILED": "The Step lease is FAILED"
+  },
+  "rules": [
+    "Every remaining process calls retain_members for itself at the same completed tick",
+    "The consumer compares ticks and world digests; Framework does not",
+    "The new list is a proper subset of the current list and holds the Host and the local slot",
+    "observe reports the old cohort until the change and exactly the remaining processes afterwards; an interrupted watch rejects the change",
+    "proof and local_proof have to return the new list during the call and the old list again after BUSY or INVALID",
+    "Characters, ownership and open commands of the member that left stay with the consumer"
+  ]
+}

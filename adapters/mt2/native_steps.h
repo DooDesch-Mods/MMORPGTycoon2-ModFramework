@@ -75,6 +75,10 @@ public:
     void recovery_boundary(std::function<bool()> observer){recovery_boundary_=std::move(observer);}
     void validate_recovery_boundary(bool service=false)const;
     void recovery_service(const std::function<void()>&);
+    // Member list change from the held Step service.
+    void validate_member_service()const;
+    void retain_members(uint8_t mask){spec_.frozen_peer_mask=mask;}
+    void validate_members(){current(true);}
     MT2FW_MT2_Result read_local(uint64_t lease,MT2FW_MT2_StepReceipt* out){return read(lease,out);}
 private:
     std::function<bool()> recovery_boundary_;

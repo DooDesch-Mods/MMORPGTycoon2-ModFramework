@@ -39,5 +39,5 @@ If your plugin needs a fix from a certain Framework version, read the version re
 These pages describe how the Framework and the [Multiplayer mod](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer) work together. You do not need them for your own mod.
 
 - [Native routes](native-routes.md) and [ownership](native-ownership.md)
-- [Steps](steps.md) and [step recovery](step-recovery.md)
+- [Steps](steps.md), [step recovery](step-recovery.md) and [step membership](step-membership.md)
 - [Trace](trace.md)

@@ -123,6 +123,11 @@ Mods load one after the other, and each one sees the changes of those before it.
 | Prices, limits or anything else that affects the game | `shared`. Every player needs the same mod, version and settings. |
 | Only pictures, materials, windows or texts | `local`. Only you see it. |
 
+`mt2.data.changes().shared_sha256` is one value for everything that affects the
+game: changed game values and scenery from `mt2.content.register`. It is the same
+for two players when their games match. The name and the material of a scenery
+object do not count.
+
 ## Try it safely
 
 Changed values affect every world you open with the mod. Test with a copy of your save.

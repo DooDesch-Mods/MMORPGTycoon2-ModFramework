@@ -23,6 +23,12 @@ def main():
         raise RuntimeError('Recovery SDK header differs from its exact versioned machine contract')
     recovery_service=recovery_header.split('typedef struct MT2FW_MT2_StepRecoveryDraftV1 {',1)[1].split('} MT2FW_MT2_StepRecoveryDraftV1;',1)[0]
     if set(re.findall(r'\*(\w+)\)\(',recovery_service))!=set(recovery_contract['functions']):raise RuntimeError('Recovery service methods differ from the machine contract')
+    member_contract=packages.read_json(ROOT/'api/experimental/step-membership.json')
+    member_path=ROOT/member_contract['header'];member_header=member_path.read_text(encoding='utf-8')
+    if '#define MT2FW_MT2_STEP_MEMBERSHIP_DRAFT_VERSION '+str(member_contract['version'])+'u' not in member_header or hashlib.sha256(member_path.read_bytes()).hexdigest()!=member_contract['header_sha256']:
+        raise RuntimeError('Membership SDK header differs from its exact versioned machine contract')
+    member_service=member_header.split('typedef struct MT2FW_MT2_StepMembershipDraftV1 {',1)[1].split('} MT2FW_MT2_StepMembershipDraftV1;',1)[0]
+    if set(re.findall(r'\*(\w+)\)\(',member_service))!=set(member_contract['functions']):raise RuntimeError('Membership service methods differ from the machine contract')
     trace_contract=packages.read_json(ROOT/'api/experimental/trace.json')
     trace_path=ROOT/trace_contract['header'];trace_header=trace_path.read_text(encoding='utf-8')
     if '#define MT2FW_MT2_TRACE_DRAFT_VERSION '+str(trace_contract['version'])+'u' not in trace_header or hashlib.sha256(trace_path.read_bytes()).hexdigest()!=trace_contract['header_sha256']:
@@ -63,6 +69,7 @@ def main():
         value=packages.read_json(output)
         required_examples={
             'native-app':{'ui.app','ui.native'},
+            'window-rows':{'ui.rows','ui.input'},
             'document-app':{'ui.app','ui.document'},
             'world-dashboard':{'ui.app','ui.native','objects.building','world.region','world.simulation','world.software'},
             'terrain-reader':{'gameplay.query','camera.get','world.status'},

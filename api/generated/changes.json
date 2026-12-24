@@ -1,5 +1,5 @@
 {
-  "api_version": "1.4.0",
+  "api_version": "1.5.0",
   "added": [
     "mt2.actors.add_phase_ability",
     "mt2.actors.boss_phases",
@@ -246,6 +246,8 @@
     "mt2.timer.after",
     "mt2.timer.cancel",
     "mt2.timer.every",
+    "mt2.ui.add_rows",
+    "mt2.ui.alert",
     "mt2.ui.app",
     "mt2.ui.choice",
     "mt2.ui.color",
@@ -256,6 +258,7 @@
     "mt2.ui.notify",
     "mt2.ui.overlay",
     "mt2.ui.progress",
+    "mt2.ui.rows",
     "mt2.ui.same_line",
     "mt2.ui.separator",
     "mt2.ui.table",

@@ -295,6 +295,12 @@ void NativeStepKernel::validate_recovery_boundary(bool service)const{
         (service?(servicing_&&recovery_service_&&receipt_.callbacks_inflight==1):(!servicing_&&receipt_.callbacks_inflight==0)),
         "Recovery boundary has an active invocation, unknown result, wrong thread or incomplete local tick");
 }
+void NativeStepKernel::validate_member_service()const{
+    require(bound_&&!retiring_&&!exiting_&&thread_()==bound_thread_&&!invocation_&&
+        receipt_.phase==MT2FW_MT2_STEP_HELD&&receipt_.workers_held==1&&receipt_.callbacks_inflight==1&&
+        next_tick_==receipt_.completed_tick+1&&entered_&&!servicing_,
+        "Member list can change only inside the held Step service");
+}
 void NativeStepKernel::recovery_service(const std::function<void()>& call){
     validate_recovery_boundary();servicing_=recovery_service_=true;++receipt_.callbacks_inflight;
     try{call();}catch(...){--receipt_.callbacks_inflight;servicing_=recovery_service_=false;throw;}

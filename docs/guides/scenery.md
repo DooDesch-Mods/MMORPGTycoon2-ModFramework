@@ -44,3 +44,14 @@ A world that uses your model needs the package to load. If it is missing, the Fr
 ![An imported building after restarting the game](../public/media/restored.png)
 
 The files in the package are described under [mod.json](../reference/manifests.md#content-json).
+
+## Co-op needs the same objects
+
+The objects of a scenery mod stay in the catalog of the game for the whole
+session, also when the mod itself does not run in co-op. Players can only join
+each other when they have the same objects. This also applies to a mod with
+`"multiplayer": "singleplayer"`. Everyone else has to install the mod, or you
+disable it and restart the game.
+
+The name and the material of an object can differ. The check needs Framework 0.8.0
+or later and a Multiplayer version that compares game data.

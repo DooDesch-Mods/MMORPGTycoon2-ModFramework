@@ -1,0 +1,12 @@
+{
+  "id": "example.window_rows",
+  "name": "Window Rows",
+  "version": "1.0.0",
+  "api_version": "1.5.0",
+  "type": "lua",
+  "entry": "main.lua",
+  "capabilities": [
+    "ui"
+  ],
+  "multiplayer": "local"
+}

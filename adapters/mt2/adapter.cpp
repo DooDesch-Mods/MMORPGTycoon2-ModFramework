@@ -216,6 +216,7 @@ Json request(const std::string& op,const Json& args) {
 Json diagnostic(const std::string& op,const Json& args) {
     std::string error;
     if(op=="engine_status") {native::WorldStatus s;require(native::read_world_status(s,error),error);return {{"active_mode",s.active_mode_index},{"requested_mode",s.requested_mode_index},{"world_present",s.world_present},{"world_ready",native::in_game()},{"crash_report_active",s.crash_report_active},{"title_transition_pending",s.title_transition_pending},{"saves_in_progress",s.saves_in_progress}};}
+    if(op=="select_info"&&args.contains("kind")){require(native::diagnostic_select_object(checked_handle(args.at("handle")),args.at("kind"),error),error);return {{"confirmed",true}};}
     if(op=="select_info"){require(native::diagnostic_select_prop(checked_handle(args.at("handle")),error),error);return {{"confirmed",true}};}
     if(op=="placement_probe"){native::PropState row;require(native::probe_building_placement(args.value("type","Scenery"),args.at("variant"),args.at("x"),args.at("z"),row,error),error);return {{"x",row.x},{"y",row.y},{"z",row.z},{"clear",true}};}
     if(op=="native_move_once"||op=="native_remove_once"){

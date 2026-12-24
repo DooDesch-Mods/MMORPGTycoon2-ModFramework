@@ -2,6 +2,7 @@
 #include "mt2fw/core.h"
 #include "data_document.h"
 #include "data_files.h"
+#include "window_rows.h"
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -96,6 +97,7 @@ struct Host {
     std::vector<fs::path> mounted;
     std::map<std::string, Json> actions;
     std::vector<std::string> notices;
+    Json row_state = Json::object();
     std::unique_ptr<Runtime> runtime;
     explicit Host(const std::string& name) : root(fs::current_path() / "evidence" / ("modding-api-" + name + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))) {}
     void mod(const std::string& id, const std::string& script, std::vector<std::string> capabilities = {}, Json more = Json::object()) {
@@ -109,6 +111,8 @@ struct Host {
         runtime = std::make_unique<Runtime>(root, [this](const std::string& op, const Json& args) -> Json {
             if (op == "actions.place") { actions["one"] = {{"id", "one"}, {"status", "accepted"}}; return actions["one"]; }
             if (op == "actions.status") return actions.at(args.at("id"));
+            if (op == "content.register") return {{"registered", args.at("definitions").size()}};
+            if (op == "ui.rows") { row_state = args; return {{"available", args.at("available")}, {"visible", true}, {"clicked", {"open"}}, {"checked", Json::object()}, {"uid", "7"}}; }
             if (op == "ui.notify") { notices.push_back(args.at("text")); return true; }
             if (op == "world.status") return {{"loaded", true}, {"name", "Fixture"}, {"epoch", 1}};
             throw std::runtime_error("Unexpected fixture operation: " + op);
@@ -174,6 +178,34 @@ void data_mods() {
     visual.start();
     visual.active("a.look");
     expect(visual.runtime->data->count() == 1 && visual.runtime->shared_manifest().empty(), "A picture blocks multiplayer");
+}
+
+void shared_content() {
+    Host host("content");
+    host.mod("a.props", "mt2.content.register({{id='a.props:rock', name='Rock', variant='a_rock', model='assets/rock.vmb', material='assets/rock.mat'}})", {"content"});
+    write(host.root / "mods/a.props/assets/rock.vmb", "model one");
+    write(host.root / "mods/a.props/assets/rock.mat", "grey");
+    auto& runtime = host.start();
+    host.active("a.props");
+    const auto shared = runtime.data->shared_digest();
+    expect(!shared.empty() && runtime.data->report().at("shared_sha256") == shared && runtime.shared_manifest().back().at("sha256") == shared, "Added scenery is missing in the shared digest");
+
+    const auto a = host.root / "mods/a.props", b = host.root / "other";
+    write(b / "assets/rock.vmb", "model one");
+    write(b / "assets/tree.vmb", "model two");
+    const Json rock = Json::array({{{"id", "a.props:rock"}, {"name", "Stein"}, {"variant", "a_rock"}, {"model", "assets/rock.vmb"}, {"material", "assets/blue.mat"}}});
+    const Json tree = Json::array({{{"id", "b.props:tree"}, {"variant", "b_tree"}, {"model", "assets/tree.vmb"}, {"material", "assets/tree.mat"}}});
+    data::Files first, second;
+    first.content(rock, b);
+    expect(first.shared_digest() == shared, "Name, material or folder of scenery blocks multiplayer");
+    first.content(tree, b);
+    second.content(tree, b);
+    second.content(rock, a);
+    expect(first.shared_digest() == second.shared_digest() && first.shared_digest() != shared, "The order of mods changes the shared digest");
+    write(b / "assets/rock.vmb", "model changed");
+    data::Files changed;
+    changed.content(rock, b);
+    expect(changed.shared_digest() != shared, "Another model has the same shared digest");
 }
 
 void update(Runtime& runtime, int times = 1) {
@@ -289,14 +321,62 @@ assert(not pcall(mt2.input.bind, 'x', 'F10', function() end) and not pcall(mt2.i
     expect(runtime.reload("a.library") && runtime.console("/sum 1 1") == "2", "Reload lost the command");
     expect(runtime.status().at("mods").size() == 4, "The console is listed as a mod");
 }
+// The tabs of the two windows that take rows, reduced to what the rows depend on.
+std::string window_file(const std::string& root, const std::string& tab) {
+    return root + "\n{\n\tdims 400 490;\n\tcontent\n\t{\n\t\tmmoMultiTabView\n\t\t{\n\t\t\tpages\n\t\t\t{\n\t\t\t\tmmoView { id \"{other}\"; dims 400 460; content { } }\n"
+        "\t\t\t\tmmoView\n\t\t\t\t{\n\t\t\t\t\tid \"" + tab + "\";\n\t\t\t\t\tdims 400 460;\n\t\t\t\t\tcontent\n\t\t\t\t\t{\n\t\t\t\t\t\tmmoTextPane { id own; }\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n";
+}
+void window_rows() {
+    Host host("window-rows");
+    host.game["info_npc.win"] = window_file("mmoNPCInfoWindow", "{npcinfo_tab_quests}");
+    host.game["info_zone.win"] = "mmoZoneInfoWindow { dims 1 2; }";
+    host.mod("a.quests", R"lua(
+local rows = {{id="state", type="text"}, {id="open", type="button", text="Open"}}
+assert(mt2.ui.add_rows("npc.quests", rows))
+assert(not pcall(mt2.ui.add_rows, "npc.quests", rows))
+local ok, cause = pcall(mt2.ui.add_rows, "nowhere", rows) assert(not ok and cause:find("Known places: npc.quests"))
+assert(not pcall(mt2.ui.add_rows, "zone.general", {{id="a b", type="text"}}))
+assert(not pcall(mt2.ui.add_rows, "zone.general", {{id="a", type="checkbox", text='say "hi"'}}))
+mt2.events.on("render", function()
+    local result = mt2.ui.rows("npc.quests", {state={text="1 quest waits"}})
+    assert(result.visible and result.uid == "7" and result.clicked[1] == "open")
+    assert(not pcall(mt2.ui.rows, "npc.quests", {other={}}))
+    assert(not pcall(mt2.ui.add_rows, "npc.quests", rows))
+    mt2.storage.set("drawn", true)
+end))lua", {"ui"});
+    host.mod("b.more", "assert(mt2.ui.add_rows('npc.quests', {{id='hunt', type='checkbox', text='Hunting ground'}, {id='x', type='text'}, {id='y', type='text'}}))", {"ui"}, {{"multiplayer", "local"}});
+    host.mod("c.late", "assert(mt2.ui.add_rows('npc.quests', {{id='x', type='text'}}) == false)\nassert(mt2.ui.add_rows('zone.general', {{id='x', type='text'}}))", {"ui"});
+    host.mod("d.none", "local ok, cause = pcall(mt2.ui.add_rows, 'npc.quests', {{id='x', type='text'}}) assert(not ok and cause:find('Missing capability: ui'))");
+    host.mod("e.broken", "mt2.ui.add_rows('zone.general', {{id='x', type='text'}})\nerror('stop here')", {"ui"});
+    auto& runtime = host.start();
+    for (const char* id : {"a.quests", "b.more", "c.late", "d.none"}) host.active(id);
+    data::Document document(read(host.root / "cache/data/info_npc.win"));
+    const std::string page = "mmoNPCInfoWindow/content/mmoMultiTabView/pages/mmoView";
+    expect(document.get("mmoNPCInfoWindow/dims") == Json({"400 650"}) && document.get(page + "/dims") == Json({"400 460", "400 620"}), "The window did not grow by its rows");
+    expect(document.get(page + "[2]/content/*/id") == Json({"own", "mt2fw_row_0", "mt2fw_row_1", "mt2fw_row_1_label", "mt2fw_row_2", "mt2fw_row_3", "mt2fw_row_4"}), "Rows differ");
+    expect(document.get("**/mmoButtonPane/command") == Json({"MessageTo Mode MT2FWRow mt2fw_row_1"}) && document.get("**/mmoCheckbox/label") == Json({"Hunting ground"}), "Row controls differ");
+    expect(!fs::exists(host.root / "cache/data/info_zone.win") && host.logged("Mod rows are missing in zone.general"), "An unknown layout changed the window");
+    expect(runtime.window_rows->rows("zone.general").size() == 1, "A failed mod left its rows");
+    expect(runtime.shared_manifest().dump().find("mt2fw.data") == std::string::npos, "Window rows block multiplayer");
+    const auto draw = [&] { runtime.rendering = true; runtime.emit("render", {{"dt", 0.01}}); runtime.rendering = false; };
+    draw(); host.active("a.quests");
+    expect(host.plugin("a.quests").profile_data.value("drawn", false), "Rows were not drawn");
+    expect(host.row_state.at("available") == true && host.row_state.at("rows")[0].at("text") == "1 quest waits" && host.row_state.at("rows")[1].at("text") == "Open" &&
+        host.row_state.at("rows")[1].at("visible") == true && host.row_state.at("window") == "info_npc", "Row state differs");
+    expect(runtime.reload("a.quests"), "A mod with rows cannot reload"); draw(); host.active("a.quests");
+    write(host.root / "mods/a.quests/main.lua", "mt2.ui.add_rows('npc.quests', {{id='new', type='text'}})");
+    expect(!runtime.reload("a.quests") && host.logged("Restart the game to change the rows"), "Changed rows were accepted without a restart");
+}
 }
 
 int main() {
     try {
         documents();
         data_mods();
+        shared_content();
         tasks();
         services();
+        window_rows();
         std::cout << checks << " modding API conditions passed\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << "error: " << error.what() << '\n'; return 1; }

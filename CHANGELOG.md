@@ -2,6 +2,23 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.8.0
+
+Runtime 0.8.0 is for game build 26719430. It adds Lua API 1.5.0. Native ABI 1 is unchanged. Existing mods keep working.
+
+### Added
+
+- Lua mods can add their own rows to windows of the game with `mt2.ui.add_rows`: text, buttons and checkboxes. The first places are the quest tab of a character (`npc.quests`) and the general tab of a zone (`zone.general`). `mt2.ui.rows` changes the rows and tells which button was clicked and for which object. The window grows with its rows.
+- `mt2.ui.alert` adds a notice to the alert list of the game, with your own title.
+- New example `window-rows`: notes for quest givers, opened from the quest tab.
+- Native C++ mods can hook two more functions: the visibility decision of every character (`character.visibility.3a2170`) and the submission of a display list to the graphics card (`render.submit.9c8c10`). Only one mod can own each hook.
+- For the Multiplayer mod: a running co-op session can continue without a player who left, without loading the world again. This works once a Multiplayer version uses it.
+
+### Changed
+
+- `shared_sha256` from `mt2.data.changes` now also covers scenery added with `mt2.content.register`. The name and the material of an object do not count.
+- Because of that, a scenery mod keeps you from joining players who do not have it, starting with the next Multiplayer version. This also applies to mods with `"multiplayer": "singleplayer"`, because their objects stay in the catalog of the game. Install the mod on every PC, or disable it and restart the game.
+
 ## 0.7.4
 
 Runtime 0.7.4 is for game build 26719430. Lua API 1.4.0 and native ABI 1 are unchanged. Existing mods keep working. Update before you save a world without one of its mods.

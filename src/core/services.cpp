@@ -168,6 +168,16 @@ bool Runtime::service(Plugin& p, const std::string& op, const Json& args, Json& 
         p.hotkeys[name] = binding;
         result = true;
     }
+    else if (op == "ui.add_rows") {
+        if (!p.manifest.capabilities.contains("ui")) throw std::runtime_error("Missing capability: ui");
+        if (!p.staging) throw std::runtime_error("The game reads its windows once at startup. Add rows at the top of your script or in a start callback");
+        auto rows = window_rows->declare(p.manifest.id, args);
+        for (const auto& row : p.data_changes->rows) if (!rows.empty() && row.place == rows.front().place)
+            throw std::runtime_error("Add all rows of one place in one call: " + row.place);
+        if (rows.empty()) log(p.manifest.id, "warn", "No room left for more rows in " + args.at("place").get<std::string>());
+        result = !rows.empty();
+        p.data_changes->rows.insert(p.data_changes->rows.end(), rows.begin(), rows.end());
+    }
     else if (op == "data.changes") result = data->report();
     else if (op.starts_with("data.")) {
         if (!p.manifest.capabilities.contains("data")) throw std::runtime_error("Missing capability: data");

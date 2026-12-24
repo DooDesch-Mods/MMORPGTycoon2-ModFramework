@@ -139,7 +139,7 @@ Manifest Manifest::parse(const Json& value) {
 }
 Plugin::Plugin(Runtime* owner):runtime(owner),data_changes(std::make_unique<data::Changes>()) { static std::atomic<uint64_t> next_instance{1};instance=next_instance.fetch_add(1); host={sizeof(MT2FW_Host),MT2FW_ABI_VERSION,this,native_request,native_subscribe,native_unsubscribe}; }
 Plugin::~Plugin(){if(native_loaded&&native_shutdown&&!native_retirement_failed&&!native_retained&&!native_pins)native_shutdown();}
-Runtime::Runtime(fs::path root,Adapter adapter):patches([this](const std::string& owner,const std::string& cause){queue_patch_error(owner,cause);}),data(std::make_unique<data::Files>()),root_(fs::absolute(root)),adapter_(std::move(adapter)) {
+Runtime::Runtime(fs::path root,Adapter adapter):patches([this](const std::string& owner,const std::string& cause){queue_patch_error(owner,cause);}),data(std::make_unique<data::Files>()),window_rows(std::make_unique<WindowRows>()),root_(fs::absolute(root)),adapter_(std::move(adapter)) {
     fs::create_directories(root_/"mods");
     if (fs::exists(root_/"settings.json")) settings_=read_json(root_/"settings.json");
     if (!settings_.is_object()) throw std::runtime_error("settings.json must contain an object");
@@ -239,11 +239,26 @@ void Runtime::load() {
             for(auto& [id,entries]:found)if(!complete.contains(id)) { auto p=std::make_unique<Plugin>(this); p->manifest=entries.front().first;p->directory=entries.front().second;p->error="Dependency cycle or dependency blocked by cycle";log(id,"error",p->error);plugins_.push_back(std::move(p));complete.insert(id); }
         }
     }
+    apply_window_rows();
     try{data->finish(root_/"cache"/"data");if(data->count())log("framework","info","Changed game data files: "+std::to_string(data->count()));}
     catch(const std::exception& error){log("framework","error",std::string("Changed game data was not applied: ")+error.what());}
 }
+void Runtime::apply_window_rows() {
+    std::set<std::string> written;
+    for(const auto& place:WindowRows::places()) {
+        const auto rows=window_rows->rows(place.id);
+        if(rows.empty())continue;
+        std::vector<std::string> mods;for(const auto& row:rows)if(mods.empty()||mods.back()!=row.mod)mods.push_back(row.mod);
+        try{
+            data->edit(place.file,mods,[&](data::Document& document){window_rows->write(place,document);});
+            written.insert(place.id);log("framework","info","Mod rows added to "+std::string(place.id)+": "+std::to_string(rows.size()));
+        }catch(const std::exception& error){log("framework","error","Mod rows are missing in "+std::string(place.id)+", the window stays as it is: "+error.what());}
+    }
+    window_rows->finish(written);
+}
 void Runtime::apply_data(Plugin& plugin) {
     auto changes=std::move(*plugin.data_changes);*plugin.data_changes={};
+    window_rows->add(changes.rows);
     if(changes.files.empty())return;
     std::string names;for(auto& [path,file]:changes.files)if(names.size()<2048)names+=(names.empty()?"":", ")+path;
     log(plugin.manifest.id,"info","Changes "+std::to_string(changes.files.size())+" game data files: "+names);
@@ -420,7 +435,7 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         if(!p.active||!p.native_loaded||p.manifest.type!="native"||p.staging)throw std::runtime_error("World markers require an active native plugin callback");
         if(!p.manifest.capabilities.contains("world.read"))throw std::runtime_error("Missing capability: world.read");
     }
-    else if(op=="ui.notify")cap="ui";
+    else if(op=="ui.notify"||op=="ui.alert")cap="ui";
     else if(op.starts_with("ui.")) {cap="ui";if(!rendering)throw std::runtime_error("UI calls belong in ui.window/render callbacks");}
     else if(op.starts_with("world.")||op=="gameplay.query"||op=="gameplay.operations")cap="world.read";
     else if(op=="gameplay.action")cap="objects.write";
@@ -463,7 +478,8 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         try{auto result=adapter_(op,forwarded);patches.end(run,{{"original_returned",true},{"outcome","confirmed"},{"result",result}});return result;}
         catch(...){patches.end(run,{{"original_returned",false},{"outcome","unknown"}});throw;}
     }
-    auto result=adapter_(op,forwarded);if(op=="content.register")p.content_registered=true;return result;
+    if(op=="ui.rows"){forwarded=window_rows->resolve(p.manifest.id,args);forwarded["mod_id"]=p.manifest.id;}
+    auto result=adapter_(op,forwarded);if(op=="content.register"){p.content_registered=true;data->content(args.at("definitions"),p.directory);}return result;
 }
 void Runtime::world_ready(const std::string& identity) {
     if(world_==identity)return;if(!world_.empty())world_leave();world_=identity;++epoch;patch_epoch_.store(epoch,std::memory_order_release);
@@ -541,7 +557,7 @@ void Runtime::check_save(const std::string& identity) {
 }
 Json Runtime::shared_manifest() const {Json result=Json::array();for(auto& p:plugins_)if(p->active&&p->manifest.multiplayer=="shared"){auto item=p->fingerprint;item["settings"]=p->config;result.push_back(item);}
     // Players with different game data simulate different worlds, whichever mod changed it.
-    if(!data->shared_digest().empty())result.push_back({{"id","mt2fw.data"},{"version",MT2FW_VERSION},{"sha256",data->shared_digest()},{"settings",Json::object()}});
+    if(const auto shared=data->shared_digest();!shared.empty())result.push_back({{"id","mt2fw.data"},{"version",MT2FW_VERSION},{"sha256",shared},{"settings",Json::object()}});
     return result;}
 std::vector<std::string> Runtime::multiplayer_conflicts(const Json& peer) const {
     std::vector<std::string> errors;auto local=shared_manifest();

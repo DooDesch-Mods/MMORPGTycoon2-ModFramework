@@ -589,6 +589,8 @@ Json ui_request(const std::string& op,const Json& args) {
     if(op=="ui.app")return mt2::desktop::app(args);
     if(op=="ui.new_world")return mt2::desktop::new_world(args);
     if(op=="ui.native")return mt2::desktop::native_window(args);
+    if(op=="ui.alert")return mt2::desktop::alert(args);
+    if(op=="ui.rows")return mt2::desktop::window_rows(args);
     if(op=="ui.notify")return mt2::widgets::notify(args);
     if(!ui_ready||!ImGui::GetCurrentContext())throw std::runtime_error("UI context unavailable");
     if(op=="ui.document"||op=="ui.image.load")return mt2fw::document_ui::request(op,args,root);
@@ -1091,6 +1093,11 @@ extern "C" __declspec(dllexport) MT2FW_MT2_Result MT2FW_CALL MT2FW_MT2_QueryStep
         return result;}
     catch(const std::exception& error){report(std::string("Native step discovery failed: ")+error.what());return MT2FW_MT2_FAILED;}
     catch(...){report("Native step discovery failed: unknown native exception");return MT2FW_MT2_FAILED;}
+}
+extern "C" __declspec(dllexport) MT2FW_MT2_Result MT2FW_CALL MT2FW_MT2_QueryStepMembershipDraft(const MT2FW_Host* owner,uint32_t version,MT2FW_MT2_StepMembershipDraftV1* output,uint32_t capacity){
+    try{std::lock_guard lock(gate);if(!running||!native_steps)return MT2FW_MT2_UNAVAILABLE;return native_steps->query_membership(owner,version,output,capacity);}
+    catch(const std::exception& error){report(std::string("Native membership discovery failed: ")+error.what());return MT2FW_MT2_FAILED;}
+    catch(...){report("Native membership discovery failed: unknown native exception");return MT2FW_MT2_FAILED;}
 }
 extern "C" __declspec(dllexport) MT2FW_MT2_Result MT2FW_CALL MT2FW_MT2_QueryStepRecoveryDraft(const MT2FW_Host* owner,uint32_t version,MT2FW_MT2_StepRecoveryDraftV1* output,uint32_t capacity){
     try{std::lock_guard lock(gate);if(!running||!native_steps)return MT2FW_MT2_UNAVAILABLE;return native_steps->query_recovery(owner,version,output,capacity);}

@@ -9,6 +9,7 @@ void check(bool value,const char* cause){++checks;if(!value)throw std::runtime_e
 struct Fixture {
     Runtime runtime;
     uint64_t thread=7,native_epoch=1;
+    decltype(MT2FW_MT2_SessionReply::role) role=MT2FW_MT2_SESSION_CLIENT;
     bool world=true,lab=false,bootstrap=true,stale=false,retire_inside=false;
     int originals=0,pin_reads=0,proof_reads=0,resets=0;bool exit_proven=false;
     size_t expected_proof_pins=0;
@@ -30,7 +31,7 @@ struct Fixture {
         const_cast<std::vector<std::unique_ptr<Plugin>>&>(runtime.plugins()).push_back(std::move(value));
         check(patches.query(&plugin->host,1,&patch_api,sizeof(patch_api))==MT2FW_MT2_OK,"provider query failed");
         MT2FW_MT2_PatchReceipt r{sizeof(r)};
-        auto provider=[](void* user,const MT2FW_MT2_SessionQuery* q,MT2FW_MT2_SessionReply* out){auto& f=*static_cast<Fixture*>(user);out->role=MT2FW_MT2_SESSION_CLIENT;out->epoch=q->epoch+(f.stale?1:0);return MT2FW_MT2_OK;};
+        auto provider=[](void* user,const MT2FW_MT2_SessionQuery* q,MT2FW_MT2_SessionReply* out){auto& f=*static_cast<Fixture*>(user);out->role=f.role;out->epoch=q->epoch+(f.stale?1:0);return MT2FW_MT2_OK;};
         check(patch_api.bind_session_provider(patch_api.context,provider,this,&provider_token,&r)==MT2FW_MT2_OK,"provider bind failed");
         spec.size=sizeof(spec);spec.dt_bits=MT2FW_MT2_STEP_FIXED_DT_BITS;spec.session=11;spec.session_provider_token=provider_token;
         spec.save_request=[](void*,const MT2FW_MT2_SaveRequest*,char*,uint32_t){return MT2FW_MT2_UNAVAILABLE;};

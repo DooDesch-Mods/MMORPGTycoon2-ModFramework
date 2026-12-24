@@ -1,5 +1,6 @@
 #include "desktop_ui.h"
 #include "native_extensions.h"
+#include "window_rows.h"
 #include "crypto.h"
 #include "native_input.h"
 #include "native_app_state.h"
@@ -63,6 +64,9 @@ struct NativeWindow {
     bool requested = false, suspended = false;
 };
 std::map<std::string, NativeWindow> native_windows;
+// Rows of mods in windows of the game, by the name of their control.
+struct RowControl { void* pane = nullptr; std::string text, mod; bool clicked = false, checked = false; };
+std::map<std::string, RowControl> row_controls;
 native_input::SubmitKeys submit_keys;
 std::map<std::string, std::string> native_images;
 uint64_t native_instances = 0;
@@ -154,6 +158,10 @@ DWORD text_label(void* pane, const char* value) {
 }
 DWORD toggle_row(void* pane, bool selected) {
     __try { reinterpret_cast<void(*)(void*, bool)>(image + 0x677f00)(pane, selected); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); } return 0;
+}
+DWORD set_checkbox(void* pane, bool checked) {
+    __try { reinterpret_cast<void(*)(void*, bool)>(image + 0x6a8a80)(pane, checked); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); } return 0;
 }
 void* pane(const std::string& id) {
@@ -604,12 +612,123 @@ void configure(Runtime& owner, const fs::path& root, Details open_details, std::
     verify_terminal_body = std::move(verify_body);
     image = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
 }
+// Two kinds of alert carry a free message in the game. The kind sets the icon, the colour and the sound.
+constexpr int32_t alert_info = 0, alert_warning = 9;
+using AlertTitle = void*(*)(void*, void*);
+AlertTitle original_alert_title = nullptr;
+// The game has a fixed title for each kind. The name of an alert is empty for these two kinds in the
+// game itself, so it holds the title of a mod and is saved with the world.
+void* alert_title(void* output, void* alert) {
+    int32_t kind = -1; const char* name = nullptr; size_t size = 0;
+    if (read(alert, 0x18, kind) && (kind == alert_info || kind == alert_warning) && read(alert, 0x88, name) && read(alert, 0x90, size) && size) {
+        reinterpret_cast<void(*)(void*, const char*)>(image + 0xa21c10)(output, name);
+        return output;
+    }
+    return original_alert_title(output, alert);
+}
+DWORD create_alert(int32_t kind, const char* message, void** output) {
+    Literal input{}; bool constructed = false; DWORD error = 0;
+    __try {
+        reinterpret_cast<void(*)(void*, const char*)>(image + 0xa21c10)(&input, message); constructed = true;
+        *output = reinterpret_cast<void*(*)(int32_t, const void*)>(image + 0x235e80)(kind, &input);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { error = GetExceptionCode(); }
+    if (constructed) { __try { reinterpret_cast<void(*)(void*)>(image + 0x11c8b80)(&input); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { if (!error) error = GetExceptionCode(); } }
+    return error;
+}
+DWORD show_alert(void* alert) {
+    __try { reinterpret_cast<void(*)(void*)>(image + 0x237780)(alert); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); } return 0;
+}
+// The alert manager of the game owns the alert from here on and deletes it when the player dismisses it.
+Json alert(const Json& args) {
+    const auto title = args.at("title").get<std::string>(), text = args.at("text").get<std::string>(), style = args.at("style").get<std::string>();
+    require(!title.empty() && title.size() <= 64 && !text.empty() && text.size() <= 1024, "An alert needs a title of 1 to 64 bytes and a text of 1 to 1024 bytes");
+    // The game looks up text in braces in its language files.
+    require((title + text).find_first_of(std::string("{}\0", 3)) == std::string::npos, "Alert texts cannot contain braces");
+    require(style == "info" || style == "warning", "Alert style must be info or warning");
+    void* list = nullptr; void* manager = nullptr;
+    require(mode_index == 3 && mode && read(reinterpret_cast<void*>(image), 0x13eb270, list) && list &&
+        read(reinterpret_cast<void*>(image), 0x13eb390, manager) && manager, "Alerts need a loaded world");
+    require(thread == GetCurrentThreadId(), "Alerts are outside the game thread");
+    void* created = nullptr;
+    check(create_alert(style == "info" ? alert_info : alert_warning, text.c_str(), &created), "Alert creation");
+    require(created != nullptr, "The game created no alert");
+    check(string_call(0x11cb680, static_cast<unsigned char*>(created) + 0x88, title.c_str()), "Alert title");
+    check(show_alert(created), "Alert display");
+    return true;
+}
+// Hides the rows of mods that stopped: their windows belong to the game and stay open.
+void hide_stopped_rows() {
+    for (auto& [name, control] : row_controls) {
+        if (!control.pane) continue;
+        bool active = false;
+        for (const auto& plugin : runtime->plugins()) if (plugin->active && plugin->manifest.id == control.mod) active = true;
+        if (active) continue;
+        control.pane = nullptr; control.clicked = false;
+        for (const auto& place : WindowRows::places()) {
+            void* window = nullptr; check(window_lookup(&window, place.window), "Game window lookup");
+            for (const auto& row : runtime->window_rows->rows(place.id, control.mod)) if (window && row.pane == name) {
+                native_shown(native_pane(window, name), false);
+                if (row.type == "button") native_shown(native_pane(window, name + "_label"), false);
+            }
+        }
+    }
+}
+Json window_rows(const Json& args) {
+    Json result{{"available", args.at("available")}, {"visible", false}, {"clicked", Json::array()}, {"checked", Json::object()}, {"uid", nullptr}};
+    if (!args.at("available").get<bool>() || mode_index != 3 || !mode) return result;
+    require(thread == GetCurrentThreadId(), "Window rows are outside the game thread");
+    void* window = nullptr; check(window_lookup(&window, args.at("window").get<std::string>().c_str()), "Game window lookup");
+    uint8_t open = 0;
+    if (!window) return result;
+    require(read(window, 0x45f, open) && open <= 1, "Game window visibility unreadable");
+    if (!open) return result;
+    // The window shows the first selected object.
+    void* manager = nullptr; void* objects = nullptr; void* object = nullptr; int32_t count = 0; uintptr_t kind = 0; uint64_t uid = 0;
+    require(read(reinterpret_cast<void*>(image), 0x13eb630, manager) && read(manager, 0, kind) && kind == image + 0x1726970 &&
+        read(manager, 0x28, objects) && read(manager, 0x30, count), "Selection of the game differs");
+    if (count < 1 || !read(objects, 0, object) || !read(object, 0, kind) || kind != image + args.at("object").get<uintptr_t>()) return result;
+    require(read(object, 0x18, uid) && uid, "Selected object has no UID");
+    result["visible"] = true; result["uid"] = std::to_string(uid);
+    for (const auto& row : args.at("rows")) {
+        const auto name = row.at("pane").get<std::string>(), value = row.at("text").get<std::string>();
+        const bool button = row.at("type") == "button", shown = row.at("visible");
+        void* target = native_pane(window, name); void* label = button ? native_pane(window, name + "_label") : target;
+        auto& control = row_controls[name];
+        uint8_t current = 0; require(read(target, 0x2b4, current) && current <= 1, "Window row visibility unreadable");
+        // The game builds the window again for another selection. A new control is hidden and has no text.
+        const bool fresh = control.pane != target || (shown && !current);
+        if (control.pane != target) control.clicked = false;
+        control.pane = target; control.mod = args.at("mod_id");
+        native_shown(target, shown); if (button) native_shown(label, shown);
+        if (!shown) { control.clicked = false; continue; }
+        if (row.at("type") == "checkbox") {
+            // The player changes the control, the mod answers with the new state. A state the mod changes itself wins.
+            const auto checked_now = [&] { uint8_t state = 0; require(read(target, 0x346, state) && state <= 1, "Window row checkbox unreadable"); return state != 0; };
+            const bool wanted = row.at("checked");
+            if (fresh) { if (checked_now() != wanted) check(set_checkbox(target, wanted), "Window row checkbox"); control.checked = wanted; }
+            const bool now = checked_now();
+            if (now != control.checked) { control.checked = now; result["clicked"].push_back(row.at("id")); }
+            else if (now != wanted) { check(set_checkbox(target, wanted), "Window row checkbox"); control.checked = wanted; }
+            result["checked"][row.at("id").get<std::string>()] = control.checked;
+            continue;
+        }
+        if (fresh || control.text != value) { check(text_label(label, value.c_str()), "Window row text"); control.text = value; }
+        if (button) check(disable(target, row.at("disabled")), "Window row state");
+        if (control.clicked) { result["clicked"].push_back(row.at("id")); control.clicked = false; }
+    }
+    return result;
+}
 std::vector<Hook> hooks() {
     constexpr unsigned char launch_bytes[]{0x41,0x54,0x55,0x57,0x56,0x53,0x48,0x81,0xec,0xf0,0x00,0x00,0x00};
     constexpr unsigned char destroy_bytes[]{0x56,0x53,0x48,0x83,0xec,0x28};
     require(readable(reinterpret_cast<void*>(image + 0x60fc20), sizeof(launch_bytes)) && !std::memcmp(reinterpret_cast<void*>(image + 0x60fc20), launch_bytes, sizeof(launch_bytes)), "Desktop icon launch entry differs");
     require(readable(reinterpret_cast<void*>(image + 0x60f3a0), sizeof(destroy_bytes)) && !std::memcmp(reinterpret_cast<void*>(image + 0x60f3a0), destroy_bytes, sizeof(destroy_bytes)), "Desktop icon destructor entry differs");
-    return {{reinterpret_cast<void*>(image + 0x60fc20), reinterpret_cast<void*>(&launch), reinterpret_cast<void**>(&original_launch)},
+    constexpr unsigned char title_bytes[]{0x41,0x55,0x41,0x54,0x55,0x57,0x56,0x53,0x48,0x81,0xec,0x88,0x01,0x00,0x00,0x83,0x7a,0x18,0x14};
+    require(readable(reinterpret_cast<void*>(image + 0x236e80), sizeof(title_bytes)) && !std::memcmp(reinterpret_cast<void*>(image + 0x236e80), title_bytes, sizeof(title_bytes)), "Alert title entry differs");
+    return {{reinterpret_cast<void*>(image + 0x236e80), reinterpret_cast<void*>(&alert_title), reinterpret_cast<void**>(&original_alert_title)},
+            {reinterpret_cast<void*>(image + 0x60fc20), reinterpret_cast<void*>(&launch), reinterpret_cast<void**>(&original_launch)},
             {reinterpret_cast<void*>(image + 0x60f3a0), reinterpret_cast<void*>(&destroy), reinterpret_cast<void**>(&original_destroy)},
             {reinterpret_cast<void*>(image + 0x743b50), reinterpret_cast<void*>(&menu_elements), reinterpret_cast<void**>(&original_elements)},
             {reinterpret_cast<void*>(image + 0x7451f0), reinterpret_cast<void*>(&menu_select), reinterpret_cast<void**>(&original_select)}};
@@ -636,6 +755,7 @@ void frame(bool use_german) {
             read(game, 0x28, active_mode) && next_mode && next_mode == active_mode, "Mods active mode owner differs");
         if (mode != next_mode || mode_index != world.active_mode_index) {
             wizard.reset_epoch();
+            row_controls.clear();
             mode = next_mode; mode_index = world.active_mode_index; panel = nullptr; append_attempted = false; panel_open = false; labels.clear(); dirty = true;
         }
         require(read(game, 0x1e8, desktop) && read(desktop, 0, vtable) && vtable == image + 0x16c6670, "Native Desktop owner/class differs");
@@ -656,6 +776,7 @@ void frame(bool use_german) {
                 check(show(app.panel, false), "Hide inactive mod app"); app.requested = false; app.clicked = Json::array();
             }
         }
+        hide_stopped_rows();
         uint8_t shown = 0; require(read(panel, 0x45f, shown), "Mods window visibility unreadable"); panel_open = shown != 0;
         if (toggle_pending) { toggle_pending = false; set_open(!panel_open); }
         if (panel_open && (dirty || std::chrono::steady_clock::now() - refreshed > std::chrono::milliseconds(250))) refresh();
@@ -719,6 +840,15 @@ bool command(void* receiver, const void* input) {
                 }
             }
             require(handled, "Native app command is not registered");
+        } catch (const std::exception& error) { log_error(error.what()); }
+        return true;
+    }
+    if (value.starts_with("MT2FWRow ")) {
+        try {
+            require(receiver == mode && thread == GetCurrentThreadId(), "Window row command owner differs");
+            const auto found = row_controls.find(value.substr(9));
+            require(found != row_controls.end() && found->second.pane, "Window row command has no active mod: " + value);
+            found->second.clicked = true;
         } catch (const std::exception& error) { log_error(error.what()); }
         return true;
     }

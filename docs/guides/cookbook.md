@@ -93,6 +93,19 @@ end)
 
 Capabilities: `ui`, `world.read`.
 
+## Add a row to a window of the game
+
+Show a status line and a button where the player already looks, and open your own window from there:
+
+<<< ../../examples/window-rows/main.lua{lua}
+
+Capability: `ui`. Needs Framework 0.8.0 and `"api_version": "1.5.0"`.
+
+- `npc.quests` is the quest tab of a quest giver, `zone.general` the first tab of a monster zone.
+- A mod can add three rows to a place, all mods together five. The window grows, so nothing of the game moves out of view.
+- `uid` names the selected quest giver or zone.
+- Restart the game after you change the rows themselves. Texts, clicks and all other code reload as usual.
+
 ## Add a command for testing
 
 Open the developer tools in the Mods window and type `/speed 5`:
@@ -112,10 +125,11 @@ Capability: `time.write`.
 | --- | --- |
 | `data` | Changed game values with a setting |
 | `tasks` | Timers, tasks and a new in-game day |
-| `widgets` | Every widget of `ui.window`, an overlay and a shortcut with Ctrl and Shift |
+| `widgets` | Every widget of `ui.window`, an alert, an overlay and a shortcut with Ctrl and Shift |
 | `mods` | Functions and events for other mods, and a console command |
 | `files` | A JSON file in the mod folder |
 | `price-panel` | Buttons that change prices, explained in [Change the world](world-actions.md) |
+| `window-rows` | Own rows in the quest tab of a quest giver |
 | `native-app` | A window in the style of the game |
 | `document-app` | A searchable list with a detail view |
 | `world-dashboard` | Cash, subscribers and the selected building |

@@ -2,7 +2,7 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/modframework](https://support.doodesch.de/modframework).
 
-State of [Framework 0.7.4](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.7.4). Experimental parts can change with a later version. Lua mods change the running world in singleplayer only.
+State of [Framework 0.8.0](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.8.0). Experimental parts can change with a later version. Lua mods change the running world in singleplayer only.
 
 ## Available now: Start creating
 
@@ -26,12 +26,12 @@ Priorities can change. No release dates are promised.
 
 ## Feature coverage
 
-| Feature | 0.7.4 | What is covered |
+| Feature | 0.8.0 | What is covered |
 | --- | --- | --- |
 | Lua mods and reload | ✅ Available | Write mods with a text editor and reload them while the game runs. If the new code has an error, the old version keeps running. [First mod](quickstart.md). |
 | Game values and files | ✅ Available | Change prices, limits, texts, icons, models and windows of the game with a few lines of Lua. Several mods can change the same file. [Change game values](guides/change-game-values.md). |
 | Native C++ plugins | ✅ Available | Write DLL plugins with the SDK. They need a game restart after a change. [C++ plugins](experimental/index.md). |
-| In-game mod apps | ✅ Available | Windows, overlays, messages and an entry in the Mods window or on the game desktop. [Windows and apps](recipes/lua-apps.md). |
+| In-game mod apps | ✅ Available | Windows, overlays, messages, an entry in the Mods window or on the game desktop, own rows in two windows of the game and notices in its alert list. [Windows and apps](recipes/lua-apps.md). |
 | Mods that work together | ✅ Available | Call functions of other mods, send events, add console commands and test Lua code in the game. [Example](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/examples/mods/main.lua). |
 | Static GLB scenery | ✅ Available | Turn a 3D model into scenery that players can place. Worlds that use it need the package. [3D models](guides/scenery.md). |
 | Camera, objects and world actions | ✅ Available | Read and move the camera, change the game speed, find, place, move and remove objects. [API reference](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/index.html). |

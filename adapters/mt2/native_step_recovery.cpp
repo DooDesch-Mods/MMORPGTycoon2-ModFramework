@@ -117,6 +117,18 @@ bool NativeStepRecovery::boundary(){
     }catch(const std::exception& e){fail(e.what());return true;}
     catch(...){fail("Recovery boundary raised an unknown exception");return true;}
 }
+void NativeStepRecovery::validate_members(uint8_t mask,const MT2FW_MT2_RecoveryCohort& members)const{
+    need(bound_&&!observing_&&!servicing_&&!operating_&&receipt_.phase==MT2FW_MT2_RECOVERY_WATCHING,"Member list cannot change after an interruption");
+    need(mask&(1u<<(receipt_.local_slot-1)),"Member list lacks the local process");
+    for(unsigned i=0;i<4;++i){
+        const bool stays=mask&(1u<<i);
+        need(members.physical_ids[i]==(stays?receipt_.original.physical_ids[i]:0)&&
+            members.process_nonces[i]==(stays?receipt_.original.process_nonces[i]:0),"Member list names a process that is not an original member");
+    }
+}
+void NativeStepRecovery::retain_members(uint8_t mask,const MT2FW_MT2_RecoveryCohort& members){
+    spec_.original=receipt_.original=members;receipt_.original_mask=mask;
+}
 MT2FW_MT2_Result NativeStepRecovery::read(uint64_t lease,MT2FW_MT2_RecoveryReceipt* out){
     if(!out||out->size!=sizeof(*out)||!bound_||lease!=receipt_.lease)return MT2FW_MT2_INVALID;
     MT2FW_MT2_StepReceipt step{sizeof(step)};

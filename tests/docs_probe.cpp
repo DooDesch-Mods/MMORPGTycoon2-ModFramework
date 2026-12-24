@@ -50,9 +50,10 @@ int main(int argc,char** argv) {
             if(op=="ui.button")return pressed;
             if(op=="input.down")return false;
             for(const char* echo:{"ui.number","ui.checkbox","ui.input","ui.choice","ui.color"})if(op==echo)return args.at("value");
-            for(const char* passive:{"ui.begin","ui.end","ui.text","ui.heading","ui.separator","ui.same_line","ui.tooltip","ui.progress","ui.table","ui.notify"})if(op==passive)return true;
+            for(const char* passive:{"ui.begin","ui.end","ui.text","ui.heading","ui.separator","ui.same_line","ui.tooltip","ui.progress","ui.table","ui.notify","ui.alert"})if(op==passive)return true;
             if(op=="ui.app")return {{"open_requested",true},{"desktop",{{"requested",false},{"registered",false},{"visible",nullptr},{"visibility_known",false},{"error",""}}}};
             if(op=="ui.native")return {{"ready",true},{"open",args.at("open")},{"visible",true},{"visibility_known",true},{"suspended",false},{"clicked",Json::array()},{"values",Json::object()}};
+            if(op=="ui.rows")return {{"available",true},{"visible",true},{"uid","1"},{"clicked",Json::array({"open"})},{"checked",Json::object()}};
             if(op=="ui.document")return {{"open",true},{"clicked",Json::array()},{"values",Json::object()}};
             throw std::runtime_error("Fixture has no operation: "+op);
         });

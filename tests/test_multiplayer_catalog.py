@@ -115,6 +115,15 @@ class MultiplayerCatalogTests(unittest.TestCase):
             self.assertEqual(inside[0]['body_guard']['rva'], rva)
             self.assertEqual(inside[0]['body_guard']['length'], length)
 
+    def test_performance_entries_are_exclusive_whole_function_targets(self):
+        for name, rva, length in [('character.visibility.3a2170', 0x3a2170, 209),
+                                  ('render.submit.9c8c10', 0x9c8c10, 7128)]:
+            inside = [row for row in self.targets if rva <= row['rva'] < rva + length]
+            self.assertEqual([row['name'] for row in inside], [name])
+            self.assertIs(inside[0]['shared'], False)
+            self.assertEqual(inside[0]['body_guard']['rva'], rva)
+            self.assertEqual(inside[0]['body_guard']['length'], length)
+
     def test_gm_window_command_is_an_exclusive_pinned_entry(self):
         matches = [row for row in self.targets if row['rva'] == 0x6f1a10]
         self.assertEqual(len(matches), 1)

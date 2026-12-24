@@ -339,6 +339,7 @@ std::string terminal_error;
 void recovery_runtime_reset();
 #include "native_step_exit.inc"
 #include "native_step_recovery_runtime.inc"
+#include "native_step_membership.inc"
 void recovery_runtime_reset(){recovery_runtime::reset();}
 template<class T>void resolve(T& out,const char* name){out=reinterpret_cast<T>(SDL_GL_GetProcAddress(name));require(out!=nullptr,std::string("Step presentation entrypoint absent: ")+name);}
 void initialize_pixels(){
@@ -464,7 +465,8 @@ void configure(){
     [](const auto* host,const auto& spec,auto proof,void* user){driver->recovery_local(host,spec,proof,user);},
     {recovery_runtime::local,recovery_runtime::prepare,recovery_runtime::capture,recovery_runtime::pump,recovery_runtime::retire},
     {resync::session::capture,resync::session::collect,resync::session::read,resync::session::stage,resync::session::release,
-     resync::session::bind,resync::session::unbind}}),"Step adapter rejected common native driver");configured=true;
+     resync::session::bind,resync::session::unbind},
+    {membership::pending,membership::retain}}),"Step adapter rejected common native driver");configured=true;
 }
 #include "native_step_rng_diagnostic.inc"
 #include "native_step_checkpoint.inc"
