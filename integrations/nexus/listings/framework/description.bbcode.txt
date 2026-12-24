@@ -7,7 +7,7 @@
 
 [b]MT2 Mod Framework[/b] runs community mods for MMORPG Tycoon 2, such as co-op Multiplayer and Card Vault. If a mod sent you here, download the [b]Runtime[/b] from the [b]Files[/b] tab and follow the steps below.
 
-Runtime 0.8.0 is for game build 26719430. Multiplayer 0.1.0-beta.38 needs Runtime 0.6.7 or later.
+Runtime 0.8.0 is for game build 26719430. Multiplayer 0.1.0-beta.39 needs Runtime 0.6.7 or later.
 
 [size=5][b]Install[/b][/size]
 Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.8.0.
@@ -31,6 +31,9 @@ Open [b]Mods...[/b] in the game's menu to see your installed mods, change their 
 [list]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/28][b]Multiplayer - Early Beta[/b][/url] - Invite a friend into your MMO world and build together.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/26][b]Card Vault[/b][/url] - Browse community character cards in game and share your own.[/*]
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/34][b]Quest Chains[/b][/url] - Make a quest wait for a quest of another quest giver.[/*]
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/33][b]Milestones[/b][/url] - Earn 18 trophies as your MMO grows.[/*]
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/27][b]Profiler[/b][/url] - See which mod slows your game down.[/*]
 [/list]These are separate downloads. Check each mod's requirements before installing.
 
 [size=5][b]Good to know[/b][/size]
