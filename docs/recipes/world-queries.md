@@ -1,109 +1,83 @@
 ---
-title: Read the part of the world you need
+title: Read the world
 ---
 
-# Read the part of the world you need
+# Read the world
 
-These additions require **Framework 0.4.0 or later and Lua API 1.3.0**.
-All examples below belong
-in game-thread callbacks after `world_ready`. Cache their results for your UI.
-The native APIs remain experimental; errors preserve their original cause.
+Reading never changes the game and also works in co-op. Most functions need the capability `world.read`, and `objects.*` needs `objects.read`. Read after `world_ready`, for example in a timer or a shortcut.
 
-## Region and terrain samples
+## What you can read
 
-```lua
-local region = mt2.regions.at(100, 200)
-if region then
-    local first = mt2.terrain.sample(region, 0, 0)
-    local values = mt2.terrain.samples(region, {
-        {column=0, row=0},
-        {column=1, row=0}
-    })
-    mt2.log.info('First raw height: ' .. first.height)
-end
-```
+| Data | Function |
+| --- | --- |
+| Cash, subscribers online, clock, today's income and expenses | [`world.simulation`](../reference/functions/world-simulation.md) |
+| Rating and fun of the MMO | [`world.software`](../reference/functions/world-software.md) |
+| The selected object, and type and variant of a building | [`objects.selected`](../reference/functions/objects-selected.md), [`objects.building`](../reference/functions/objects-building.md) |
+| NPCs, monsters and bosses | [`actors.list`](../reference/functions/actors-list.md) |
+| Quests of an NPC | [`quests.list`](../reference/functions/quests-list.md) |
+| Monster zones | [`monsters.zones`](../reference/functions/monsters-zones.md) |
+| Monster types and classes with stats, looks and abilities | [`characters.list`](../reference/functions/characters-list.md) |
+| Prices, loans, staff, rules and campaigns | [`management`](../reference/index.md#mt2-management) |
+| Mood and needs of a subscriber | [`subscribers.get`](../reference/functions/subscribers-get.md) |
+| Regions and ground height | [`regions.get`](../reference/functions/regions-get.md), [`terrain.heights`](../reference/functions/terrain-heights.md) |
+| Dungeons | [`dungeons`](../reference/index.md#mt2-dungeons) |
+| Servers and cables | [`network.snapshot`](../reference/functions/network-snapshot.md) |
+| Projects and developers | [`projects.catalogue`](../reference/functions/projects-catalogue.md), [`development.staff`](../reference/functions/development-staff.md) |
 
-`regions.at(x, z)` searches the saved root world and returns `nil` outside the
-map. It does not return a Dungeon Region. Reacquire the handle after world changes.
+## From a list to one thing
 
-Terrain columns and rows are zero-based grid coordinates. Use
-`terrain.heights(region, 0, 1)` for width, height, origin and cell size. A sample
-contains `column`, `row`, flat `index` and raw `height`. It is not an interpolated
-surface, world-space elevation conversion or a collision test.
-
-Request at most 128 points. Results preserve input order, and duplicate points
-are read once. Every coordinate is validated before sample memory is read. The
-adapter reads the requested floats instead of copying the whole height grid and
-rejects a changed grid identity. The complete read-only `examples/terrain-reader`
-mod shows how to sample near the camera and refresh on request.
-
-## One network object or project
+List functions return tables with a `handle`. Pass the handle on to get details:
 
 ```lua
-local graph = mt2.network.snapshot()
-if graph.nodes[1] then
-    local node = mt2.network.node(graph.nodes[1].handle)
-    mt2.log.info('Server type: ' .. node.type)
-end
-if graph.pipes[1] then
-    local pipe = mt2.network.pipe(graph.pipes[1].handle)
-    mt2.log.info('Pipe type: ' .. pipe.type)
-end
-local catalogue = mt2.projects.catalogue()
-if catalogue[1] then
-    local project = mt2.projects.get(catalogue[1].source)
-    mt2.log.info('Can choose project: ' .. tostring(project.can_choose))
-end
-```
-
-These functions return the existing typed node, pipe and project records. They
-validate current ownership and reject stale or wrong-type handles. Network
-getters validate the native graph and reciprocal connections; they do not turn
-graph traversal into a constant-time operation. Refresh on demand, not per frame.
-Keep exact UID strings intact. Project sources come from the current catalogue,
-not a persisted address or an invented table.
-
-## One building service
-
-```lua
-local services = mt2.management.services(building_handle)
-if services[1] then
-    local service = mt2.management.service(building_handle, services[1].handle)
-    mt2.log.info('Service price: ' .. service.price)
-end
-```
-
-Pass the owning building as well as the service handle. The adapter checks that
-the service still belongs to that building and returns its current configuration.
-
-## Change both fees and inspect completion
-
-```lua
-local pending
-
--- Invoke from your game-thread command handler, in a singleplayer world.
-local function update_fees()
-    local action = mt2.management.set_fees(41, 11)
-    pending = action.id
-end
-
-mt2.events.on('action_completed', function(action)
-    if action.id ~= pending then return end
-    pending = nil
-    if action.status == 'confirmed' then
-        mt2.log.info('Both fees updated.')
-    else
-        mt2.log.error(action.cause or action.status)
+for _, npc in ipairs(mt2.npcs.list()) do
+    if npc.npc_type == 0 then
+        local quests = mt2.quests.list(npc.handle)
+        mt2.log.info(npc.name .. " has " .. #quests .. " quests")
     end
-end)
+end
 ```
 
-Declare `objects.write`. Both inputs are validated before either original native
-setter runs. The action checks both prices and the complete current financial
-ledger afterward. It uses the two original Business setters used by the game's
-Overview command, without opening or editing a native UI window.
+`npc_type` is 0 for quest givers, 1 for guards and 2 for class trainers.
 
-One queued action is not a rollback transaction. If execution fails after the
-first setter, the outcome is unknown. Read `management.fees()` to inspect current
-state; never automatically retry the action. Existing individual setters remain
-available. This addition grants no new Lua multiplayer mutation authority.
+## The region at a position
+
+```lua
+local camera = mt2.camera.get()
+local region = mt2.regions.at(camera.focus_x, camera.focus_z)
+if region then
+    local details = mt2.regions.get(region)
+    mt2.log.info(details.name .. ", level " .. details.level .. " to " .. details.max_level)
+end
+```
+
+`regions.at` returns `nil` outside the map. The example also needs the capability `camera`.
+
+## Services of a building
+
+```lua
+local selected = mt2.objects.selected()
+if selected then
+    for _, service in ipairs(mt2.management.services(selected.handle)) do
+        mt2.log.info(service.config_key .. " costs " .. service.price)
+    end
+end
+```
+
+## Long lists
+
+`regions.list`, `terrain.heights` and `terrain.contours` return their results in pages. Pass `next_offset` to the next call until `complete` is true:
+
+```lua
+local offset = 0
+repeat
+    local page = mt2.regions.list(offset)
+    for _, handle in ipairs(page.handles) do
+        mt2.log.info(mt2.regions.get(handle).name)
+    end
+    offset = page.next_offset
+until page.complete
+```
+
+## Keep it fast
+
+Large lists take time. Read them when the player opens your window or once a second, and keep the result in a variable. The [Profiler](../guides/profiling.md) shows how long your mod takes.

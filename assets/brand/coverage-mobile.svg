@@ -3,7 +3,7 @@
 <desc id="description">available: 9 of 18; partial: 1 of 18; experimental: 7 of 18; planned: 1 of 18. Each tile is one tracked feature area. Percentages describe the listed areas, not overall project completion or stability.</desc>
 <path fill="#0b1723" d="M0 0h600v1622H0z"/>
 <text x="28" y="44" font-family="Arial" font-size="30" fill="#f2f7fb" font-weight="700">Framework feature coverage</text>
-<text x="28" y="78" font-family="Arial" font-size="22" fill="#b8cad8" font-weight="400">Framework 0.7.0 - Experimental gameplay tools</text>
+<text x="28" y="78" font-family="Arial" font-size="22" fill="#b8cad8" font-weight="400">Framework 0.7.0 - Change game values and files</text>
 <text x="28" y="124" font-family="Arial" font-size="26" fill="#64e4d5" font-weight="700">50.0% Available (9/18)</text>
 <text x="28" y="162" font-family="Arial" font-size="26" fill="#ffca67" font-weight="700">5.6% Partial (1/18)</text>
 <text x="28" y="200" font-family="Arial" font-size="26" fill="#8cb9ff" font-weight="700">38.9% Experimental (7/18)</text>
@@ -14,18 +14,18 @@
 <text x="43" y="439.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">reload</text>
 </g>
 <rect x="167.00" y="281.00" width="130.00" height="266.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
-<g><title>Native C++ plugins: available</title>
-<text x="179.0" y="409.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">C++</text>
-<text x="179.0" y="439.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">plugins</text>
+<g><title>Game values and files: available</title>
+<text x="179.0" y="409.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Game</text>
+<text x="179.0" y="439.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">values</text>
 </g>
 <rect x="303.00" y="281.00" width="130.00" height="266.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
-<g><title>In-game mod apps: available</title>
-<text x="315.0" y="424.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Apps</text>
+<g><title>Native C++ plugins: available</title>
+<text x="315.0" y="409.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">C++</text>
+<text x="315.0" y="439.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">plugins</text>
 </g>
 <rect x="439.00" y="281.00" width="130.00" height="266.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
-<g><title>Game data changes: available</title>
-<text x="451.0" y="409.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Game</text>
-<text x="451.0" y="439.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">data</text>
+<g><title>In-game mod apps: available</title>
+<text x="451.0" y="424.0" font-family="Arial" font-size="25" fill="#f2f7fb" font-weight="600">Apps</text>
 </g>
 <rect x="31.00" y="553.00" width="211.60" height="164.00" fill="#15383d" stroke="#64e4d5" stroke-opacity=".65"/>
 <g><title>Mods that work together: available</title>

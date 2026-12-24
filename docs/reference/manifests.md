@@ -1,10 +1,10 @@
 ---
-title: Mod and content manifests
+title: mod.json
 ---
 
-# Mod and content manifests
+# mod.json
 
-Every package has one `mod.json` at its root.
+Every mod has a `mod.json` in its main folder.
 
 ```json
 {
@@ -19,12 +19,34 @@ Every package has one `mod.json` at its root.
 }
 ```
 
-Required keys are ID, name, SemVer version, API version, type, entry and capabilities. IDs are lowercase and namespaced. Types are `lua`, `native` or `content`. Entry paths are confined to the package. Optional `dependencies` maps mod IDs to supported exact, `^` or `>=` version requirements. Missing dependencies, duplicate IDs and cycles receive concrete errors.
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | Yes | Unique name in lowercase with a dot, for example `yourname.hello`. The mod folder has the same name. |
+| `name` | Yes | The name players see. |
+| `version` | Yes | Version of your mod, such as `1.2.0`. |
+| `api_version` | Yes | Oldest Lua API that has every function you call, `1.0.0` to `1.4.0`. |
+| `type` | Yes | `lua`, `native` for a C++ DLL, or `content` for models without code. |
+| `entry` | Yes | The file to start: `main.lua`, your DLL or `content.json`. |
+| `capabilities` | Yes | What the mod uses, see [Capabilities](capabilities.md). Can be empty. |
+| `multiplayer` | No | `singleplayer` (default), `local` or `shared`, see [Co-op](../guides/how-mods-work.md#co-op). |
+| `dependencies` | No | Mods that must be installed too. |
 
-The default multiplayer class is `singleplayer`. `local` is for UI, input and local camera, and cannot request world/content/time writes. `shared` requires matching packages and the future accepted multiplayer bridge; it does not enable shared writes in this candidate.
+Changes in `mod.json` need a restart of the game.
 
-Set `api_version` to `1.1.0` for the new Lua app and world-query functions. Older runtimes reject that requirement; existing API 1.0 mods stay supported.
+## Dependencies
 
-Machine schemas: [mod.schema.json](../public/api/1.1.0/mod.schema.json) and [content.schema.json](../public/api/1.1.0/content.schema.json). They describe structure. `mt2fw check` additionally checks SemVer rules, Windows-confined paths, existing resources and package limits. Custom schema formats are `semver`, `supported-mt2-api` and `mt2-relative-path`; generic validators must register them or use the CLI for semantic validation.
+```json
+"dependencies": {
+  "someone.library": "^1.2.0"
+}
+```
 
-Content definitions require `id`, `variant`, `model` and `material`. Resource paths remain inside the package. Use the converter instead of editing binary files by hand. See [capabilities](capabilities.md) and [scenery](../guides/scenery.md).
+`1.2.0` means exactly this version, `>=1.2.0` this or a newer one, and `^1.2.0` a newer one with the same first number. If a dependency is missing or switched off, your mod does not start and the Mods window names it.
+
+## content.json
+
+A mod with 3D models has a `content.json` with a list of definitions. The [importer](../guides/scenery.md) creates it. Each definition has an `id` that starts with your mod ID and a colon, a `variant`, a `model` and a `material`. All paths stay inside the mod folder.
+
+## Check it
+
+`mt2fw check <folder>` tests everything on this page. For editors there are JSON schemas: [mod.schema.json](../public/api/1.4.0/mod.schema.json) and [content.schema.json](../public/api/1.4.0/content.schema.json).

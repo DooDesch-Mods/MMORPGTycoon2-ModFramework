@@ -4,7 +4,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementFees",
-    "summary": "Read game purchase and subscription fees",
+    "summary": "Read the purchase price and the monthly subscription price.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -19,7 +19,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementLoans",
-    "summary": "Read current loans and eligible loan offers",
+    "summary": "Read the running loans and the offers the player can take.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -34,7 +34,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementStaff",
-    "summary": "Read Game Master employment and exact UID handles",
+    "summary": "Read which Game Masters are employed and busy.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -49,7 +49,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementStatistics",
-    "summary": "Read software statistics and development point balances",
+    "summary": "Read the ten game statistics and the development points left to spend.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -64,7 +64,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementRelease",
-    "summary": "Read software version and the current release",
+    "summary": "Read the current version number and the planned release.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -79,7 +79,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementPolicy[]",
-    "summary": "Read chat and cheat Game Master policies",
+    "summary": "Read the Game Master rules for chat and cheating.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -94,7 +94,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementRules",
-    "summary": "Read experience, respawn, and feature rules",
+    "summary": "Read the XP, respawn, PvP and party rules.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -109,7 +109,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementCampaigns",
-    "summary": "Read active advertising campaigns and native daily costs",
+    "summary": "Read running ad campaigns, awards, buzz and the daily campaign prices.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -126,11 +126,11 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Current building handle returned by the world object API"
+        "description": "Handle of the building, from objects.list or objects.selected."
       }
     ],
     "returns": "MT2ManagementService[]",
-    "summary": "Read services owned by the exact current building",
+    "summary": "List the services a building offers with their prices.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -145,7 +145,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ManagementReleaseCycle",
-    "summary": "Read current native release phase, history count, and free points",
+    "summary": "Read which release phase the game is in and the free points.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -162,11 +162,11 @@
       {
         "name": "value",
         "type": "integer",
-        "description": "Nonnegative int32 native value"
+        "description": "New value, 0 or higher."
       }
     ],
     "returns": "table",
-    "summary": "Set the game purchase fee",
+    "summary": "Set the purchase price of the player's MMO.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -183,11 +183,11 @@
       {
         "name": "value",
         "type": "integer",
-        "description": "Nonnegative int32 native value"
+        "description": "New value, 0 or higher."
       }
     ],
     "returns": "table",
-    "summary": "Set the monthly subscription fee",
+    "summary": "Set the monthly subscription price.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -204,11 +204,11 @@
       {
         "name": "value",
         "type": "integer",
-        "description": "Nonnegative int32 native value"
+        "description": "New value, 0 or higher."
       }
     ],
     "returns": "table",
-    "summary": "Set allocated release funds using the original charge or refund",
+    "summary": "Set the money reserved for the next release. The difference is charged or paid back.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -225,11 +225,11 @@
       {
         "name": "value",
         "type": "integer",
-        "description": "Nonnegative int32 native value"
+        "description": "New value, 0 or higher."
       }
     ],
     "returns": "table",
-    "summary": "Set subscriber respawn wait in seconds",
+    "summary": "Set how many seconds subscribers wait before they respawn.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -244,7 +244,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Hire one Game Master",
+    "summary": "Hire a Game Master.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -259,7 +259,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Fire one Game Master",
+    "summary": "Fire a Game Master.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -276,11 +276,11 @@
       {
         "name": "key",
         "type": "string",
-        "description": "Exact key from management.loans"
+        "description": "The key from management.loans."
       }
     ],
     "returns": "table",
-    "summary": "Take an eligible loan offer by exact key",
+    "summary": "Take one of the offered loans.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -297,11 +297,11 @@
       {
         "name": "key",
         "type": "string",
-        "description": "Exact key from management.loans"
+        "description": "The key from management.loans."
       }
     ],
     "returns": "table",
-    "summary": "Repay the current loan by exact key",
+    "summary": "Pay back a running loan.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -318,11 +318,11 @@
       {
         "name": "index",
         "type": "integer",
-        "description": "Native zero-based statistic index, 0 through 9"
+        "description": "Statistic 0 to 9, in the order of management.statistics."
       }
     ],
     "returns": "table",
-    "summary": "Purchase the next native statistic project",
+    "summary": "Buy the next level of a game statistic.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -339,11 +339,11 @@
       {
         "name": "values",
         "type": "integer[]",
-        "description": "Ten nonnegative point allocations in native statistic order"
+        "description": "Ten numbers, the points for each statistic in the order of management.statistics."
       }
     ],
     "returns": "table",
-    "summary": "Spend development points through each original statistic function",
+    "summary": "Spend development points on several statistics at once.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -360,21 +360,21 @@
       {
         "name": "policy",
         "type": "integer",
-        "description": "0 for chat or 1 for cheating"
+        "description": "0 for chat, 1 for cheating."
       },
       {
         "name": "field",
         "type": "string",
-        "description": "enabled, watchSeconds, checkLog, isBannable, banFavorites, banInfluencers, or warnsBeforeBan"
+        "description": "enabled, watchSeconds, checkLog, isBannable, banFavorites, banInfluencers or warnsBeforeBan."
       },
       {
         "name": "value",
         "type": "boolean|integer",
-        "description": "Boolean field or watchSeconds 0 through 3600 or warnsBeforeBan 0 through 30"
+        "description": "true or false. A number for watchSeconds (0 to 3600) and warnsBeforeBan (0 to 30)."
       }
     ],
     "returns": "table",
-    "summary": "Set one native GM policy property and notify its owner",
+    "summary": "Change one Game Master rule for chat or cheating.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -391,11 +391,11 @@
       {
         "name": "value",
         "type": "boolean",
-        "description": "Requested native Boolean value"
+        "description": "true turns it on, false turns it off."
       }
     ],
     "returns": "table",
-    "summary": "Set whether respawn waits for subscribers",
+    "summary": "Turn the respawn wait for subscribers on or off.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -412,11 +412,11 @@
       {
         "name": "values",
         "type": "integer[]",
-        "description": "Exactly thirteen editable native XP values; the hidden first word is preserved"
+        "description": "Thirteen numbers in the order of the xp list from management.rules, without its hidden first entry."
       }
     ],
     "returns": "table",
-    "summary": "Apply the complete editable experience rule block",
+    "summary": "Set all XP rules at once.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -433,16 +433,16 @@
       {
         "name": "index",
         "type": "integer",
-        "description": "0 for PvP duels or 1 for parties"
+        "description": "0 for PvP duels, 1 for parties."
       },
       {
         "name": "enabled",
         "type": "boolean",
-        "description": "Requested feature state; technology must be available"
+        "description": "true turns it on, false turns it off."
       }
     ],
     "returns": "table",
-    "summary": "Set an unlocked gameplay feature through the original native setter",
+    "summary": "Turn PvP duels or parties on or off, once the player has researched them.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -459,11 +459,11 @@
       {
         "name": "type",
         "type": "integer",
-        "description": "1 for hotfix, 2 for minor, or 3 for major"
+        "description": "1 hotfix, 2 minor, 3 major."
       }
     ],
     "returns": "table",
-    "summary": "Set release kind and calculate the next native version",
+    "summary": "Choose hotfix, minor or major for the next release. This also sets its version number.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -480,11 +480,11 @@
       {
         "name": "text",
         "type": "string",
-        "description": "Native text, up to 50000 bytes without NUL"
+        "description": "New text, 50000 bytes at most."
       }
     ],
     "returns": "table",
-    "summary": "Set the release planner title",
+    "summary": "Set the title of the next release.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -501,11 +501,11 @@
       {
         "name": "text",
         "type": "string",
-        "description": "Native text, up to 50000 bytes without NUL"
+        "description": "New text, 50000 bytes at most."
       }
     ],
     "returns": "table",
-    "summary": "Set the release announcement; empty text restores its native default",
+    "summary": "Set the announcement text of the next release. An empty text brings the default back.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -522,11 +522,11 @@
       {
         "name": "text",
         "type": "string",
-        "description": "Native text, up to 50000 bytes without NUL"
+        "description": "New text, 50000 bytes at most."
       }
     ],
     "returns": "table",
-    "summary": "Set and enable a custom changelog; empty text restores its native default",
+    "summary": "Set your own changelog for the next release. An empty text brings the default back.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -541,7 +541,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Restore native default announcement and changelog and disable custom text",
+    "summary": "Go back to the game's default announcement and changelog.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -556,7 +556,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Enable the current native custom release text",
+    "summary": "Use the custom announcement and changelog for the next release.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -571,7 +571,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Check native release eligibility and show its announcement; launch releases publish immediately",
+    "summary": "Announce the release if the game allows it. The launch release goes live at once.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -586,7 +586,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Begin the current release celebration; hotfixes publish immediately",
+    "summary": "Start the release celebration. A hotfix goes live at once.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -601,7 +601,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Abort the current release celebration",
+    "summary": "Cancel the running release celebration.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -616,7 +616,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Skip the current release celebration and publish through the native path",
+    "summary": "Skip the release celebration and publish.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -631,7 +631,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Publish the current announced release by skipping its active celebration",
+    "summary": "Publish a release that is already announced.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -648,26 +648,26 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Current building handle returned by the world object API"
+        "description": "Handle of the building, from objects.list or objects.selected."
       },
       {
         "name": "ordinal",
         "type": "integer",
-        "description": "Zero-based service ordinal from management.services"
+        "description": "The ordinal field from management.services."
       },
       {
         "name": "currency",
         "type": "integer",
-        "description": "0 or 1 in the native Price currency enum"
+        "description": "Currency 0 or 1, as in management.services."
       },
       {
         "name": "value",
         "type": "integer",
-        "description": "Nonnegative int32 native value"
+        "description": "New value, 0 or higher."
       }
     ],
     "returns": "table",
-    "summary": "Set the exact owned service price and update its shared configuration if synchronized",
+    "summary": "Set the price of a building's service. Buildings that share this price change too.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -684,21 +684,21 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Current building handle returned by the world object API"
+        "description": "Handle of the building, from objects.list or objects.selected."
       },
       {
         "name": "ordinal",
         "type": "integer",
-        "description": "Zero-based service ordinal from management.services"
+        "description": "The ordinal field from management.services."
       },
       {
         "name": "value",
         "type": "boolean",
-        "description": "Requested native Boolean value"
+        "description": "true turns it on, false turns it off."
       }
     ],
     "returns": "table",
-    "summary": "Set service price synchronization when allowed by its prototype",
+    "summary": "Choose whether a service shares its price with other buildings.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -715,11 +715,11 @@
       {
         "name": "type",
         "type": "integer",
-        "description": "Native campaign type, 0 through 8"
+        "description": "0 magazine ad, 1 website ad, 2 game exhibition, 3 free game vouchers, 4 positive streamer, 5 negative streamer, 6 launch, 7 major release, 8 minor release."
       }
     ],
     "returns": "table",
-    "summary": "Pay for and start a seven-day native advertising campaign",
+    "summary": "Pay for a seven-day ad campaign and start it.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -736,11 +736,11 @@
       {
         "name": "type",
         "type": "integer",
-        "description": "Native campaign type, 0 through 8"
+        "description": "0 magazine ad, 1 website ad, 2 game exhibition, 3 free game vouchers, 4 positive streamer, 5 negative streamer, 6 launch, 7 major release, 8 minor release."
       }
     ],
     "returns": "table",
-    "summary": "Abort the current native advertising campaign",
+    "summary": "Stop a running ad campaign.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -757,16 +757,16 @@
       {
         "name": "positive",
         "type": "integer",
-        "description": "Signed int32 positive-buzz accumulator"
+        "description": "New positive buzz."
       },
       {
         "name": "negative",
         "type": "integer",
-        "description": "Signed int32 negative-buzz accumulator"
+        "description": "New negative buzz."
       }
     ],
     "returns": "table",
-    "summary": "Set both native marketing buzz accumulators with guarded stores",
+    "summary": "Set the positive and negative marketing buzz.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -781,7 +781,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Purge native awards older than the current six-day retention interval",
+    "summary": "Remove awards that are older than six days.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -798,31 +798,31 @@
       {
         "name": "name",
         "type": "string",
-        "description": "Native LocString base text, up to 256 bytes, without arguments"
+        "description": "Name of the award, 256 bytes at most."
       },
       {
         "name": "source",
         "type": "string",
-        "description": "Native LocString source base text, up to 256 bytes, without arguments"
+        "description": "Who gives the award, 256 bytes at most."
       },
       {
         "name": "impressions",
         "type": "integer",
-        "description": "Nonnegative int32 impression count"
+        "description": "Number of people who see it, 0 or higher."
       },
       {
         "name": "conversions",
         "type": "integer",
-        "description": "Nonnegative int32 conversion count"
+        "description": "Number of new players it brings, 0 or higher."
       },
       {
         "name": "good",
         "type": "boolean",
-        "description": "Whether the native award is positive"
+        "description": "true for a good award, false for a bad one."
       }
     ],
     "returns": "table",
-    "summary": "Construct and add a native marketing award for the current game day",
+    "summary": "Give the player's MMO an award for today.",
     "errors": [
       "Exact supported executable and current game thread required",
       "Loaded world and current epoch required",
@@ -840,15 +840,15 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Building that owns the requested service."
+        "description": "Handle of the building that offers the service."
       },
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current world epoch and exact UID string."
+        "description": "Handle from the matching list function."
       }
     ],
-    "summary": "Read one building service with its current price and synchronization settings.",
+    "summary": "Read one service of a building with its price.",
     "since": "1.3.0",
     "minimum_framework_version": "0.4.0",
     "errors": [
@@ -867,15 +867,15 @@
       {
         "name": "purchase",
         "type": "integer",
-        "description": "Nonnegative native int32 purchase price."
+        "description": "Purchase price, 0 or higher."
       },
       {
         "name": "subscription",
         "type": "integer",
-        "description": "Nonnegative native int32 subscription price."
+        "description": "Monthly subscription price, 0 or higher."
       }
     ],
-    "summary": "Queue both game fees in one checked game-thread action.",
+    "summary": "Set the purchase price and the subscription price together.",
     "since": "1.3.0",
     "minimum_framework_version": "0.4.0",
     "errors": [

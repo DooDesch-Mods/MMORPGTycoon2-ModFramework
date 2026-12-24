@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import sys
+import reference_pages
 ROOT=Path(__file__).resolve().parents[1]
 SUPPORT='> 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/modframework](https://support.doodesch.de/modframework).'
 
@@ -21,6 +22,14 @@ def lua_literal(value):
     if isinstance(value,dict):return '{'+', '.join('['+lua_literal(str(key))+']='+lua_literal(item) for key,item in value.items())+'}'
     return json.dumps(value,ensure_ascii=False)
 
+CAPABILITY_TEXT={
+    'ui':'Show windows and add an entry to the Mods window.','input':'Bind keyboard shortcuts.',
+    'world.read':'Read the world: status, time, management, NPCs, monsters, dungeons, regions and more.',
+    'objects.read':'Find objects and read them.','objects.write':'Change the world. Singleplayer only.',
+    'camera':'Read and move the camera.','time.write':'Pause the game and change its speed. Singleplayer only.',
+    'data':'Change the game\'s own files at startup. The mod needs a restart instead of a reload.',
+    'content':'Add your own models to the catalog. The mod needs a restart instead of a reload.',
+}
 LUA_KEYWORDS=set('and break do else elseif end false for function goto if in local nil not or repeat return then true until while'.split())
 def lua_parameter(name):return name+'_' if name in LUA_KEYWORDS else name
 def signature(f):
@@ -112,61 +121,45 @@ def outputs(c):
     result['api/generated/content.schema.json']=encoded(schema(c,True))
     result['docs/public/api/'+c['api_version']+'/mod.schema.json']=encoded(schema(c))
     result['docs/public/api/'+c['api_version']+'/content.schema.json']=encoded(schema(c,True))
-    index='Public Lua API **'+c['api_version']+'**, native ABI **'+str(c['abi_version'])+'**, framework **'+c['framework_version']+'**.\n\n[Events](events.md) | [Types](types.md) | [Capabilities](capabilities.md) | [Native ABI](native.md) | [Manifests](manifests.md)\n\n'
-    for group in groups:
-        index+='## '+group+'\n\n'
-        for f in c['functions']:
-            if f['group']==group:index+='- [`'+f['name']+'`](functions/'+f['name'][4:].replace('.','-')+'.md): '+f['summary']+'\n'
-        index+='\n'
-    result['docs/reference/index.md']=page('API reference',index)
+    def link(f):return 'functions/'+f['name'][4:].replace('.','-')+'.md'
+    result['docs/reference/index.md']=page('API reference',reference_pages.index(c,link))
     for f in c['functions']:
-        example=ROOT/f['example']
-        if not example.is_file():raise ValueError('Referenced example is missing: '+f['example'])
-        body=f['summary']+'\n\nIntroduced in Lua API **'+f['since']+'**.'
-        if f.get('minimum_framework_version'):body+=' Requires Framework **'+f['minimum_framework_version']+'** or newer.'
-        body+='\n\n```lua\n'+signature(f)+'\n```\n\n'
-        if f['parameters']:
-            body+='## Parameters\n\n| Name | Type | Default | Meaning |\n| --- | --- | --- | --- |\n'
-            for p in f['parameters']:
-                default=lua_literal(p.get('default')) if p.get('optional') else 'Required'
-                body+='| `'+p['name']+'` | `'+p['type'].replace('|','\\|')+'` | `'+default+'` | '+p['description']+' |\n'
-        body+='\n## Contract\n\n'
-        for label,key in [('Returns','returns'),('Thread','thread'),('When to call','lifecycle'),('Effects','side_effects'),('Reload','reload'),('Persistence','persistence')]:body+='- **'+label+':** '+f[key]+'\n'
-        if 'native_result' in f:
-            native=f['native_result'];target='[`'+native+'`](../types.md#'+native.lower()+')' if native in c['types'] else '`'+native+'`'
-            body+='- **Confirmed action.result:** '+target+'. Read this value after the action reaches `confirmed`.\n'
-        body+='- **Capabilities:** '+(', '.join('`'+v+'`' for v in f['capabilities']) or 'None')+'\n- **Since:** '+f['since']+'\n- **Stability:** '+f['stability']+'\n\n## Errors\n\n'+''.join('- '+error+'\n' for error in f['errors'])
-        if f.get('minimum_framework_version'):
-            body+='\nRequires Framework **'+f['minimum_framework_version']+'** or newer, experimental **'+f['experimental_contract']+' protocol '+str(f['experimental_contract_version'])+'**. See the [target contract](../../public/api/experimental/'+f['experimental_contract']+'.json).\n'
-        body+='\n## Example\n\nThis complete example is also available under `'+f['example']+'` in the source and SDK documentation bundle. Native effects require the real game.\n\n```lua\n'+example.read_text(encoding='utf-8').rstrip()+'\n```\n'
-        result['docs/reference/functions/'+f['name'][4:].replace('.','-')+'.md']=page(f['name'],body)
-    body='Subscribe with `mt2.events.on`. Callback errors retain their cause and disable the owner. A failed staged replacement keeps the previous instance.\n\n'
-    for e in c['events']:body+='## '+e['name']+'\n\n'+e['summary']+'\n\nPayload: `'+e['payload']+'`. Since '+e['since']+'.\n\n'
+        if not (ROOT/f['example']).is_file():raise ValueError('Referenced example is missing: '+f['example'])
+        result['docs/reference/'+link(f)]=page(f['name'],reference_pages.body(f,c,lua_literal,signature))
+    body='```lua\nmt2.events.on("world_ready", function(event)\n    mt2.log.info("Loaded " .. event.name)\nend)\n```\n\nSubscribe once at the top of `main.lua`. How the events fit together is explained in [How mods work](../guides/how-mods-work.md).\n\n'
+    for e in c['events']:
+        body+='## '+e['name']+'\n\n'+e['summary']+'\n\n'
+        if e['payload'] in c['types']:body+=reference_pages.fields_table(e['payload'],c['types']).replace('../types.md','types.md').replace('The table has','The event table has')+'\n'
+        else:body+='The event table is empty.\n\n'
     result['docs/reference/events.md']=page('Events',body)
-    body='Handles carry a world epoch and an exact string UID. Never convert the UID to a floating-point Lua number.\n\n'
+    body='The tables that functions take and return. A `?` marks a field that can be missing.\n\nA handle points to one thing in the loaded world. Pass it on unchanged and keep `uid` as text, because Lua numbers cannot hold it exactly. Positions are `{x, y, z}`, rotations are `{x, y, z, w}`.\n\n'
     for name,fields in c['types'].items():
-        body+='## '+name+'\n\n| Field | Type |\n| --- | --- |\n'+''.join('| `'+k+'` | `'+v.replace('|','\\|')+'` |\n' for k,v in fields.items())+'\n'
+        body+='## '+name+'\n\n| Field | Type |\n| --- | --- |\n'+''.join('| `'+k+'` | '+reference_pages.type_link(v,c['types'],'')+' |\n' for k,v in fields.items())+'\n'
     result['docs/reference/types.md']=page('Types',body)
-    body='Capabilities belong in `mod.json`. Local mods cannot declare `objects.write`, `time.write` or `content`. Shared writes remain unavailable until the multiplayer bridge is accepted.\n\n'
+    body='A mod lists what it uses under `capabilities` in `mod.json`. A call without its capability fails with `Missing capability: <name>`.\n\nMods with `"multiplayer": "local"` cannot use `objects.write`, `time.write` or `content`.\n\n'
     for cap in c['capabilities']:
-        body+='## '+cap+'\n\n'+''.join('- [`'+f['name']+'`](functions/'+f['name'][4:].replace('.','-')+'.md)\n' for f in c['functions'] if cap in f['capabilities'])+'\n'
+        body+='## '+cap+' {#'+cap.replace('.','-')+'}\n\n'+CAPABILITY_TEXT[cap]+'\n\n'+''.join('- [`'+f['name']+'`](functions/'+f['name'][4:].replace('.','-')+'.md)\n' for f in c['functions'] if cap in f['capabilities'])+'\n'
     result['docs/reference/capabilities.md']=page('Capabilities',body)
     header=(ROOT/'include/mt2fw/plugin.h').read_text(encoding='utf-8')
     if '#define MT2FW_ABI_VERSION '+str(c['abi_version'])+'u' not in header:raise ValueError('C ABI version differs from contract')
-    body='The supported native boundary is `include/mt2fw/plugin.h`, shown below without a manually duplicated declaration list. No STL objects or exceptions may cross this ABI. Plugins remain loaded until process exit.\n\n'
-    body+='The separate [experimental Step SDK](../experimental/steps.md) coordinates native multiplayer sessions and requires exact draft 10 admission. It does not change the stable plugin ABI or grant general Lua write authority.\n\n'
-    body+='The optional [Step recovery extension](../experimental/step-recovery.md) is included in Framework 0.5.0 and requires its separate exact-version export. Its availability does not establish game or Multiplayer compatibility.\n\n'
-    body+='For Runtime-specific requirements, read the [loaded DLL version resource](../compatibility.md#runtime-versions-for-native-mods), available from Framework 0.5.4. Runtime versions are separate from the stable ABI and exact experimental draft versions.\n\n'
+    body='A native plugin is a DLL that includes `include/mt2fw/plugin.h`. Start with `mt2fw new yourname.plugin C:/Mods/yourname.plugin --template native`. Do not pass STL objects or exceptions across this interface. A plugin stays loaded until the game closes.\n\n'
+    body+='Need a specific Runtime version? Read the [version of the loaded DLL](../experimental/index.md#check-the-runtime-version). More native services are listed under [Native C++ and internals](../experimental/index.md).\n\n'
     body+='Host strings are copied during a request. Callback JSON is borrowed until return. The host and PluginInfo strings remain valid through Shutdown. A size query never executes a mutation; request a sufficiently sized buffer once, then perform the call once.\n\n```c\n'+header.rstrip()+'\n```\n\n'
     body+='## Host JSON operations\n\nLua wrappers use the following operations. `ui.begin` and `ui.end` are native host operations; Lua authors use `mt2.ui.window`. Events use the ABI subscribe/unsubscribe pointers.\n\n'+''.join('- `'+op+'`\n' for op in sorted({op for f in c['functions'] for op in f['host_operations']}))
     result['docs/reference/native.md']=page('Native C ABI',body)
     baseline=ROOT/'api/baselines/1.0.0.json'
     old=read(baseline) if baseline.exists() else {'functions':[]}
     old_by={f['name']:f for f in old['functions']};new_by={f['name']:f for f in c['functions']}
+    def shape(f):return {**f,'parameters':[{key:value for key,value in p.items() if key!='description'} for p in f['parameters']]}
     report={'api_version':c['api_version'],'added':sorted(new_by.keys()-old_by.keys()),'removed':sorted(old_by.keys()-new_by.keys()),
-            'changed_signatures':[name for name in sorted(new_by.keys()&old_by.keys()) if any(new_by[name][key]!=old_by[name][key] for key in ('parameters','returns','capabilities','lifecycle'))]}
+            'changed_signatures':[name for name in sorted(new_by.keys()&old_by.keys()) if any(shape(new_by[name])[key]!=shape(old_by[name])[key] for key in ('parameters','returns','capabilities','lifecycle'))]}
     result['api/generated/changes.json']=encoded(report)
-    result['docs/reference/changes.md']=page('API changes','Baseline: API 1.0.0. Generated comparison covers names, parameter types/default metadata and return signatures; semantic changes require an explicit migration note.\n\n```json\n'+encoded(report).rstrip()+'\n```')
+    changes='What Lua API '+c['api_version']+' added since 1.0.0. Mods for an older API keep working.\n\n'
+    changes+='Removed: '+(', '.join('`'+name+'`' for name in report['removed']) or 'nothing')+'.\n\nChanged signatures: '+(', '.join('`'+name+'`' for name in report['changed_signatures']) or 'none')+'.\n\n'
+    for since in sorted({f['since'] for f in c['functions']}-{'1.0.0'},key=lambda v:[int(n) for n in v.split('.')],reverse=True):
+        rows=[f for f in c['functions'] if f['since']==since]
+        changes+='## Lua API '+since+'\n\n'+str(len(rows))+' new functions.\n\n'+''.join('- [`'+f['name']+'`]('+link(f)+')\n' for f in rows)+'\n'
+    result['docs/reference/changes.md']=page('API changes',changes)
     result['api/generated/exports.json']=encoded(sorted(f['name'][4:] for f in c['functions']))
     from mt2fw.__main__ import build_parser
     parser=build_parser();cli='The helper opens when no command is given. These options are generated from the same argparse parser used by the CLI.\n\n```text\n'+parser.format_help().rstrip()+'\n```\n'

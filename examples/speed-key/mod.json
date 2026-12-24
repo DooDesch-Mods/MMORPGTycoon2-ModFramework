@@ -1,0 +1,14 @@
+{
+  "id": "example.speed-key",
+  "name": "Speed Key",
+  "version": "1.0.0",
+  "api_version": "1.4.0",
+  "type": "lua",
+  "entry": "main.lua",
+  "capabilities": [
+    "input",
+    "world.read",
+    "time.write"
+  ],
+  "multiplayer": "singleplayer"
+}

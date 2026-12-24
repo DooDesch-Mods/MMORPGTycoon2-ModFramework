@@ -3,19 +3,19 @@
   "support_slug": "modframework",
   "repository_url": "https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework",
   "version_label": "{version}",
-  "release_label": "Framework {version} - Experimental gameplay tools",
+  "release_label": "Framework {version} - Change game values and files",
   "graphic_title": "More room for your ideas.",
   "coverage_title": "Framework feature coverage",
   "asset_directory": "assets/brand",
-  "overview_heading": "What can I build today?",
-  "overview_intro": "Included in [Framework {version}](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v{version}). New gameplay tools are experimental. World-changing Lua gameplay operations currently run in singleplayer.",
+  "overview_heading": "What works today",
+  "overview_intro": "State of [Framework {version}](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v{version}). Experimental parts can change with a later version. Lua mods change the running world in singleplayer only.",
   "stages": [
     {
       "label": "Available now",
       "title": "Start creating",
       "items": [
         "Lua mods and C++ plugins",
-        "Lua reload and mod apps",
+        "Game values, texts and icons",
         "Static GLB scenery"
       ]
     },
@@ -43,25 +43,25 @@
       "name": "Lua mods and reload",
       "short_name": "Lua / reload",
       "status": "available",
-      "scope": "Use a text editor; reload scripts without restarting. A rejected replacement keeps the previous mod running. [Start here](docs/quickstart.md)."
+      "scope": "Write mods with a text editor and reload them while the game runs. If the new code has an error, the old version keeps running. [First mod](docs/quickstart.md)."
+    },
+    {
+      "name": "Game values and files",
+      "short_name": "Game values",
+      "status": "available",
+      "scope": "Change prices, limits, texts, icons, models and windows of the game with a few lines of Lua. Several mods can change the same file. [Change game values](docs/guides/change-game-values.md)."
     },
     {
       "name": "Native C++ plugins",
       "short_name": "C++ plugins",
       "status": "available",
-      "scope": "Build with the native SDK. Plugin updates require a game restart. [SDK guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/native.html)."
+      "scope": "Write DLL plugins with the SDK. They need a game restart after a change. [C++ plugins](docs/experimental/index.md)."
     },
     {
       "name": "In-game mod apps",
       "short_name": "Apps",
       "status": "available",
-      "scope": "Open Lua and native mods through the central Mods window, with optional game-desktop icons. Lua apps can use native windows, PNGs and document layouts. [Lua app guide](docs/recipes/lua-apps.md)."
-    },
-    {
-      "name": "Game data changes",
-      "short_name": "Game data",
-      "status": "available",
-      "scope": "Change prices, limits, texts, icons and models from Lua. Several mods can edit the same game file. Changes need a game restart. [Example](examples/data/main.lua)."
+      "scope": "Windows, overlays, messages and an entry in the Mods window or on the game desktop. [Windows and apps](docs/recipes/lua-apps.md)."
     },
     {
       "name": "Mods that work together",
@@ -73,79 +73,79 @@
       "name": "Static GLB scenery",
       "short_name": "GLB scenery",
       "status": "available",
-      "scope": "Import static models and textures into the scenery catalog. Keep required packs installed for your saves. [Scenery guide](docs/guides/scenery.md)."
+      "scope": "Turn a 3D model into scenery that players can place. Worlds that use it need the package. [3D models](docs/guides/scenery.md)."
     },
     {
       "name": "Camera, objects and world actions",
       "short_name": "Game basics",
       "status": "available",
-      "scope": "Use the documented camera, time, object and checked world-operation APIs. [API reference](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/index.html)."
+      "scope": "Read and move the camera, change the game speed, find, place, move and remove objects. [API reference](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/reference/index.html)."
     },
     {
       "name": "Character design",
       "short_name": "Characters",
       "status": "experimental",
-      "scope": "Create character definitions and variants; edit stats, appearance, weapons and abilities from Lua. [Gameplay guide](docs/experimental/gameplay.md)."
+      "scope": "Create classes, monsters, NPCs and bosses and change their stats, looks, weapons and abilities. [Gameplay functions](docs/experimental/gameplay.md)."
     },
     {
       "name": "Actors, quests and Monster Zones",
       "short_name": "Actors / quests",
       "status": "experimental",
-      "scope": "Place, move and remove supported NPCs, Monsters and Bosses. Edit quests, Boss phases and Monster Zones, including native paint and erase tools."
+      "scope": "Place, move and remove NPCs, monsters and bosses. Create and change quests, boss phases and monster zones."
     },
     {
       "name": "Dungeon tools",
       "short_name": "Dungeon",
       "status": "experimental",
-      "scope": "Edit Dungeon cells, themes, lighting, paint, gizmos and instances. Building operations use the active editable Dungeon template."
+      "scope": "Change cells, themes, light, floors, doors, treasures and monsters of a dungeon."
     },
     {
       "name": "Modular building tools",
       "short_name": "Modular",
       "status": "experimental",
-      "scope": "Place modular prefabs, read layouts, add or remove blocks and entrances, and use the supported native Undo and Redo routes."
+      "scope": "Place modular buildings and add or remove blocks and entrances, with undo and redo."
     },
     {
       "name": "Terrain, paths and scenery tools",
       "short_name": "World tools",
       "status": "experimental",
-      "scope": "Edit Regions and terrain, build paths and curved walls, and paint, group or transform scenery through native game operations."
+      "scope": "Change regions and terrain, build roads and walls, and paint, group or move scenery."
     },
     {
       "name": "Management and development tools",
       "short_name": "Economy",
       "status": "experimental",
-      "scope": "Manage fees, loans, staff, marketing, game releases, research projects and server networks from Lua."
+      "scope": "Change prices, loans, staff, marketing, releases, projects and the server network."
     },
     {
       "name": "Native patches",
       "short_name": "Patches",
       "status": "experimental",
-      "scope": "Observe named game calls with ordered callbacks and conflict diagnostics. [Patch guide](docs/experimental/patches.md)."
+      "scope": "Run code before or after three game functions. [Hook a game function](docs/experimental/patches.md)."
     },
     {
       "name": "Vortex installation",
       "short_name": "Vortex",
       "status": "available",
-      "scope": "Manage the player Runtime and mod ZIPs using the separate Vortex Extension. [Install guide](docs/guides/vortex.md)."
+      "scope": "Install the Runtime and mods with the Vortex Extension. [Install guide](docs/guides/vortex.md)."
     },
     {
       "name": "Editor types and agent docs",
       "short_name": "Editor docs",
       "status": "available",
-      "scope": "Generated Lua types, complete examples and a versioned machine contract. [Agent entry point](docs/agents/start.md)."
+      "scope": "Completion for your editor, complete example mods and docs that AI agents can read. [For AI agents](docs/agents/start.md)."
     },
     {
       "name": "Multiplayer mods",
       "short_name": "MP",
       "status": "partial",
-      "scope": "Run the separate Multiplayer mod with its matching requirements. Other mods need their own synchronization; the new Lua gameplay mutations currently run in singleplayer."
+      "scope": "Play together with the separate Multiplayer mod. Mods that only show something and changed game values run in co-op too. Changes to the running world need their own multiplayer support."
     },
     {
       "name": "Animated models and C#",
       "short_name": "C# / anim",
       "status": "planned",
-      "scope": "Future extensions. The current release uses static scenery, Lua and native C++."
+      "scope": "Not started. Models are static, and mods are written in Lua or C++."
     }
   ]
 }

@@ -2,7 +2,7 @@
   {
     "name": "dungeons.list",
     "kind": "query",
-    "summary": "List current root DungeonExterior handles and exact Dungeon UID strings.",
+    "summary": "List the dungeons in the world.",
     "parameters": [],
     "returns": "table",
     "errors": [
@@ -17,12 +17,12 @@
   {
     "name": "dungeons.get",
     "kind": "query",
-    "summary": "Read native desired instance count, atmosphere, authored light and pool count.",
+    "summary": "Read a dungeon's instance count, sound and lighting.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       }
     ],
     "returns": "MT2DungeonState",
@@ -40,12 +40,12 @@
   {
     "name": "dungeons.layout",
     "kind": "query",
-    "summary": "Read authored layout cells, open flags, Theme keys, packed cell colors and palette.",
+    "summary": "Read which cells of a dungeon are open, with their theme and colors.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       }
     ],
     "returns": "MT2DungeonLayout",
@@ -61,17 +61,17 @@
   {
     "name": "dungeons.erase_paint",
     "kind": "action",
-    "summary": "Erase existing Dungeon Canvas paint inside supplied native clipping paths through the original Canvas erase and retained DungeonPaint Undo graph.",
+    "summary": "Erase floor paint from an area of a dungeon.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "paths",
         "type": "table",
-        "description": "Array of polygon paths; each path has at least three x/z integer pairs in native clipping coordinates. At most 100000 points total."
+        "description": "List of polygons with at least three points {x, z} each, as whole numbers in the game's clipping units."
       }
     ],
     "returns": "table",
@@ -90,22 +90,22 @@
   {
     "name": "dungeons.paint",
     "kind": "action",
-    "summary": "Load a detached native Fill from portable Records, confirm its exact native save readback, then paint supplied clipping paths through original Stroke/Canvas lifecycle and DungeonPaint Undo.",
+    "summary": "Paint an area of a dungeon floor.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "paths",
         "type": "table",
-        "description": "Array of polygon paths with at least three x/z integer pairs each, in native clipping coordinates. At most 100000 points."
+        "description": "List of polygons with at least three points {x, z} each, as whole numbers in the game's clipping units."
       },
       {
         "name": "fill_records",
         "type": "table",
-        "description": "Canonical breadth-first mmoFill rows: {parentIndex,childIndex,{type,bits,text},tokens}; root parent=-1, token types 0..4, float tokens carry uint32 bits. At most 2048 rows, 16384 tokens and 65536 text bytes."
+        "description": "The paint as mmoFill rows {parentIndex, childIndex, {type, bits, text}, tokens}, breadth first. The root has parent -1, token types are 0 to 4, float tokens carry their uint32 bits."
       }
     ],
     "returns": "table",
@@ -127,12 +127,12 @@
   {
     "name": "dungeons.instances",
     "kind": "query",
-    "summary": "List current saved Instance indices and started flags with reciprocal scene validation.",
+    "summary": "List a dungeon's running copies and whether players have started them.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       }
     ],
     "returns": "MT2DungeonInstance[]",
@@ -149,17 +149,17 @@
   {
     "name": "dungeons.gizmos",
     "kind": "query",
-    "summary": "List Gizmo handles, identity, transforms, trigger/state, contents and door edges in one scene.",
+    "summary": "List the doors, keys, treasures and other gizmos in a dungeon.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index; omitted selects the authored template scene.",
+        "description": "Index from dungeons.instances. Leave it out for the dungeon template that the player edits.",
         "optional": true
       }
     ],
@@ -176,17 +176,17 @@
   {
     "name": "dungeons.monsters",
     "kind": "query",
-    "summary": "List scene Monster handles, rank, CharacterTypeID, level, tag, status and authored pose.",
+    "summary": "List the monsters in a dungeon with their rank, level and position.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index; omitted selects the authored template scene.",
+        "description": "Index from dungeons.instances. Leave it out for the dungeon template that the player edits.",
         "optional": true
       }
     ],
@@ -204,37 +204,37 @@
   {
     "name": "dungeons.spawn_monster",
     "kind": "action",
-    "summary": "Spawn one Dungeon Monster from a live Monster Character definition through native creation, Destroy inverse and Undo; apply the selected level, achievement and placement sound.",
+    "summary": "Place a monster in a dungeon.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "character",
         "type": "MT2CharacterHandle",
-        "description": "Live Character definition with kind=1 from mt2.characters."
+        "description": "Handle of a monster type (kind 1), from characters.list."
       },
       {
         "name": "rank",
         "type": "integer",
-        "description": "Native Monster rank, 0..2."
+        "description": "0 normal, 1 elite, 2 dungeon boss."
       },
       {
         "name": "level",
         "type": "integer",
-        "description": "Positive native Monster level."
+        "description": "Level, 1 or higher."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite coordinates within the selected scene Region."
+        "description": "Position {x, y, z} inside the dungeon."
       },
       {
         "name": "rotation",
         "type": "number[]",
-        "description": "Normalized quaternion x/y/z/w.",
+        "description": "Rotation {x, y, z, w}.",
         "optional": true,
         "default": [
           0,
@@ -246,7 +246,7 @@
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index; omitted selects the authored template scene.",
+        "description": "Index from dungeons.instances. Leave it out for the dungeon template that the player edits.",
         "optional": true
       }
     ],
@@ -267,27 +267,27 @@
   {
     "name": "dungeons.set_gizmo_runtime",
     "kind": "action",
-    "summary": "Set exact live triggered/state/immediate fields by compare-and-exchange and on_map through native SetOnMap; scalar adoption does not dispatch trigger callbacks.",
+    "summary": "Set a gizmo's live state directly. Nothing reacts to the change, use set_gizmo_state if the door should really open.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "gizmo",
         "type": "MT2Handle",
-        "description": "Current Gizmo handle in the selected Dungeon scene."
+        "description": "Handle of the gizmo, from dungeons.gizmos."
       },
       {
         "name": "state",
         "type": "MT2DungeonGizmoRuntime",
-        "description": "One or more live runtime fields to adopt."
+        "description": "Table with triggered, state, immediate, on_map or several of them."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index; omitted selects the authored template scene.",
+        "description": "Index from dungeons.instances. Leave it out for the dungeon template that the player edits.",
         "optional": true
       }
     ],
@@ -306,27 +306,27 @@
   {
     "name": "dungeons.set_gizmo_contents",
     "kind": "action",
-    "summary": "Adopt one or more native container content counts by guarded compare-and-exchange and exact authored readback; existing native editor limits 0..5 apply.",
+    "summary": "Set how much gold, loot and how many keys a container holds, 0 to 5 each.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "gizmo",
         "type": "MT2Handle",
-        "description": "Current container Gizmo in the selected Dungeon scene."
+        "description": "Handle of a container, from dungeons.gizmos."
       },
       {
         "name": "contents",
         "type": "MT2DungeonGizmoContents",
-        "description": "One or more content counts, each 0..5."
+        "description": "Table with gold, loot, vendor_trash, keys, boss_keys or several of them."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index; omitted selects the authored template scene.",
+        "description": "Index from dungeons.instances. Leave it out for the dungeon template that the player edits.",
         "optional": true
       }
     ],
@@ -346,27 +346,27 @@
   {
     "name": "dungeons.rename_gizmo",
     "kind": "action",
-    "summary": "Rename a scene-owned Gizmo through its original native Rename method and confirm the exact resulting name.",
+    "summary": "Rename a gizmo.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "gizmo",
         "type": "MT2Handle",
-        "description": "Current Gizmo handle in the selected Dungeon scene."
+        "description": "Handle of the gizmo, from dungeons.gizmos."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Nonempty native name, at most 256 UTF-8 bytes without NUL."
+        "description": "New name, 256 bytes at most."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index; omitted selects the authored template scene.",
+        "description": "Index from dungeons.instances. Leave it out for the dungeon template that the player edits.",
         "optional": true
       }
     ],
@@ -383,33 +383,33 @@
   {
     "name": "dungeons.move_gizmo",
     "kind": "action",
-    "summary": "Move one offline template Gizmo through the original Move/Undo transaction and preserve local selection.",
+    "summary": "Move, rotate or scale a gizmo in the dungeon template.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "gizmo",
         "type": "MT2Handle",
-        "description": "Current Gizmo in this offline template."
+        "description": "Handle of a gizmo in the dungeon template, from dungeons.gizmos."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite destination coordinates within the current Region."
+        "description": "New position {x, y, z}."
       },
       {
         "name": "rotation",
         "type": "number[]",
-        "description": "Normalized quaternion x/y/z/w; omitted preserves rotation.",
+        "description": "New rotation {x, y, z, w}. Leave it out to keep the current one.",
         "optional": true
       },
       {
         "name": "scale",
         "type": "number[]",
-        "description": "Three positive finite scale coordinates; omitted preserves scale.",
+        "description": "New scale {x, y, z}. Leave it out to keep the current one.",
         "optional": true
       }
     ],
@@ -428,17 +428,17 @@
   {
     "name": "dungeons.destroy_gizmo",
     "kind": "action",
-    "summary": "Destroy one offline template Gizmo through native DestroyProps, confirm original Undo and preserve surviving local selection.",
+    "summary": "Remove a gizmo from the dungeon template.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "gizmo",
         "type": "MT2Handle",
-        "description": "Current Gizmo in this offline template."
+        "description": "Handle of a gizmo in the dungeon template, from dungeons.gizmos."
       }
     ],
     "returns": "table",
@@ -456,33 +456,33 @@
   {
     "name": "dungeons.duplicate_gizmo",
     "kind": "action",
-    "summary": "Duplicate one offline template Gizmo through native payment, Duplicate, inverse graph and Undo, preserving local selection.",
+    "summary": "Buy a copy of a gizmo in the dungeon template.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "gizmo",
         "type": "MT2Handle",
-        "description": "Current Gizmo in this offline template."
+        "description": "Handle of a gizmo in the dungeon template, from dungeons.gizmos."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite destination coordinates within the current Region."
+        "description": "New position {x, y, z}."
       },
       {
         "name": "rotation",
         "type": "number[]",
-        "description": "Normalized quaternion x/y/z/w; omitted preserves rotation.",
+        "description": "New rotation {x, y, z, w}. Leave it out to keep the current one.",
         "optional": true
       },
       {
         "name": "scale",
         "type": "number[]",
-        "description": "Three positive finite scale coordinates; omitted preserves scale.",
+        "description": "New scale {x, y, z}. Leave it out to keep the current one.",
         "optional": true
       }
     ],
@@ -501,39 +501,39 @@
   {
     "name": "dungeons.place_gizmo",
     "kind": "action",
-    "summary": "Place a Door, Key or Treasure in the offline template through original purchase, creation, inverse graph and Undo; native cost and sound apply.",
+    "summary": "Buy and place a door, key or treasure in the dungeon template.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "tool",
         "type": "string",
-        "description": "Native placement family: door, key or treasure."
+        "description": "\"door\", \"key\" or \"treasure\"."
       },
       {
         "name": "type",
         "type": "string",
-        "description": "Native Gizmo type resource key."
+        "description": "Type of the gizmo, as in dungeons.gizmos."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite world position coordinates."
+        "description": "Position {x, y, z}."
       },
       {
         "name": "variant",
         "type": "string",
-        "description": "Native variant resource key.",
+        "description": "Variant of the gizmo, as in dungeons.gizmos.",
         "optional": true,
         "default": ""
       },
       {
         "name": "rotation",
         "type": "number[]",
-        "description": "Normalized quaternion x/y/z/w.",
+        "description": "Rotation {x, y, z, w}.",
         "optional": true,
         "default": [
           0,
@@ -545,7 +545,7 @@
       {
         "name": "scale",
         "type": "number[]",
-        "description": "Three positive scale coordinates.",
+        "description": "Scale {x, y, z}.",
         "optional": true,
         "default": [
           1,
@@ -571,17 +571,17 @@
   {
     "name": "dungeons.buildings",
     "kind": "query",
-    "summary": "List Building handles, types, variants and positions in one Dungeon scene.",
+    "summary": "List the buildings and portals inside a dungeon.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index; omitted selects the authored template scene.",
+        "description": "Index from dungeons.instances. Leave it out for the dungeon template that the player edits.",
         "optional": true
       }
     ],
@@ -599,32 +599,32 @@
   {
     "name": "dungeons.place_building",
     "kind": "action",
-    "summary": "Place a native Building or DungeonPortal through an isolated original Build receiver and maker/Undo. Requires the requested offline template to already be the native active scene; normal native tool and selection changes apply.",
+    "summary": "Place a building or portal in a dungeon. The player must have this dungeon open in the editor.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "type",
         "type": "string",
-        "description": "Existing native BuildingDefinition type; DungeonPortal is supported, DungeonExterior and Scenery are excluded."
+        "description": "Building type, for example DungeonPortal. DungeonExterior and Scenery do not work here."
       },
       {
         "name": "variant",
         "type": "string",
-        "description": "Existing native filtered Building variant key."
+        "description": "Variant of the building, as in dungeons.buildings."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite coordinates within the active template Region."
+        "description": "Position {x, y, z} inside the dungeon."
       },
       {
         "name": "rotation",
         "type": "number[]",
-        "description": "Normalized quaternion x/y/z/w.",
+        "description": "Rotation {x, y, z, w}.",
         "optional": true,
         "default": [
           0,
@@ -636,7 +636,7 @@
       {
         "name": "scale",
         "type": "number[]",
-        "description": "Three positive finite scale coordinates.",
+        "description": "Scale {x, y, z}.",
         "optional": true,
         "default": [
           1,
@@ -662,17 +662,17 @@
   {
     "name": "dungeons.configure_instances",
     "kind": "action",
-    "summary": "Run the original native config transaction and confirm desired count; normal native costs apply.",
+    "summary": "Set how many copies of a dungeon can run at once. The normal price applies.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "count",
         "type": "integer",
-        "description": "Desired number of instances, 1..10."
+        "description": "Number of copies, 1 to 10."
       }
     ],
     "returns": "table",
@@ -689,17 +689,17 @@
   {
     "name": "dungeons.set_atmosphere",
     "kind": "action",
-    "summary": "Run the native Dungeon sound command and confirm the selected atmosphere.",
+    "summary": "Choose the background sound of a dungeon.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "atmosphere",
         "type": "integer",
-        "description": "Native atmosphere row, 0..5."
+        "description": "Sound 0 to 5, in the order of the game's dungeon sound list."
       }
     ],
     "returns": "table",
@@ -716,27 +716,27 @@
   {
     "name": "dungeons.set_lighting",
     "kind": "action",
-    "summary": "Apply native lighting inputs and confirm the exact 23 authored light values from native conversion.",
+    "summary": "Set all lighting values of a dungeon at once.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "spinners",
         "type": "integer[]",
-        "description": "Four native raw integer Spinner inputs in native widget order."
+        "description": "The four number fields of the game's lighting window, in order."
       },
       {
         "name": "sliders",
         "type": "integer[]",
-        "description": "Three native raw integer Slider inputs in native widget order."
+        "description": "The three sliders of the game's lighting window, in order."
       },
       {
         "name": "colors",
         "type": "table",
-        "description": "Four RGBA color arrays, each with four finite channels in 0..1."
+        "description": "Four colors {r, g, b, a} with values from 0 to 1."
       }
     ],
     "returns": "table",
@@ -754,22 +754,22 @@
   {
     "name": "dungeons.set_palette",
     "kind": "action",
-    "summary": "Set the four packed palette colors and defaults flag through native explicit-owner leaves; existing cells retain their colors.",
+    "summary": "Set the four colors for new dungeon cells. Existing cells keep their colors.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "colors",
         "type": "table",
-        "description": "Four RGBA color arrays, each with four finite channels in 0..1."
+        "description": "Four colors {r, g, b, a} with values from 0 to 1."
       },
       {
         "name": "defaults",
         "type": "boolean",
-        "description": "Use Theme defaults for subsequent native tile edits.",
+        "description": "true uses the theme's own colors for new cells.",
         "optional": true,
         "default": false
       }
@@ -789,22 +789,22 @@
   {
     "name": "dungeons.open_cell",
     "kind": "action",
-    "summary": "Open one eligible cell through an isolated native edit and Undo transaction; existing open cells return changed=false.",
+    "summary": "Dig out a dungeon cell. Nothing happens if it is already open.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "cell",
         "type": "integer",
-        "description": "Zero-based authored layout cell index."
+        "description": "Index of the cell, from dungeons.layout."
       },
       {
         "name": "theme",
         "type": "string",
-        "description": "Existing native ThemeManager resource key."
+        "description": "Name of the theme, as in dungeons.layout."
       }
     ],
     "returns": "table",
@@ -822,17 +822,17 @@
   {
     "name": "dungeons.close_cell",
     "kind": "action",
-    "summary": "Close one unobstructed open cell through the native edit and Undo transaction; closed cells return changed=false.",
+    "summary": "Fill in an empty dungeon cell. Nothing happens if it is already closed.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "cell",
         "type": "integer",
-        "description": "Zero-based authored layout cell index."
+        "description": "Index of the cell, from dungeons.layout."
       }
     ],
     "returns": "table",
@@ -850,22 +850,22 @@
   {
     "name": "dungeons.set_cell_theme",
     "kind": "action",
-    "summary": "Apply a native Theme to one open cell through the native edit and Undo transaction.",
+    "summary": "Change the theme of an open dungeon cell.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "cell",
         "type": "integer",
-        "description": "Zero-based authored layout cell index."
+        "description": "Index of the cell, from dungeons.layout."
       },
       {
         "name": "theme",
         "type": "string",
-        "description": "Existing native ThemeManager resource key."
+        "description": "Name of the theme, as in dungeons.layout."
       }
     ],
     "returns": "table",
@@ -882,17 +882,17 @@
   {
     "name": "dungeons.apply_cell_palette",
     "kind": "action",
-    "summary": "Apply the current Dungeon palette to one open cell through native SetCellData and Undo.",
+    "summary": "Color an open dungeon cell with the dungeon's current palette.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "cell",
         "type": "integer",
-        "description": "Zero-based authored layout cell index."
+        "description": "Index of the cell, from dungeons.layout."
       }
     ],
     "returns": "table",
@@ -909,12 +909,12 @@
   {
     "name": "dungeons.make_instance",
     "kind": "action",
-    "summary": "Run native MakeInstance and confirm one appended pool member; native camera effects apply.",
+    "summary": "Start one more copy of a dungeon.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       }
     ],
     "returns": "table",
@@ -931,17 +931,17 @@
   {
     "name": "dungeons.destroy_instance",
     "kind": "action",
-    "summary": "Run native DestroyInstance and confirm removal from its Dungeon pool.",
+    "summary": "Delete a running copy of a dungeon.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index within this Dungeon pool, not array position."
+        "description": "The index field from dungeons.instances, not the position in the list."
       }
     ],
     "returns": "table",
@@ -958,17 +958,17 @@
   {
     "name": "dungeons.reset_instance",
     "kind": "action",
-    "summary": "Run native Instance Reset and confirm the same pool member is retained unstarted.",
+    "summary": "Reset a dungeon copy so that players can start it again.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index within this Dungeon pool, not array position."
+        "description": "The index field from dungeons.instances, not the position in the list."
       }
     ],
     "returns": "table",
@@ -985,17 +985,17 @@
   {
     "name": "dungeons.force_reset_instance",
     "kind": "action",
-    "summary": "Run native Instance ForceReset and confirm the same pool member is retained unstarted.",
+    "summary": "Reset a dungeon copy with the game's forced reset.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index within this Dungeon pool, not array position."
+        "description": "The index field from dungeons.instances, not the position in the list."
       }
     ],
     "returns": "table",
@@ -1012,27 +1012,27 @@
   {
     "name": "dungeons.set_gizmo_state",
     "kind": "action",
-    "summary": "Run original native Gizmo SetState including trigger, Door unlock, animation and gameplay callbacks, then confirm state/trigger/scene unlocked bits. Requires the requested native active scene; the original info_gizmo Window is rebound to this target without human input.",
+    "summary": "Trigger, unlock or reset a gizmo as the game does, with animation and effects. The player must have this dungeon scene open.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "gizmo",
         "type": "MT2Handle",
-        "description": "Current Gizmo in the selected active Dungeon scene."
+        "description": "Handle of the gizmo, from dungeons.gizmos."
       },
       {
         "name": "state",
         "type": "integer",
-        "description": "Original native State choice 1..3; non-Door Gizmos accept trigger=1 or reset=3."
+        "description": "State 1 to 3. For anything but doors, 1 triggers and 3 resets."
       },
       {
         "name": "instance",
         "type": "integer",
-        "description": "Saved Instance.index; omitted selects the authored template scene.",
+        "description": "Index from dungeons.instances. Leave it out for the dungeon template that the player edits.",
         "optional": true
       }
     ],
@@ -1052,33 +1052,33 @@
   {
     "name": "dungeons.move_building",
     "kind": "action",
-    "summary": "Move one native Building or DungeonPortal through the original Move/Undo transaction. Requires the requested offline template to already be the native active scene; normal native tool and selection changes apply.",
+    "summary": "Move a building or portal in a dungeon. The player must have this dungeon open in the editor.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Current native Building in this offline template; DungeonExterior and Scenery are excluded."
+        "description": "Handle of a building in the dungeon template, from dungeons.buildings."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite destination coordinates within the active template Region."
+        "description": "New position {x, y, z} inside the dungeon."
       },
       {
         "name": "rotation",
         "type": "number[]",
-        "description": "Normalized quaternion x/y/z/w; omitted preserves rotation.",
+        "description": "New rotation {x, y, z, w}. Leave it out to keep the current one.",
         "optional": true
       },
       {
         "name": "scale",
         "type": "number[]",
-        "description": "Three positive finite scale coordinates; omitted preserves scale.",
+        "description": "New scale {x, y, z}. Leave it out to keep the current one.",
         "optional": true
       }
     ],
@@ -1102,17 +1102,17 @@
   {
     "name": "dungeons.destroy_building",
     "kind": "action",
-    "summary": "Remove one native Building or DungeonPortal through original DestroyProps and confirm retained native Undo. Requires the requested offline template to already be the native active scene; normal native tool and selection changes apply.",
+    "summary": "Remove a building or portal from a dungeon. The player must have this dungeon open in the editor.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Current native Building in this offline template; DungeonExterior and Scenery are excluded."
+        "description": "Handle of a building in the dungeon template, from dungeons.buildings."
       }
     ],
     "returns": "table",
@@ -1135,33 +1135,33 @@
   {
     "name": "dungeons.duplicate_building",
     "kind": "action",
-    "summary": "Duplicate one native Building or DungeonPortal through original payment, Duplicate, native release edit, selection and Undo transaction. Requires the requested offline template to already be the native active scene; normal native tool and selection changes apply.",
+    "summary": "Buy a copy of a building or portal in a dungeon. The player must have this dungeon open in the editor.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current root DungeonExterior handle with epoch and decimal UID string."
+        "description": "Handle of the dungeon, from dungeons.list."
       },
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Current native Building in this offline template; DungeonExterior and Scenery are excluded."
+        "description": "Handle of a building in the dungeon template, from dungeons.buildings."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite destination coordinates within the active template Region."
+        "description": "New position {x, y, z} inside the dungeon."
       },
       {
         "name": "rotation",
         "type": "number[]",
-        "description": "Normalized quaternion x/y/z/w; omitted preserves rotation.",
+        "description": "New rotation {x, y, z, w}. Leave it out to keep the current one.",
         "optional": true
       },
       {
         "name": "scale",
         "type": "number[]",
-        "description": "Three positive finite scale coordinates; omitted preserves scale.",
+        "description": "New scale {x, y, z}. Leave it out to keep the current one.",
         "optional": true
       }
     ],

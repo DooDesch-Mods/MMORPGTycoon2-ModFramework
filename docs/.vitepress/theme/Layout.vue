@@ -10,53 +10,72 @@ const currentPath = computed(() => '/' + page.value.relativePath.replace(/\.md$/
 const primaryLinks = [
   { text: 'Home', href: '/index.html' },
   { text: 'Quickstart', href: '/quickstart.html' },
+  { text: 'Guides', href: '/guides/how-mods-work.html', prefix: '/guides/' },
   { text: 'API', href: '/reference/index.html', prefix: '/reference/' },
-  { text: 'For agents', href: '/agents/start.html', prefix: '/agents/' },
 ]
 
 const entryLinks = [
   { text: 'Create your first mod', href: '/quickstart.html' },
+  { text: 'What you can mod', href: '/guides/what-you-can-mod.html' },
+  { text: 'How mods work', href: '/guides/how-mods-work.html' },
+  { text: 'Cookbook', href: '/guides/cookbook.html' },
   { text: 'API reference', href: '/reference/index.html' },
-  { text: 'Compatibility', href: '/compatibility.html' },
-  { text: 'For coding agents', href: '/agents/start.html' },
+  { text: 'Troubleshooting', href: '/guides/troubleshooting.html' },
 ]
 
 const guideLinks = [
-  { text: 'Install with Vortex', href: '/guides/vortex.html' },
+  { text: 'Change game values', href: '/guides/change-game-values.html' },
+  { text: 'Windows and apps', href: '/recipes/lua-apps.html' },
+  { text: 'Events and shortcuts', href: '/guides/events-input.html' },
+  { text: 'Read the world', href: '/recipes/world-queries.html' },
+  { text: 'Change the world', href: '/guides/world-actions.html' },
   { text: 'Settings and storage', href: '/guides/config-storage.html' },
-  { text: 'Events and input', href: '/guides/events-input.html' },
-  { text: 'Lua apps and dashboards', href: '/recipes/lua-apps.html' },
-  { text: 'World actions', href: '/guides/world-actions.html' },
-  { text: 'Gameplay APIs', href: '/experimental/gameplay.html' },
-  { text: 'Import GLB scenery', href: '/guides/scenery.html' },
-  { text: 'Patch callbacks', href: '/experimental/patches.html' },
-  { text: 'Profile a mod', href: '/guides/profiling.html' },
+  { text: 'Add a 3D model', href: '/guides/scenery.html' },
+  { text: 'Hook a game function', href: '/experimental/patches.html' },
+  { text: 'Check what your mod costs', href: '/guides/profiling.html' },
+  { text: 'Gameplay functions', href: '/experimental/gameplay.html' },
 ]
 
 const referenceLinks = [
   { text: 'Events', href: '/reference/events.html' },
   { text: 'Types', href: '/reference/types.html' },
-  { text: 'Native C++ plugins', href: '/reference/native.html' },
-  { text: 'Manifests', href: '/reference/manifests.html' },
-  { text: 'Command line', href: '/reference/cli.html' },
   { text: 'Capabilities', href: '/reference/capabilities.html' },
+  { text: 'mod.json', href: '/reference/manifests.html' },
+  { text: 'Command line', href: '/reference/cli.html' },
+  { text: 'Native C++ API', href: '/reference/native.html' },
   { text: 'API changes', href: '/reference/changes.html' },
+]
+
+const nativeLinks = [
+  { text: 'Overview', href: '/experimental/index.html' },
+  { text: 'Native C++ API', href: '/reference/native.html' },
+  { text: 'Windows and documents', href: '/experimental/native-document-ui.html' },
+  { text: 'Desktop icon', href: '/experimental/native-app-integration.html' },
+  { text: 'Native services', href: '/experimental/native-services.html' },
 ]
 
 const projectLinks = [
+  { text: 'Install with Vortex', href: '/guides/vortex.html' },
+  { text: 'Compatibility', href: '/compatibility.html' },
+  { text: 'C++ plugins', href: '/experimental/index.html' },
+  { text: 'For AI agents', href: '/agents/start.html' },
   { text: 'Build from source', href: '/contributing/build.html' },
-  { text: 'API changes', href: '/reference/changes.html' },
 ]
+
+// The Lua guides live next to the C++ pages in experimental/.
+const luaGuides = ['/experimental/patches.html', '/experimental/gameplay.html']
+const native = computed(() => currentPath.value.startsWith('/experimental/') && !luaGuides.includes(currentPath.value))
 
 const section = computed(() => {
   if (currentPath.value.startsWith('/reference/')) return { title: 'Reference', links: referenceLinks }
-  if (currentPath.value.startsWith('/agents/') || currentPath.value.startsWith('/contributing/')) return { title: 'Project', links: projectLinks }
+  if (native.value) return { title: 'C++ plugins', links: nativeLinks }
   return { title: 'Guides', links: guideLinks }
 })
 
 const sectionLabel = computed(() => {
   if (currentPath.value.startsWith('/reference/')) return 'API reference'
-  if (currentPath.value.startsWith('/agents/')) return 'For coding agents'
+  if (native.value) return 'C++ plugins'
+  if (currentPath.value.startsWith('/agents/')) return 'For AI agents'
   if (currentPath.value.startsWith('/contributing/')) return 'Development'
   return 'Documentation'
 })
@@ -94,7 +113,7 @@ onContentUpdated(() => {
     <form id="docs-search" role="search" :action="withBase('/reference/index.html')" method="get">
       <label for="docs-search-input">Search documentation</label>
       <div class="search-controls">
-        <input id="docs-search-input" name="q" type="search" placeholder="Try world events or ui.window" autocomplete="off" aria-controls="search-results">
+        <input id="docs-search-input" name="q" type="search" placeholder="Try quests, monsters or ui.window" autocomplete="off" aria-controls="search-results">
         <button type="submit">Search</button>
       </div>
     </form>
@@ -123,10 +142,15 @@ onContentUpdated(() => {
           <a v-for="link in section.links" :key="link.href" :href="withBase(link.href)" :aria-current="link.href === currentPath ? 'page' : undefined">{{ link.text }}</a>
         </nav>
       </div>
+      <div class="sidebar-section">
+        <p class="eyebrow">More</p>
+        <nav aria-label="More">
+          <a v-for="link in projectLinks" :key="link.href" :href="withBase(link.href)" :aria-current="link.href === currentPath ? 'page' : undefined">{{ link.text }}</a>
+        </nav>
+      </div>
       <div class="sidebar-note">
         <strong>Framework {{ contract.framework_version }}</strong>
         <p>Lua API {{ contract.api_version }} - native ABI {{ contract.abi_version }}</p>
-        <a :href="withBase('/contributing/build.html')">Build from source <span aria-hidden="true">↗</span></a>
       </div>
     </aside>
     <article class="docs-content vp-doc">
@@ -138,13 +162,13 @@ onContentUpdated(() => {
   <footer class="site-footer framework-footer">
     <div>
       <a class="footer-brand" :href="withBase('/index.html')">MT2 Mod Framework</a>
-      <p>Independent tools for MMORPG Tycoon 2 modders.</p>
+      <p>Mod loader and modding API for MMORPG Tycoon 2.</p>
       <p class="footer-support">🛟 <strong>Need help or found a bug?</strong> Get support at <a href="https://support.doodesch.de/modframework">support.doodesch.de/modframework</a>.</p>
     </div>
     <div class="footer-status">
       <p>Lua, C++ and custom scenery.</p>
       <p>Original framework, documentation and icons: MIT.<br>Game imagery belongs to its respective owners.</p>
-      <a :href="withBase('/compatibility.html')">Compatibility and current limits <span aria-hidden="true">↗</span></a>
+      <a :href="withBase('/compatibility.html')">Compatibility <span aria-hidden="true">↗</span></a>
     </div>
   </footer>
 </template>

@@ -1,45 +1,86 @@
 ---
-title: Lua apps and world dashboards
+title: Windows and apps
 ---
 
-# Lua apps and world dashboards
+# Windows and apps
 
-Lua API **1.1.0** adds a central launcher, native windows, document layouts and richer read-only world snapshots. Set `api_version` to `1.1.0` in your manifest so older runtimes reject the package with a version error. API 1.0 mods keep working. These additions require Framework 0.2.4 or newer.
+There are several ways to show something. All need the capability `ui`.
 
-## Start from a complete app
+| Function | Use it for | Status |
+| --- | --- | --- |
+| [`ui.window`](../reference/functions/ui-window.md) | Tools and quick overviews. A few lines of code. | Stable |
+| [`ui.overlay`](../reference/functions/ui-overlay.md) | Information on the screen without a window. The mouse passes through. | Stable |
+| [`ui.notify`](../reference/functions/ui-notify.md) | A short message for a few seconds. | Stable |
+| [`ui.native`](../reference/functions/ui-native.md) | Windows that look like the game's own, with images. You set every position. | Experimental |
+| [`ui.document`](../reference/functions/ui-document.md) | Lists, columns and long content. The layout arranges itself. | Experimental |
 
-1. Copy `examples/native-app` from the source or SDK examples into your profile's `mods` folder.
-2. Open **Mods...**, select **Native App**, then choose **Open Hello native Lua**.
-3. Enter a name and select **Say hello**.
-4. Change the greeting in `main.lua` and select **Reload** in Mods.
+## A simple window
 
-The [complete native app](../reference/functions/ui-native.md) uses the game's own blue window, text field and button. It needs only the `ui` capability. No extra hotkey, compiler or native plugin is needed.
+```lua
+local enabled, amount = true, 5
 
-Call `mt2.ui.app` from every `render` callback, including while closed. It returns `open_requested` only to this mod. Keep your open state and input values in Lua. Call `mt2.ui.native` when open, adopt `result.open`, and process `clicked` and `values` once per frame. `ready=false` means the game mode is not ready yet. Register these calls directly in `render`, outside `mt2.ui.window`.
+mt2.ui.window("My mod", function()
+    mt2.ui.text("Hello!")
+    enabled = mt2.ui.checkbox("Enabled", enabled)
+    amount = mt2.ui.number("Amount", amount, 1, 10)
+    if mt2.ui.button("Say hello") then mt2.log.info("Hello") end
+end)
+```
 
-Each mod owns one app. `desktop=true` adds an optional game-desktop icon; `icon="assets/icon.png"` supplies your own package PNG. The central Mods launcher remains the default entry point.
+Create the window once. The function draws its contents on every frame, so keep it short. Buttons cannot call experimental gameplay functions directly, see [Which call goes where](../guides/how-mods-work.md#which-call-goes-where).
 
-Native widgets support text, inputs, buttons, tabs, list rows, panels and PNG images. Positions, widget IDs, styles, sizes and input budgets stay fixed for one Lua instance. Reload Lua to change the layout. Native plugins still need a restart. A replacement that fails during preparation leaves the old Lua instance active; errors in a later render callback disable the replacement and retain their cause.
+## All widgets
 
-For a native image widget, set `path="assets/preview.png"`. Assets are confined to this mod's package. Images are limited to 1 MiB and 2048 pixels per dimension, with 128 unique previews per session. Loaded PNGs stay immutable for the session; restart after changing bytes at the same path. No general filesystem access is exposed to Lua.
-
-## Lists and flexible layouts
-
-`examples/document-app` provides a searchable list and detail panel using [mt2.ui.document](../reference/functions/ui-document.md). The document renderer handles columns, scrollable panels, selectable rows, inputs, buttons and balanced rendering scopes. Use stable IDs that are unique throughout a document so events stay unambiguous. Lua document images are not exposed; use a native image widget for packaged PNGs.
-
-UI operations are experimental. Their fields and limits are described in the generated Lua types and the [native UI protocol](../experimental/native-document-ui.md). UI results report clicks, values and visibility, not confirmation of a world mutation.
-
-## Read the world without scanning it every frame
-
-`examples/world-dashboard` registers a native app and reads snapshots once a second while open:
-
-| Function | Data |
+| Widget | Function |
 | --- | --- |
-| [`mt2.objects.building`](../reference/functions/objects-building.md) | Type, variant, position, quaternion rotation, scale and dungeon membership |
-| [`mt2.world.region`](../reference/functions/world-region.md) | Ownership, native type and the current configured region purchase price at one position |
-| [`mt2.world.simulation`](../reference/functions/world-simulation.md) | Cash, logged-in subscribers, clock and an optional current ledger with 20 categories |
-| [`mt2.world.software`](../reference/functions/world-software.md) | Native rating and fun values |
+| Text, heading, line | `ui.text`, `ui.heading`, `ui.separator` |
+| Button | `ui.button` |
+| Switch, number, text field | `ui.checkbox`, `ui.number`, `ui.input` |
+| List to choose from, color | `ui.choice`, `ui.color` |
+| Table, progress bar | `ui.table`, `ui.progress` |
+| Explanation for the last widget | `ui.tooltip` |
+| Next widget on the same line | `ui.same_line` |
 
-Read these in a game-thread `update` or `world_ready` callback with the required `world.read` or `objects.read` capability. Check `mt2.world.status().loaded` first. Handles expire on world changes and deleted objects are rejected. Keep UIDs as strings; rotation is `[x,y,z,w]`, scale is `[x,y,z]`. Native type and variant names are identifiers, not localized labels. Ledger category IDs remain the game's numeric IDs 0-19; the API does not invent names or history.
+The `widgets` example shows them, together with an overlay:
 
-These reads work without a Multiplayer controller. A local mod can show them, but it cannot change the simulation. Existing action requests keep their capability and Multiplayer authority guards; only a confirmed action result counts as success.
+<<< ../../examples/widgets/main.lua{lua}
+
+## An app in the Mods window
+
+`ui.app` gives your mod an **Open** button in the Mods window. Players then need no extra shortcut. With `desktop = true`, the mod also gets an icon on the game desktop.
+
+This is the complete `native-app` example:
+
+<<< ../../examples/native-app/main.lua{lua}
+
+1. Call `ui.app` on every frame, also while your window is closed. `open_requested` is true once after the player clicked **Open**.
+2. Call `ui.native` while the window is open, directly in `render` and not inside `ui.window`.
+3. `ready` is false while the game switches screens. Try again on the next frame.
+4. `clicked` lists the buttons that were pressed since the last call, `values` the changed inputs. Keep the values in your own variables.
+5. `open` becomes false when the player closes the window.
+
+Texts and values can change at any time. Positions, sizes and widget IDs change only after a reload.
+
+## Widgets of `ui.native`
+
+| Type | Notes |
+| --- | --- |
+| `text` | `size` and `tone` (`muted`, `error`) |
+| `button` | `style`: `button`, `tab`, `row` or `quiet` |
+| `input` | `value`, `max_bytes` up to 1024. `submit = "send"` presses the button with the ID `send` on Enter. |
+| `image` | `path` to a PNG in your `assets` folder, 1 MiB and 2048 x 2048 pixels at most |
+| `panel` | Background area, `tone`: `subtle` or `preview` |
+
+Every widget needs `id`, `x`, `y`, `width` and `height`. The window is 400 to 1100 wide and 300 to 640 high.
+
+## Lists and columns
+
+`ui.document` takes a tree of widgets and arranges it. `examples/document-app` is a searchable list with a detail view:
+
+<<< ../../examples/document-app/main.lua{lua}
+
+The widget types are `text`, `button`, `input`, `selectable`, `separator`, `space`, `panel` and `columns`. Every ID may appear only once in the document. A document can have 200 widgets, 8 levels and 4 columns.
+
+## Show data from the world
+
+Read the data once a second with `mt2.timer.every`, and only draw it in `render`. `examples/world-dashboard` does that with cash, subscribers and the selected building. [Read the world](world-queries.md) lists what you can show.

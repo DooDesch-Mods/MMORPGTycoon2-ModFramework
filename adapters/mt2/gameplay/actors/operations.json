@@ -4,7 +4,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ActorRegion[]",
-    "summary": "List saved root Region IDs and native level bounds.",
+    "summary": "List the region IDs of the world with their lowest and highest level.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -23,12 +23,12 @@
       {
         "name": "region",
         "type": "integer",
-        "description": "Optional root Region saved ID; omit for all root Regions.",
+        "description": "Region ID from actors.regions. Leave it out for the whole world.",
         "optional": true
       }
     ],
     "returns": "MT2Actor[]",
-    "summary": "List current root-world NPCs, Monsters and Bosses with exact handles and native manager membership.",
+    "summary": "List all NPCs, monsters and bosses in the overworld.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -49,12 +49,12 @@
       {
         "name": "region",
         "type": "integer",
-        "description": "Optional root Region saved ID; omit for all root Regions.",
+        "description": "Region ID from actors.regions. Leave it out for the whole world.",
         "optional": true
       }
     ],
     "returns": "MT2Actor[]",
-    "summary": "List current root-world NPCs with exact handles and native manager membership.",
+    "summary": "List all NPCs in the overworld.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -75,12 +75,12 @@
       {
         "name": "region",
         "type": "integer",
-        "description": "Optional root Region saved ID; omit for all root Regions.",
+        "description": "Region ID from actors.regions. Leave it out for the whole world.",
         "optional": true
       }
     ],
     "returns": "MT2Actor[]",
-    "summary": "List current root-world Monsters with exact handles and native manager membership.",
+    "summary": "List all monsters in the overworld.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -101,11 +101,11 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       }
     ],
     "returns": "MT2Actor",
-    "summary": "Read a current root-world actor's identity, transform, character and level; NPCs include online/tint/command state.",
+    "summary": "Read an actor's name, position, character type and level. NPCs also include their online mode and tint.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -125,11 +125,11 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       }
     ],
     "returns": "MT2NpcQuest[]",
-    "summary": "Read a QuestGiver NPC's owned quest slots, authored fields, destination handles and daily counters with reciprocal weak ownership checks.",
+    "summary": "List the quests of a quest giver with their goals, rewards and daily counters.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -148,11 +148,11 @@
       {
         "name": "handle",
         "type": "MT2NpcQuestHandle",
-        "description": "Current quest owner/epoch/slot/sequence handle returned by quests.list."
+        "description": "Handle of the quest, from quests.list."
       }
     ],
     "returns": "MT2NpcQuest",
-    "summary": "Read a quest only while its exact current owner, slot and sequence still match.",
+    "summary": "Read one quest again.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -171,11 +171,11 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       }
     ],
     "returns": "MT2QuestEditResult",
-    "summary": "Generate and append a native quest for a QuestGiver with fewer than five quests and an existing Building fallback destination. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.",
+    "summary": "Add a generated quest to a quest giver. An NPC can have five quests, and the world needs at least one building as a destination.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -200,11 +200,11 @@
       {
         "name": "handle",
         "type": "MT2NpcQuestHandle",
-        "description": "Current quest owner/epoch/slot/sequence handle returned by quests.list."
+        "description": "Handle of the quest, from quests.list."
       }
     ],
     "returns": "MT2QuestEditResult",
-    "summary": "Remove a current quest through native NPC lifetime cleanup and verify its expired visitor references and reindexed survivors. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.",
+    "summary": "Remove a quest from its NPC. The quests after it move up one slot.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -229,16 +229,16 @@
       {
         "name": "handle",
         "type": "MT2NpcQuestHandle",
-        "description": "Current quest owner/epoch/slot/sequence handle returned by quests.list."
+        "description": "Handle of the quest, from quests.list."
       },
       {
         "name": "slot",
         "type": "integer",
-        "description": "Current zero-based destination slot in this NPC's quest list."
+        "description": "Slot to swap with. The first slot is 0."
       }
     ],
     "returns": "MT2QuestEditResult",
-    "summary": "Swap two quest slots through native ReorderQuest and confirm the complete owner/global records. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.",
+    "summary": "Swap two quests in an NPC's list.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -263,16 +263,16 @@
       {
         "name": "handle",
         "type": "MT2NpcQuestHandle",
-        "description": "Current quest owner/epoch/slot/sequence handle returned by quests.list."
+        "description": "Handle of the quest, from quests.list."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Nonempty authored title, at most 4096 UTF-8 bytes."
+        "description": "New title, 4096 bytes at most."
       }
     ],
     "returns": "MT2QuestEditResult",
-    "summary": "Assign the quest title through the native String method. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.",
+    "summary": "Change the title of a quest.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -297,16 +297,16 @@
       {
         "name": "handle",
         "type": "MT2NpcQuestHandle",
-        "description": "Current quest owner/epoch/slot/sequence handle returned by quests.list."
+        "description": "Handle of the quest, from quests.list."
       },
       {
         "name": "kills",
         "type": "integer",
-        "description": "Native kill target from 0 through 1000000."
+        "description": "Number of monsters, 0 to 1000000."
       }
     ],
     "returns": "MT2QuestEditResult",
-    "summary": "Set the authored kill count with the original selector's field semantics. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.",
+    "summary": "Change how many monsters a quest asks for.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -331,29 +331,29 @@
       {
         "name": "handle",
         "type": "MT2NpcQuestHandle",
-        "description": "Current quest owner/epoch/slot/sequence handle returned by quests.list."
+        "description": "Handle of the quest, from quests.list."
       },
       {
         "name": "defaults",
         "type": "boolean",
-        "description": "Use native default awards; cannot be combined with xp or gold.",
+        "description": "true uses the default rewards. Leave out xp and gold then.",
         "optional": true
       },
       {
         "name": "xp",
         "type": "integer",
-        "description": "Custom XP reward from 0 through int32 maximum; required with gold when defaults is false.",
+        "description": "XP reward. Set it together with gold.",
         "optional": true
       },
       {
         "name": "gold",
         "type": "integer",
-        "description": "Custom gold reward from 0 through int32 maximum; required with xp when defaults is false.",
+        "description": "Gold reward. Set it together with xp.",
         "optional": true
       }
     ],
     "returns": "MT2QuestEditResult",
-    "summary": "Set custom or default awards through the original native reward setters. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.",
+    "summary": "Set the XP and gold a quest pays, or go back to the default rewards.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -378,22 +378,22 @@
       {
         "name": "handle",
         "type": "MT2NpcQuestHandle",
-        "description": "Current quest owner/epoch/slot/sequence handle returned by quests.list."
+        "description": "Handle of the quest, from quests.list."
       },
       {
         "name": "destination",
         "type": "MT2Handle",
-        "description": "Current native Building, Monster Zone, Elite Monster or NPC destination handle."
+        "description": "Handle of a building, monster zone, elite monster or NPC."
       },
       {
         "name": "kills",
         "type": "integer",
-        "description": "Optional Zone kill target from 1 through 1000000; other destination families use their native defaults.",
+        "description": "Number of kills if the destination is a monster zone, 1 to 1000000.",
         "optional": true
       }
     ],
     "returns": "MT2QuestDestinationResult",
-    "summary": "Run original SetDestination with the native default action, then verify all global quest records, reciprocal weak links, its single-operation native Undo inverse, recalculation task and unchanged ledger.",
+    "summary": "Send a quest to another building, monster zone, elite monster or NPC.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -418,11 +418,11 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current definition handle from characters.list; phases are owned native slots."
+        "description": "Handle of the boss character, from characters.list."
       }
     ],
     "returns": "MT2BossPhase[]",
-    "summary": "Read native phase order, health, VFX/color and owner ability-slot membership.",
+    "summary": "Read a boss character's phases with their health, effect, color and abilities.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -441,21 +441,21 @@
       {
         "name": "character",
         "type": "MT2CharacterHandle",
-        "description": "Current kind 3 definition handle from characters.list."
+        "description": "Handle of a boss character (kind 3), from characters.list."
       },
       {
         "name": "region",
         "type": "integer",
-        "description": "Saved root Region ID containing the placement point."
+        "description": "ID of the region that contains the position, from actors.regions."
       },
       {
         "name": "pose",
         "type": "MT2ActorPose",
-        "description": "Complete finite native pose with a unit quaternion and positive scale."
+        "description": "Table with position, rotation (x, y, z, w) and scale."
       }
     ],
     "returns": "MT2Actor",
-    "summary": "Purchase a Boss for the original 1000 cash and create it through native AddBoss; verify exact accounting, actor membership/pose/type/level, original tag progression and unchanged native Undo.",
+    "summary": "Buy a boss for 1000 cash and place it.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -480,31 +480,31 @@
       {
         "name": "character",
         "type": "MT2CharacterHandle",
-        "description": "Current kind 1 definition for rank 0/1 or kind 4 definition for rank 2."
+        "description": "Handle from characters.list: a monster (kind 1) for rank 0 and 1, a dungeon boss (kind 4) for rank 2."
       },
       {
         "name": "region",
         "type": "integer",
-        "description": "Saved active root Region ID containing the placement point."
+        "description": "ID of the region that contains the position, from actors.regions."
       },
       {
         "name": "rank",
         "type": "integer",
-        "description": "Native Monster rank: 0 normal, 1 Elite, 2 DungeonBoss."
+        "description": "0 normal, 1 elite, 2 dungeon boss."
       },
       {
         "name": "level",
         "type": "integer",
-        "description": "Level within the native Region's current minimum/maximum bounds."
+        "description": "Level, within the range of the region."
       },
       {
         "name": "pose",
         "type": "MT2MonsterPose",
-        "description": "Finite position and unit quaternion. Original spawning uses unit object scale."
+        "description": "Table with position and rotation (x, y, z, w)."
       }
     ],
     "returns": "MT2Actor",
-    "summary": "Spawn through original MonsterManager methods, sound and LevelChanged; confirm native destroy Undo, release edit, global/manager counters, full actor and quest/visitor survivors, and unchanged ledger.",
+    "summary": "Place a single normal monster, elite or dungeon boss.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -529,26 +529,26 @@
       {
         "name": "character",
         "type": "MT2CharacterHandle",
-        "description": "Current native definition handle for the NPC appearance."
+        "description": "Handle of the character type the NPC looks like, from characters.list."
       },
       {
         "name": "region",
         "type": "integer",
-        "description": "Saved active root Region ID containing the placement point."
+        "description": "ID of the region that contains the position, from actors.regions."
       },
       {
         "name": "type",
         "type": "integer",
-        "description": "Native role: 0 QuestGiver, 1 Guard, 2 Service NPC."
+        "description": "0 quest giver, 1 guard, 2 class trainer."
       },
       {
         "name": "pose",
         "type": "MT2ActorPose",
-        "description": "Complete finite pose with unit quaternion and positive scale."
+        "description": "Table with position, rotation (x, y, z, w) and scale."
       }
     ],
     "returns": "MT2NpcPlacementResult",
-    "summary": "Create through original NPCManager AddNPC, including two generated quests for a QuestGiver. Verify native cash/destroy Undo, original TypeCost refund, release edit, tag progression, all quest/visitor and actor survivors, and unchanged ledger.",
+    "summary": "Place an NPC. A quest giver starts with two generated quests.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -573,16 +573,16 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       },
       {
         "name": "pose",
         "type": "MT2ActorPose",
-        "description": "Complete finite destination pose for a current on-map NPC, Monster or Boss. A Boss must stay within its native Region."
+        "description": "Table with the new position, rotation (x, y, z, w) and scale. A boss must stay in its region."
       }
     ],
     "returns": "MT2Actor",
-    "summary": "Move through native BeginEdit, Undo Open, DoMove, Close and EndEdit. Restore prior selection and verify the complete native inverse, pose, visual lifetime and surviving state. Native Boss movement preserves its existing respawn anchor; NPC/Monster movement updates its spawn point.",
+    "summary": "Move an NPC, monster or boss. NPCs and monsters respawn at the new place, a boss keeps its old respawn point.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -608,11 +608,11 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       }
     ],
     "returns": "MT2ActorRemovalResult",
-    "summary": "Remove an NPC or a Monster outside a generating Zone through original SelectionManager DestroyProp. Confirm UID/manager/spatial/selection absence, full quest and visitor cascade, native actor/quest inverse records, and unchanged zero-cost ledger.",
+    "summary": "Remove an NPC, or a monster that does not belong to a monster zone. Quests that depend on it are removed too.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -638,12 +638,12 @@
       {
         "name": "region",
         "type": "integer",
-        "description": "Optional saved root Region ID; omit for every root Region.",
+        "description": "Region ID from actors.regions. Leave it out for the whole world.",
         "optional": true
       }
     ],
     "returns": "MT2MonsterZone[]",
-    "summary": "Read current Monster Zones, native fixed-point polygons, authored properties and reciprocally owned generated Monster handles.",
+    "summary": "List the monster zones with their shape, level, density and monsters.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -664,11 +664,11 @@
       {
         "name": "handle",
         "type": "MT2ZoneHandle",
-        "description": "Exact current Monster Zone UID/epoch handle from monsters.zones."
+        "description": "Handle of the zone, from monsters.zones."
       }
     ],
     "returns": "MT2MonsterZone",
-    "summary": "Read a current Monster Zone only while its full UID and root manager membership match.",
+    "summary": "Read one monster zone again.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -688,26 +688,26 @@
       {
         "name": "character",
         "type": "MT2CharacterHandle",
-        "description": "Current kind 1 definition for generated Monsters."
+        "description": "Handle of the monster type (kind 1), from characters.list."
       },
       {
         "name": "region",
         "type": "integer",
-        "description": "Saved active root Region ID."
+        "description": "ID of the region, from actors.regions."
       },
       {
         "name": "level",
         "type": "integer",
-        "description": "Level within the native Region's current bounds."
+        "description": "Level, within the range of the region."
       },
       {
         "name": "stamps",
         "type": "MT2MonsterZoneStamp[]",
-        "description": "1 through 64 original native paint stamps, at most 16384 vertices total, in clear space without an existing Zone intersection."
+        "description": "1 to 64 shapes to paint. They must not touch another zone."
       }
     ],
     "returns": "MT2MonsterZone",
-    "summary": "Construct a private native Zone brush, paint and finish it with a private current-selection receiver. Native island/Region clipping applies. Verify final clipped geometry, generated Monsters and counters, complete native Undo, release points, unchanged survivors/quests/visitors/ledger, and owned receiver cleanup.",
+    "summary": "Paint a new monster zone and fill it with monsters.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -732,16 +732,16 @@
       {
         "name": "handle",
         "type": "MT2ZoneHandle",
-        "description": "Current Monster Zone handle."
+        "description": "Handle of the zone, from monsters.zones."
       },
       {
         "name": "settings",
         "type": "MT2MonsterZoneSettings",
-        "description": "One or more native definition, density or level fields."
+        "description": "Table with character, density, level or several of them."
       }
     ],
     "returns": "MT2MonsterZone",
-    "summary": "Apply original Zone properties and rebuild generated Monsters through the native Undo transaction. Confirm old UID retirement, complete make/destroy/edit inverses, replacement membership and all surviving state.",
+    "summary": "Change the monster type, density or level of a zone. Its monsters are replaced.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -766,11 +766,11 @@
       {
         "name": "handle",
         "type": "MT2ZoneHandle",
-        "description": "Current Monster Zone handle."
+        "description": "Handle of the zone, from monsters.zones."
       }
     ],
     "returns": "MT2MonsterZone",
-    "summary": "Destroy and rebuild this Zone's generated Monsters through original lifetime and native Undo methods; verify full ownership, retired UIDs, replacement members and untouched authored properties.",
+    "summary": "Replace all monsters of a zone with new ones.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -794,11 +794,11 @@
       {
         "name": "handle",
         "type": "MT2ZoneHandle",
-        "description": "Current Monster Zone handle."
+        "description": "Handle of the zone, from monsters.zones."
       }
     ],
     "returns": "MT2MonsterZoneRespawnResult",
-    "summary": "Run the original Zone respawn command for dead members and confirm preserved membership, original spawn positions, death/timer reset and unchanged native Undo and ledger.",
+    "summary": "Bring the dead monsters of a zone back at once.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -821,11 +821,11 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       }
     ],
     "returns": "MT2BossRemovalResult",
-    "summary": "Destroy a Boss through the original SelectionManager command and confirm its native 1000 cash refund and refund Undo. The native game does not retain a Boss recreation inverse; the result states this explicitly.",
+    "summary": "Remove a boss and get 1000 cash back. The game cannot undo the removal of the boss itself.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -849,11 +849,11 @@
       {
         "name": "handle",
         "type": "MT2ZoneHandle",
-        "description": "Current Monster Zone handle."
+        "description": "Handle of the zone, from monsters.zones."
       }
     ],
     "returns": "MT2MonsterZoneRemovalResult",
-    "summary": "Remove a Zone through original SelectionManager destruction, including generated Monsters and incoming quests. Confirm UID, manager, spatial and weak-reference retirement; complete native Zone/Monster/quest Undo records; exact counters and unchanged ledger.",
+    "summary": "Remove a monster zone, its monsters and the quests that lead to it.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -878,16 +878,16 @@
       {
         "name": "handle",
         "type": "MT2ZoneHandle",
-        "description": "Current Monster Zone handle to extend."
+        "description": "Handle of the zone to extend, from monsters.zones."
       },
       {
         "name": "stamps",
         "type": "MT2MonsterZoneStamp[]",
-        "description": "1 through 64 native paint stamps within this owned root Region."
+        "description": "1 to 64 shapes to add, inside a region you own."
       }
     ],
     "returns": "MT2ZonePaintResult",
-    "summary": "Extend an existing Monster Zone through the original private brush transaction. Native island/Region clipping and culling of intersecting Zone families apply. Confirm every stamp's authored/walkable snapshots, emitted actor births/retirements, complete native inverse coverage, quest/visitor cascade, release points and selection cleanup.",
+    "summary": "Make a monster zone larger. It takes over the area of other zones it touches.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -912,16 +912,16 @@
       {
         "name": "region",
         "type": "integer",
-        "description": "Current owned root Region saved ID."
+        "description": "ID of a region you own, from actors.regions."
       },
       {
         "name": "stamps",
         "type": "MT2MonsterZoneStamp[]",
-        "description": "1 through 64 native erase stamps within this Region."
+        "description": "1 to 64 shapes to erase, inside this region."
       }
     ],
     "returns": "MT2ZonePaintResult",
-    "summary": "Erase native Zone coverage through the original private brush across intersecting Zone families. Confirm complete authored/walkable changes, generated Monster and Zone retirement, native Undo and quest/visitor cleanup. Return confirmed no-op only when the original brush acknowledges no emitted mutation and no Undo.",
+    "summary": "Erase an area from every monster zone in a region.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -946,16 +946,16 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Nonempty NPC name, at most 256 UTF-8 bytes."
+        "description": "New name, 256 bytes at most."
       }
     ],
     "returns": "MT2Actor",
-    "summary": "Rename through the original native actor command and confirm the complete property result.",
+    "summary": "Rename an NPC.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -977,16 +977,16 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       },
       {
         "name": "mode",
         "type": "integer",
-        "description": "Native mode 0 through 2; 2 removes forced online/offline tint."
+        "description": "Mode 0, 1 or 2. Mode 2 removes the forced tint."
       }
     ],
     "returns": "MT2Actor",
-    "summary": "Set the native online mode and verify its mode, forced-tint flag and color.",
+    "summary": "Change an NPC's online mode, which also controls its tint.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -1008,16 +1008,16 @@
       {
         "name": "handle",
         "type": "MT2ActorHandle",
-        "description": "Exact current actor UID and world epoch from actors.list."
+        "description": "Handle of the actor, from actors.list."
       },
       {
         "name": "delta",
         "type": "integer",
-        "description": "-1 lowers or 1 raises the native command level within Region limits."
+        "description": "1 raises the level, -1 lowers it."
       }
     ],
     "returns": "MT2Actor",
-    "summary": "Execute the original Raise Level or Lower Level command and verify the current level and preserved properties.",
+    "summary": "Raise or lower an NPC's level by one, within the limits of its region.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -1040,17 +1040,17 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current definition handle from characters.list; phases are owned native slots."
+        "description": "Handle of the boss character, from characters.list."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Optional authored phase name; omit for the native numbered default.",
+        "description": "Name of the phase. Leave it out for a numbered name.",
         "optional": true
       }
     ],
     "returns": "MT2BossPhase[]",
-    "summary": "Construct and attach a phase through original native allocation/ownership functions.",
+    "summary": "Add a phase to a boss character.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -1072,16 +1072,16 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current definition handle from characters.list; phases are owned native slots."
+        "description": "Handle of the boss character, from characters.list."
       },
       {
         "name": "phase",
         "type": "integer",
-        "description": "Current zero-based phase slot in actors.boss_phases."
+        "description": "Position of the phase in actors.boss_phases. The first phase is 0."
       }
     ],
     "returns": "MT2BossPhase[]",
-    "summary": "Remove an owned phase through native RemoveBossPhase and verify all remaining phase records.",
+    "summary": "Remove a phase from a boss character.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -1103,21 +1103,21 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current definition handle from characters.list; phases are owned native slots."
+        "description": "Handle of the boss character, from characters.list."
       },
       {
         "name": "phase",
         "type": "integer",
-        "description": "Current zero-based phase slot in actors.boss_phases."
+        "description": "Position of the phase in actors.boss_phases. The first phase is 0."
       },
       {
         "name": "boundary",
         "type": "integer",
-        "description": "Drop boundary from 0 through phase count; native semantics place the phase before this boundary."
+        "description": "The phase is put before this position. Use the number of phases to put it last."
       }
     ],
     "returns": "MT2BossPhase[]",
-    "summary": "Reorder through native phase ownership and verify the complete final order.",
+    "summary": "Change the order of a boss character's phases.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -1140,21 +1140,21 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current definition handle from characters.list; phases are owned native slots."
+        "description": "Handle of the boss character, from characters.list."
       },
       {
         "name": "phase",
         "type": "integer",
-        "description": "Current zero-based phase slot in actors.boss_phases."
+        "description": "Position of the phase in actors.boss_phases. The first phase is 0."
       },
       {
         "name": "settings",
         "type": "MT2BossPhaseSettings",
-        "description": "One or more authored name, health, VFX or color fields."
+        "description": "Table with name, health, vfx, color or several of them."
       }
     ],
     "returns": "MT2BossPhase[]",
-    "summary": "Edit phase fields between native pre/post change events and verify every phase record.",
+    "summary": "Change the name, health, effect or color of a boss phase.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -1177,21 +1177,21 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current definition handle from characters.list; phases are owned native slots."
+        "description": "Handle of the boss character, from characters.list."
       },
       {
         "name": "phase",
         "type": "integer",
-        "description": "Current zero-based phase slot in actors.boss_phases."
+        "description": "Position of the phase in actors.boss_phases. The first phase is 0."
       },
       {
         "name": "ability",
         "type": "integer",
-        "description": "Current zero-based prototype slot in the owning character's ability array."
+        "description": "Slot of the ability in characters.abilities. The first slot is 0."
       }
     ],
     "returns": "MT2BossPhase[]",
-    "summary": "Construct and attach an owned phase element for a current owner ability.",
+    "summary": "Let a boss use one of its abilities in a phase.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -1213,21 +1213,21 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current definition handle from characters.list; phases are owned native slots."
+        "description": "Handle of the boss character, from characters.list."
       },
       {
         "name": "phase",
         "type": "integer",
-        "description": "Current zero-based phase slot in actors.boss_phases."
+        "description": "Position of the phase in actors.boss_phases. The first phase is 0."
       },
       {
         "name": "element",
         "type": "integer",
-        "description": "Current zero-based element slot within this phase's abilities."
+        "description": "Position in the phase's ability list. The first one is 0."
       }
     ],
     "returns": "MT2BossPhase[]",
-    "summary": "Remove an element through native phase ownership between original change events.",
+    "summary": "Remove an ability from a boss phase.",
     "errors": [
       "world_not_ready",
       "wrong_thread",

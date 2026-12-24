@@ -4,7 +4,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2DeveloperPool",
-    "summary": "Read all fifty native developer slots, employment and job/membership state",
+    "summary": "List all 50 developer slots and see who is employed and busy.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -19,7 +19,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ProjectSnapshot",
-    "summary": "Read current development progress and all shared project sources",
+    "summary": "Read the current development project and everything that could be started.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -34,7 +34,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ProjectCatalogueRow[]",
-    "summary": "Read native project eligibility and technology purchase/deployment flags",
+    "summary": "List all development projects and see which ones can be started.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -49,7 +49,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ProjectProgress",
-    "summary": "Read current source, work, code lines, bugs and desired workers",
+    "summary": "Read the progress, bugs and developers of the current project.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -64,7 +64,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ServerNetwork",
-    "summary": "Read committed server nodes, pipes, waypoints and reciprocal connections",
+    "summary": "Read all servers and cables and how they are connected.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -79,7 +79,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ServerNodeDefinition[]",
-    "summary": "Read node catalogue keys and current native definition costs",
+    "summary": "List the server parts you can build and their prices.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -94,7 +94,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Pay the original 500 hiring charge and employ one native developer",
+    "summary": "Hire a developer for 500 cash.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -109,7 +109,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Fire the last employed developer when it has no job or carried object",
+    "summary": "Fire the developer who was hired last. It fails while this developer has a job.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -126,16 +126,16 @@
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current developer handle from development.staff"
+        "description": "Handle of the developer, from development.staff."
       },
       {
         "name": "value",
         "type": "integer",
-        "description": "Native state 0 Idle, 1 GoingToJob, 2 DoingJob, 3 TransportJob, 4 GoingHome, 5 TechGoingHome, 6 TechDevelop or 7 TechDebug; actor must have no job or carried object"
+        "description": "0 idle, 1 going to a job, 2 doing a job, 3 transporting, 4 going home, 5 going home from tech work, 6 developing, 7 debugging."
       }
     ],
     "returns": "table",
-    "summary": "Set a jobless developer state through the verified native property loader",
+    "summary": "Set the activity of a developer who has no job.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -152,16 +152,16 @@
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current developer handle from development.staff"
+        "description": "Handle of the developer, from development.staff."
       },
       {
         "name": "value",
         "type": "boolean",
-        "description": "Requested active flag; actor must have no job or carried object"
+        "description": "true or false."
       }
     ],
     "returns": "table",
-    "summary": "Set a jobless developer active property through the native property loader",
+    "summary": "Set the active flag of a developer who has no job.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -178,11 +178,11 @@
       {
         "name": "source",
         "type": "MT2ProjectSource",
-        "description": "Exact current source table from projects.catalogue; includes its world epoch"
+        "description": "The source table from projects.catalogue."
       }
     ],
     "returns": "table",
-    "summary": "Pay for and start the selected native research, art, statistic or shared project source",
+    "summary": "Pay for a project and start it.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -197,7 +197,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Cancel and retire the current native project",
+    "summary": "Cancel the current project.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -212,7 +212,7 @@
     "kind": "action",
     "parameters": [],
     "returns": "table",
-    "summary": "Deploy and retire the natively completed current project",
+    "summary": "Deploy the current project once it is finished.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -229,11 +229,11 @@
       {
         "name": "count",
         "type": "integer",
-        "description": "Desired worker count 0 through 50, bounded by employed staff and technology maximum"
+        "description": "Number of developers, 0 to 50. You cannot use more than you employ or than the project allows."
       }
     ],
     "returns": "table",
-    "summary": "Allocate workers to the current native project",
+    "summary": "Set how many developers work on the current project.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -250,11 +250,11 @@
       {
         "name": "count",
         "type": "integer",
-        "description": "Desired worker count 0 through 50, bounded by employed staff and technology maximum"
+        "description": "Number of developers, 0 to 50. You cannot use more than you employ or than the project allows."
       }
     ],
     "returns": "table",
-    "summary": "Allocate workers to the current native project",
+    "summary": "Set how many developers work on the current project. Same as projects.set_workers.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -271,16 +271,16 @@
       {
         "name": "key",
         "type": "string",
-        "description": "Exact key from network.catalogue"
+        "description": "The key from network.catalogue."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Finite XYZ point; original native surface and legality checks apply"
+        "description": "Position {x, y, z}. The game checks whether the part fits there."
       }
     ],
     "returns": "table",
-    "summary": "Buy and place a server node with its original native inverse history",
+    "summary": "Buy and place a server part.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -297,23 +297,23 @@
       {
         "name": "start",
         "type": "MT2Handle",
-        "description": "Current starting network node"
+        "description": "Handle of the server part the cable starts at, from network.snapshot."
       },
       {
         "name": "end",
         "type": "MT2Handle|nil",
-        "description": "Existing endpoint node in the same region; omit to create a Junction",
+        "description": "Handle of the server part the cable ends at, in the same region. Leave it out to build a junction.",
         "optional": true
       },
       {
         "name": "position",
         "type": "number[]|nil",
-        "description": "Finite XYZ endpoint for a new Junction; required when end is omitted",
+        "description": "Position {x, y, z} of the new junction. Needed when you leave out end.",
         "optional": true
       }
     ],
     "returns": "table",
-    "summary": "Create the proved native Cable connection between nodes or to a new Junction, with payment and inverse history",
+    "summary": "Buy a cable between two servers, or from a server to a new junction.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -330,11 +330,11 @@
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current server node or pipe handle"
+        "description": "Handle of the server part or cable, from network.snapshot."
       }
     ],
     "returns": "table",
-    "summary": "Remove the network object through native destruction and verify UID retirement and inverse history",
+    "summary": "Remove a server part or a cable.",
     "errors": [
       "Exact supported executable, loaded world and current game thread required",
       "Native object/source must belong to the current world epoch",
@@ -352,10 +352,10 @@
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current world epoch and exact UID string."
+        "description": "Handle from the matching list function."
       }
     ],
-    "summary": "Read one current server node and its checked connections.",
+    "summary": "Read one server part and its connections.",
     "since": "1.3.0",
     "minimum_framework_version": "0.4.0",
     "errors": [
@@ -374,10 +374,10 @@
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current world epoch and exact UID string."
+        "description": "Handle from the matching list function."
       }
     ],
-    "summary": "Read one current network pipe, geometry and checked endpoints.",
+    "summary": "Read one cable, its route and its two ends.",
     "since": "1.3.0",
     "minimum_framework_version": "0.4.0",
     "errors": [
@@ -396,10 +396,10 @@
       {
         "name": "source",
         "type": "MT2ProjectSource",
-        "description": "Exact source from the current projects.catalogue snapshot."
+        "description": "The source table from projects.catalogue."
       }
     ],
-    "summary": "Read the current availability, price and worker limit for one project source.",
+    "summary": "Check whether a project is available, what it costs and how many developers fit.",
     "since": "1.3.0",
     "minimum_framework_version": "0.4.0",
     "errors": [

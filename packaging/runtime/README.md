@@ -2,7 +2,7 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/modframework](https://support.doodesch.de/modframework).
 
-Run Lua mods, native plugins and custom scenery in the supported Windows Steam version of MMORPG Tycoon 2. This player download contains the loader, framework, non-executing mod validator and required notices. Python and developer tools are not required.
+The mod loader for MMORPG Tycoon 2. This is the download for players. You need nothing else to run mods.
 
 ## Install with Vortex
 
