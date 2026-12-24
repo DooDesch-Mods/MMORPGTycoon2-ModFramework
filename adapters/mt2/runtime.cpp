@@ -1226,6 +1226,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         if(benchmark_mode=="baseline"){result=MH_EnableHook(MH_ALL_HOOKS);if(result!=MH_OK)throw std::runtime_error(MH_StatusToString(result));running=true;return true;}
         for(auto& item:mt2::observation_hooks())hook(item.target,item.replacement,item.original);
         for(auto& item:mt2::desktop::hooks())hook(item.target,item.replacement,item.original);
+        for(auto& item:mt2::bar_tools::hooks())hook(item.target,item.replacement,item.original);
         for(auto& item:mt2::world_markers::hooks())hook(item.target,item.replacement,item.original);
         auto command=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr))+0x4bf820;
         constexpr unsigned char command_guard[]={0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x57,0x56,0x53,0x48,0x81,0xec,0xd8,0x03,0x00,0x00};

@@ -386,6 +386,12 @@
       ]
     },
     {
+      "name": "build_bar.item.20b630",
+      "rva": 2143792,
+      "shared": true,
+      "groups": []
+    },
+    {
       "name": "mp.time-activate-update.20e6d0",
       "rva": 2167488,
       "shared": false,

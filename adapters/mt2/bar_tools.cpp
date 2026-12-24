@@ -24,6 +24,9 @@ constexpr size_t circle_shown = 0x51, circle_place = 0xe0, circle_moved = 0xf8;
 // Every object of the game takes the next number of one counter, and players in one world must hand out the same
 // numbers. Entries that only one player has take theirs from a range of their own.
 constexpr uintptr_t object_counter = 0x13d9fa0;
+// Makes the item that the player carries for a tool; the bar shows this item.
+constexpr uintptr_t make_item = 0x20b630;
+constexpr size_t item_name = 0x48;
 constexpr uint64_t own_numbers = 0x7e000000;
 constexpr uintptr_t sound_manager = 0x13eb450, sound_class = 0x1709140, play_sound = 0x5149b0;
 constexpr size_t sound_count = 0x18;
@@ -44,8 +47,9 @@ uintptr_t table[table_size]{};
 Method game_loaded = nullptr, game_chosen = nullptr, game_put_away = nullptr;
 Question game_can_demolish = nullptr;
 Event game_demolish = nullptr;
+void* (*game_make_item)(void*, void*) = nullptr;
 uint64_t next_number = own_numbers;
-uint64_t created = 0, errors = 0;
+uint64_t created = 0, items = 0, errors = 0;
 struct Pending { int number; Json event; };
 std::vector<Pending> pending;
 int shown_choices = -1;
@@ -62,9 +66,9 @@ void queue(int number, const char* action, Json event = Json::object()) {
 Json place(const Vec3& where) { return {{"x", where.x}, {"y", where.y}, {"z", where.z}}; }
 
 // The number behind the Framework's name, or -1 for a tool of the game.
-int number_of(void* tool) {
-    const auto* name = at<const char*>(tool, tool_name);
-    const auto size = at<size_t>(tool, tool_name + 8);
+int number_of(void* tool, size_t name_offset = tool_name) {
+    const auto* name = at<const char*>(tool, name_offset);
+    const auto size = at<size_t>(tool, name_offset + 8);
     const std::string_view prefix = BuildTool::prefix;
     if (!name || size <= prefix.size() || size > prefix.size() + 4 || std::string_view(name, prefix.size()) != prefix) return -1;
     int result = 0;
@@ -86,14 +90,24 @@ void* in_hand() {
 }
 void put_down() { reinterpret_cast<void (*)(void*, void*)>(image + choose_tool)(cursor(), nullptr); }
 
-void on_loaded(void* tool) {
-    if (number_of(tool) < 0) { game_loaded(tool); return; }
+template<class Make> void with_own_numbers(Make make) {
     auto& counter = *reinterpret_cast<uint64_t*>(image + object_counter);
     const auto shared = counter;
     counter = next_number;
-    game_loaded(tool);
+    make();
     next_number = counter;
     counter = shared;
+}
+void* on_make_item(void* item, void* type) {
+    if (!type || number_of(type, item_name) < 0) return game_make_item(item, type);
+    void* result = nullptr;
+    with_own_numbers([&] { result = game_make_item(item, type); });
+    ++items;
+    return result;
+}
+void on_loaded(void* tool) {
+    if (number_of(tool) < 0) { game_loaded(tool); return; }
+    with_own_numbers([&] { game_loaded(tool); });
     at<uintptr_t*>(tool, 0) = &table[2];
     at<uintptr_t*>(tool, second_table) = &table[2 + first_part];
     ++created;
@@ -204,6 +218,9 @@ void install(Runtime& owner) {
     put(chosen, &on_chosen); put(put_away, &on_put_away); put(usable, &on_usable); put(can_press, &on_can_press);
     put(press, &on_press); put(hover, &on_hover); put(hover_end, &on_hover_end);
 
+    constexpr unsigned char start[]{0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x55, 0x57, 0x56, 0x53, 0x48, 0x83, 0xec, 0x28};
+    if (std::memcmp(reinterpret_cast<const void*>(image + make_item), start, sizeof(start))) throw std::runtime_error("The items of the game differ from the supported build");
+
     constexpr uintptr_t can_demolish = 0x5a1c10, demolish = 0x5a1e40;
     game_can_demolish = reinterpret_cast<Question>(image + can_demolish);
     game_demolish = reinterpret_cast<Event>(image + demolish);
@@ -211,6 +228,10 @@ void install(Runtime& owner) {
     replace(demolish_class + can_press * 8, can_demolish, reinterpret_cast<void*>(&on_can_demolish));
     replace(demolish_class + press * 8, demolish, reinterpret_cast<void*>(&on_demolish));
     installed = true;
+}
+std::vector<Hook> hooks() {
+    if (!installed) return {};
+    return {{reinterpret_cast<void*>(image + make_item), reinterpret_cast<void*>(&on_make_item), reinterpret_cast<void**>(&game_make_item)}};
 }
 void frame() {
     if (!installed) return;
@@ -254,6 +275,6 @@ Json status() {
     Json rows = Json::array();
     if (runtime) for (const auto& tool : runtime->build_tools->tools())
         rows.push_back({{"mod", tool.mod}, {"id", tool.id}, {"tab", tool.tab}, {"slot", tool.slot}, {"ready", runtime->tool_ready(tool.number)}});
-    return {{"installed", installed}, {"created", created}, {"errors", errors}, {"own_numbers", next_number - own_numbers}, {"tools", rows}};
+    return {{"installed", installed}, {"created", created}, {"items", items}, {"errors", errors}, {"own_numbers", next_number - own_numbers}, {"tools", rows}};
 }
 }

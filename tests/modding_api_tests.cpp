@@ -424,6 +424,7 @@ void build_tools() {
     for (const char* name : {"Interact", "Scenery", "Buildings", "Paths", "NPCs", "Grid", "Network"}) bar += bar_tab(name, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11});
     host.game["actionbars.win"] = bar + bar_tab("Terrain", {0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11}) + "}\n}\n";
     host.game["CursorBehaviours.txt"] = "mmoCursorBehaviourDestroy { name \"@Destroy\"; }\n";
+    host.game["EditInventory.cfg"] = "Inventory\n{\n\tItem \"@Destroy\";\n\t# Item \"@Old\";\n\tItem \"@Respawns\"\n\t# Item \"@Block\"\n\tItem \"@Menu\";\n}\n";
     host.game["i18n/english/00-base.vrt"] = "item_destroy_displayname \"Destroy\"";
     host.game["i18n/german/00-base.vrt"] = "item_destroy_displayname \"Zerstören\"\n";
     auto png = std::string("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x20\0\0\0\x20", 24) + std::string(32, 'x');
@@ -488,6 +489,8 @@ end))lua", {"ui"}, {{"multiplayer", "local"}});
     expect(bars.get(edit + "/actionBarContent/mmoActionBarContent[id=Terrain]/configuration/mmoActionBarButtonConfiguration[slot=4]/itemName") == Json({"@mt2fw_tool_0"}), "The button points at another tool");
     data::Document behaviours(read(host.root / "cache/data/CursorBehaviours.txt"));
     expect(behaviours.get("mmoCursorBehaviourCheatDetect[name=@mt2fw_tool_0]/radius") == Json({45}) && behaviours.get("mmoCursorBehaviourDestroy/name").size() == 1, "The tool entry differs");
+    const auto carried = data::Document(read(host.root / "cache/data/EditInventory.cfg")).get("Inventory/Item");
+    expect(carried.size() == 26 && carried[1] == "@Respawns" && carried[3] == "@mt2fw_tool_0" && carried[25] == "@mt2fw_tool_22", "The player does not carry the tools: " + carried.dump());
     const auto german = read(host.root / "cache/data/i18n/german/00-base.vrt"), english = read(host.root / "cache/data/i18n/english/00-base.vrt");
     expect(german.find("mt2fw_tool_0_displayname \"Wolken\"\n") != std::string::npos && german.find("mt2fw_tool_0_choice0 \"Rain\"\n") != std::string::npos, "German texts differ");
     expect(english.find("Destroy\"\nactionbar_tab_mt2fw_mods \"Mods\"\n") != std::string::npos && english.find("_description \"Line one\\nline two\"\n") != std::string::npos, "English texts differ");
