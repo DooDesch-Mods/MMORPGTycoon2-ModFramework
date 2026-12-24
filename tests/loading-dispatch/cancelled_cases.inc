@@ -16,11 +16,15 @@
     // A completed task cannot enter the new completion path a second time.
     rejects([&]{d::finish_call(reinterpret_cast<void*>(0x10100),image+d::PumpFinishReturn);},"type/completion");
     check(finishes==5);
-    // Loading ownership is unchanged; cancellation admission is Step-only.
-    owned_batch({9});memory[0x1000c]=1;control.phase=Control::Phase::Loading;
-    pump_unlock();check(d::pending==1&&finishes==0);
+    // In a load, a cancelled plan completes at once while every other plan stays retained. A plan that was already
+    // retained when the game cancels it completes with the next Pump.
+    owned_batch({9,2,7});memory[0x1010c]=1;control.phase=Control::Phase::Loading;
+    pump_native();check(finishes==1&&per_task_finishes[0x10100]==1&&read<uint8_t>(0x1010e)==1);
+    check(retained()==std::vector<uintptr_t>({0x10000,0x10200})&&d::pending==2);
+    memory[0x1020c]=1;next_snapshot();pump_native();
+    check(finishes==2&&read<uint8_t>(0x1020e)==1&&retained()==std::vector<uintptr_t>({0x10000})&&d::pending==1);
     rejects([&]{d::finish_call(reinterpret_cast<void*>(0x10000),image+d::PumpFinishReturn);},"drain admission");
-    control.phase=Control::Phase::Held;
+    owned_batch({9});memory[0x1000c]=1;control.phase=Control::Phase::Held;
     rejects([&]{d::finish_call(reinterpret_cast<void*>(0x10000),image+d::PumpFinishReturn);},"drain admission");
     // Exact original Pump caller, scheduler, task type and Finish slot remain required.
     owned_batch({9});memory[0x1000c]=1;
