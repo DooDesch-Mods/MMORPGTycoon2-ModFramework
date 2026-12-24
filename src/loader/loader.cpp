@@ -6,6 +6,7 @@
 #include <mutex>
 #include <array>
 #include <cstring>
+#include <vector>
 
 namespace {
 using namespace mt2fw;
@@ -19,8 +20,15 @@ using Void=void(*)();
 using Pref=char*(*)(const char*,const char*);
 using Duplicate=char*(*)(const char*);
 using WriteDir=int(*)(const char*);
+using OpenRead=void*(*)(const char*);
 Void original_callbacks=nullptr,original_shutdown=nullptr,runtime_shutdown=nullptr;
-Pref original_pref=nullptr;Duplicate duplicate_string=nullptr;WriteDir original_write=nullptr;
+Pref original_pref=nullptr;Duplicate duplicate_string=nullptr;WriteDir original_write=nullptr;OpenRead original_open=nullptr;
+// Files the game opened before the mods were loaded, in order.
+struct EarlyFile {std::string path;DWORD thread;ULONGLONG milliseconds;};
+std::mutex early_gate;std::vector<EarlyFile> early_files;std::atomic<bool> early_open=true;
+// The game reads its data on other threads while its main thread is on the way to the mods. These threads wait for the mods.
+DWORD main_thread=0;HANDLE mods_ready=nullptr;std::atomic<bool> hold_reads=true;
+constexpr DWORD hold_limit=30000;
 void* targets[75]{};
 struct Export {WORD ordinal;const char* name;};
 constexpr Export exports[]={
@@ -102,6 +110,25 @@ void import_copies(fs::path account) {
         atomic_json(job_path,job);
     }
 }
+void release_reads() {
+    hold_reads=false;
+    if(mods_ready&&!SetEvent(mods_ready))record("error","Waiting file reads cannot be released Win32="+std::to_string(GetLastError()));
+}
+void wait_for_mods(const char* path) {
+    // Saves and settings of the player are never changed by mods.
+    if(!hold_reads||!enabled||isolation.load()!=3||state.load()>=2||!mods_ready||GetCurrentThreadId()==main_thread||std::strncmp(path,"user/",5)==0)return;
+    if(WaitForSingleObject(mods_ready,hold_limit)==WAIT_OBJECT_0)return;
+    // The main thread can depend on this file, so the game goes on without the wait.
+    if(hold_reads.exchange(false)){record("warn",std::string("Mods were not loaded after 30 seconds, the game reads its own files first: ")+path);SetEvent(mods_ready);}
+}
+void* open_read(const char* path) {
+    if(path)wait_for_mods(path);
+    if(early_open.load(std::memory_order_relaxed)&&path) {
+        try {std::lock_guard lock(early_gate);if(early_files.size()<16384)early_files.push_back({path,GetCurrentThreadId(),GetTickCount64()});}
+        catch(const std::exception& error){record("warn",std::string("Early file is not noted: ")+error.what());}
+    }
+    return original_open(path);
+}
 int write_dir(const char* directory) {
     prepare();if(!enabled||!directory)return original_write(directory);
     try {
@@ -125,13 +152,15 @@ void callbacks() {
         if(!initialize(&receipt))throw std::runtime_error("Framework initialization rejected; private profile retained");
         state=2;record("info","Framework initialized after original Steam callback");
     }catch(const std::exception& error){state=3;record("error",error.what());}
+    release_reads();
 }
 void shutdown() {
+    release_reads();
     if(!stopped.exchange(true)&&state.exchange(3)==2&&runtime_shutdown)runtime_shutdown();
     original_shutdown();
 }
 struct Patch {uintptr_t* slot;uintptr_t original;uintptr_t replacement;};
-std::array<Patch,4> patches{};size_t patched=0;
+std::array<Patch,5> patches{};size_t patched=0;
 bool patch(const char* library,const char* symbol,void* replacement,void** original) {
     auto base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
     auto dos=reinterpret_cast<IMAGE_DOS_HEADER*>(base);
@@ -163,6 +192,7 @@ bool bridges() {
     auto sdl=GetModuleHandleW(L"SDL3.dll");if(sdl)duplicate_string=reinterpret_cast<Duplicate>(GetProcAddress(sdl,"SDL_strdup"));
     if(!duplicate_string||!patch("SDL3.dll","SDL_GetPrefPath",reinterpret_cast<void*>(pref_path),reinterpret_cast<void**>(&original_pref))||
        !patch("libphysfs.dll","PHYSFS_setWriteDir",reinterpret_cast<void*>(write_dir),reinterpret_cast<void**>(&original_write))||
+       !patch("libphysfs.dll","PHYSFS_openRead",reinterpret_cast<void*>(open_read),reinterpret_cast<void**>(&original_open))||
        !patch("steam_api64.dll","SteamAPI_RunCallbacks",reinterpret_cast<void*>(callbacks),reinterpret_cast<void**>(&original_callbacks))||
        !patch("steam_api64.dll","SteamAPI_Shutdown",reinterpret_cast<void*>(shutdown),reinterpret_cast<void**>(&original_shutdown))) {
         OutputDebugStringA("error: framework bootstrap import installation failed; rollback\n");rollback();return false;
@@ -175,7 +205,14 @@ extern "C" void** mt2fw_wsock_resolve(unsigned index) {
     try {if(index>=std::size(exports))throw std::runtime_error("Invalid WSOCK32 export index");ensure_system();SetLastError(error);return &targets[index];}
     catch(const std::exception& cause){record("error",cause.what());RaiseFailFastException(nullptr,nullptr,0);return nullptr;}
 }
+// Ends the notes and hands them over, one call per file.
+extern "C" __declspec(dllexport) void MT2FW_TakeEarlyFiles(void(*take)(void* user,const char* path,uint32_t thread,uint64_t milliseconds),void* user) {
+    early_open=false;std::vector<EarlyFile> files;{std::lock_guard lock(early_gate);files.swap(early_files);}
+    for(const auto& file:files)take(user,file.path.c_str(),file.thread,file.milliseconds);
+}
 BOOL APIENTRY DllMain(HMODULE module,DWORD reason,LPVOID) {
-    if(reason==DLL_PROCESS_ATTACH){self_module=module;if(!DisableThreadLibraryCalls(module))OutputDebugStringA("warn: framework loader thread notifications remain enabled\n");return bridges()?TRUE:FALSE;}
+    if(reason==DLL_PROCESS_ATTACH){self_module=module;main_thread=GetCurrentThreadId();mods_ready=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+        if(!mods_ready)OutputDebugStringA("error: framework loader has no event, files can be read before mods load\n");
+        if(!DisableThreadLibraryCalls(module))OutputDebugStringA("warn: framework loader thread notifications remain enabled\n");return bridges()?TRUE:FALSE;}
     if(reason==DLL_PROCESS_DETACH)stopped=true;return TRUE;
 }

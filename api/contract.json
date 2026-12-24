@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "framework_version": "0.8.3",
+  "framework_version": "0.8.4",
   "api_version": "1.5.0",
   "abi_version": 1,
   "capabilities": [
@@ -3535,7 +3535,8 @@
       "persistence": "No implicit persistence.",
       "errors": [
         "Paths outside the game data are refused.",
-        "The game reads \"shade_h.glsl\" and \"shadow_h.glsl\" before mods load, so changes to these two shader files have no effect."
+        "Framework 0.8.3 and earlier: changes to \"shade_h.glsl\" and \"shadow_h.glsl\" have no effect, and changes to other shaders can be missing at some starts, because the game can read them before mods load.",
+        "The game reads some files on its main thread before mods load, for example the shaders for \"postfx\", \"bloom\", \"ssao\", \"smaa\" and \"vignette\". Changes to them can have no effect. The log names each changed file that was opened too early."
       ],
       "host_operations": [
         "data.write"
@@ -3566,7 +3567,8 @@
       "persistence": "No implicit persistence.",
       "errors": [
         "An empty or missing folder raises an error.",
-        "The game reads \"shade_h.glsl\" and \"shadow_h.glsl\" before mods load, so changes to these two shader files have no effect."
+        "Framework 0.8.3 and earlier: changes to \"shade_h.glsl\" and \"shadow_h.glsl\" have no effect, and changes to other shaders can be missing at some starts, because the game can read them before mods load.",
+        "The game reads some files on its main thread before mods load, for example the shaders for \"postfx\", \"bloom\", \"ssao\", \"smaa\" and \"vignette\". Changes to them can have no effect. The log names each changed file that was opened too early."
       ],
       "host_operations": [
         "data.overlay"

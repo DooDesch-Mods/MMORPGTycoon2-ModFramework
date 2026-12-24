@@ -209,8 +209,43 @@ fs::path physical_save(const char* name,bool writing) {
     if(!writing&&point){auto mount=point(base);if(mount&&relative.starts_with(mount))relative.erase(0,std::strlen(mount));}
     return confined(fs::u8path(base),fs::u8path(relative));
 }
+// Which files the game opens, when, on which thread and from which archive. Runs only while diagnostics/trace-files exists.
+namespace file_trace {
+std::mutex lock;std::ofstream stream;std::atomic<bool> on=false;
+void write(const char* phase,const char* name,uint32_t thread,uint64_t milliseconds,const char* source){
+    std::lock_guard guard(lock);stream<<phase<<'\t'<<milliseconds<<'\t'<<thread<<'\t'<<name<<'\t'<<source<<'\n';stream.flush();
+}
+void opened(const char* name,void* handle){
+    if(!on||!name)return;
+    const auto real=reinterpret_cast<const char*(*)(const char*)>(GetProcAddress(GetModuleHandleW(L"libphysfs.dll"),"PHYSFS_getRealDir"));
+    const char* source=handle&&real?real(name):nullptr;
+    write("open",name,GetCurrentThreadId(),GetTickCount64(),source?source:"-");
+}
+}
+// The game keeps the text of some files it reads, so a change that arrives later has no effect.
+void take_early_files(const fs::path& game){
+    using Take=void(*)(void(*)(void*,const char*,uint32_t,uint64_t),void*);
+    const auto loader=GetModuleHandleW((game/L"WSOCK32.dll").c_str());
+    const auto take=loader?reinterpret_cast<Take>(GetProcAddress(loader,"MT2FW_TakeEarlyFiles")):nullptr;
+    if(!take){runtime->log("framework","warn","The loader does not tell which files the game opened before mods loaded");return;}
+    if(fs::exists(root/"diagnostics/trace-files")){
+        file_trace::stream.open(root/"diagnostics/files.txt",std::ios::trunc);file_trace::on=bool(file_trace::stream);
+        if(!file_trace::on)runtime->log("framework","warn","diagnostics/files.txt cannot be written");
+    }
+    std::set<std::string> changed,early;
+    const auto report=runtime->data->report();
+    for(const auto& row:report.at("files"))changed.insert(row.at("path").get<std::string>());
+    struct Context{std::set<std::string>* changed;std::set<std::string>* early;}context{&changed,&early};
+    take([](void* user,const char* path,uint32_t thread,uint64_t milliseconds){
+        auto& context=*static_cast<Context*>(user);
+        if(context.changed->contains(path))context.early->insert(path);
+        if(file_trace::on)file_trace::write("early",path,thread,milliseconds,"-");
+    },&context);
+    if(file_trace::on)file_trace::write("mods-loaded","-",GetCurrentThreadId(),GetTickCount64(),"-");
+    for(const auto& path:early)runtime->log("framework","warn","The game opened "+path+" before mods loaded. It can keep using its own version until the next start");
+}
 void* open_read(const char* name) {
-    auto result=original_open_read(name);step_runtime::lab::opened(name,result);step_runtime::resync::opened(name,result);return result;
+    auto result=original_open_read(name);file_trace::opened(name,result);step_runtime::lab::opened(name,result);step_runtime::resync::opened(name,result);return result;
 }
 void title_command(void* title,const void* command) {
     if(!running){original_title_command(title,command);return;}
@@ -1172,7 +1207,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
             });
         if(fs::exists(root/"benchmark.json"))benchmark_mode=read_json(root/"benchmark.json").at("mode");
         if(benchmark_mode!="reference"&&benchmark_mode!="empty"&&benchmark_mode!="baseline")throw std::runtime_error("Unknown measurement mode");
-        if(benchmark_mode=="reference")runtime->load();auto result=MH_Initialize();if(result!=MH_OK)throw std::runtime_error(std::string("MinHook initialization failed: ")+MH_StatusToString(result));
+        if(benchmark_mode=="reference"){runtime->load();take_early_files(receipt->game);}auto result=MH_Initialize();if(result!=MH_OK)throw std::runtime_error(std::string("MinHook initialization failed: ")+MH_StatusToString(result));
         native_services->backend([](void* target,void* detour,void** original,std::string& error){
             auto created=MH_CreateHook(target,detour,original);if(created!=MH_OK){error=MH_StatusToString(created);return false;}
             auto enabled=MH_EnableHook(target);if(enabled==MH_OK)return true;
