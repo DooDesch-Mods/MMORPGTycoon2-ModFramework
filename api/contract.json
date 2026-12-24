@@ -2821,7 +2821,7 @@
         }
       ],
       "returns": "boolean",
-      "summary": "Show a short message at the top of the screen.",
+      "summary": "Show a short message near the bottom of the screen for a few seconds.",
       "capabilities": [
         "ui"
       ],
@@ -3534,7 +3534,8 @@
       "reload": "Mods with the data capability need a game restart.",
       "persistence": "No implicit persistence.",
       "errors": [
-        "Paths outside the game data are refused."
+        "Paths outside the game data are refused.",
+        "The game reads \"shade_h.glsl\" and \"shadow_h.glsl\" before mods load, so changes to these two shader files have no effect."
       ],
       "host_operations": [
         "data.write"
@@ -3564,7 +3565,8 @@
       "reload": "Mods with the data capability need a game restart.",
       "persistence": "No implicit persistence.",
       "errors": [
-        "An empty or missing folder raises an error."
+        "An empty or missing folder raises an error.",
+        "The game reads \"shade_h.glsl\" and \"shadow_h.glsl\" before mods load, so changes to these two shader files have no effect."
       ],
       "host_operations": [
         "data.overlay"
