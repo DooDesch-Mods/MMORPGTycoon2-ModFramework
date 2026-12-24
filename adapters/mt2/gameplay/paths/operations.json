@@ -2,12 +2,12 @@
   {
     "name": "walls.place_curve",
     "kind": "action",
-    "summary": "Compute and place a native Wall curve from 2..11 ordered control points. Original AddPointAt calculates segment velocities and PlotSpline samples and validates terrain/collisions, supplying the native preview and spline-length price quote. The same isolated native receiver owns Purchase/Finish and model/ghost cleanup. Returns native spline records and sampled preview, created Path/node handles, changed and removed split Paths, cost and an owned history receipt. Requires one owned active-root Region; supplied endpoint handles pin native intersections/split Paths. Original validation causes are retained and uncertain actions must not be replayed.",
+    "summary": "Buy and build a curved wall through 2 to 11 points.",
     "parameters": [
       {
         "name": "curve",
         "type": "MT2WallCurve",
-        "description": "Native path/node type, resource name and complete ordered control-point positions including height. No caller-authored spline or sampled preview is required."
+        "description": "Table with region, type, node_type, name and the points {x, y, z} in order."
       }
     ],
     "returns": "MT2WallCurveResult",
@@ -27,45 +27,45 @@
   {
     "name": "paths.place_route",
     "kind": "action",
-    "summary": "Execute the whole original native Road hover/pin/Press transaction, accepting native auto snapping, split targets and up to ten native preview splines. Returns all created Paths/nodes, changed Path before/after values, removed Paths, cost, native spline count and owned history receipt. Native geometry and mixed topology readback own the result; one final Press follows only an acknowledged no-effect pin phase.",
+    "summary": "Buy and build a road between two points. It snaps to existing roads and can split them, like the road tool.",
     "parameters": [
       {
         "name": "region",
         "type": "integer",
-        "description": "Owned native Region ID."
+        "description": "ID of a region you own, from actors.regions."
       },
       {
         "name": "start",
         "type": "number[]",
-        "description": "Three finite start coordinates; native ground projection and auto snapping apply."
+        "description": "Start position {x, y, z}. The game sets the height."
       },
       {
         "name": "end",
         "type": "number[]",
-        "description": "Three finite end coordinates; native ground projection and auto snapping apply."
+        "description": "End position {x, y, z}. The game sets the height."
       },
       {
         "name": "start_node",
         "type": "MT2Handle",
-        "description": "Optional exact current Intersection that native start hover must choose.",
+        "description": "Handle of the junction the road must start at, from paths.graph.",
         "optional": true
       },
       {
         "name": "end_node",
         "type": "MT2Handle",
-        "description": "Optional exact current Intersection that native end hover must choose.",
+        "description": "Handle of the junction the road must end at, from paths.graph.",
         "optional": true
       },
       {
         "name": "start_split",
         "type": "MT2Handle",
-        "description": "Optional exact current Path that native start hover must split.",
+        "description": "Handle of the road to split at the start, from paths.graph.",
         "optional": true
       },
       {
         "name": "end_split",
         "type": "MT2Handle",
-        "description": "Optional exact current Path that native end hover must split.",
+        "description": "Handle of the road to split at the end, from paths.graph.",
         "optional": true
       }
     ],
@@ -87,7 +87,7 @@
   {
     "name": "paths.graph",
     "kind": "query",
-    "summary": "Read the complete saved root-world mixed Path graph, including all eleven Path types, six Intersection types, reciprocal node edges and cross-Region membership. Fields contain native handles, Region IDs, names, waypoints and native distances.",
+    "summary": "Read all roads, walls and passes with the points that connect them.",
     "parameters": [],
     "returns": "MT2PathGraph",
     "errors": [
@@ -104,33 +104,33 @@
   {
     "name": "paths.place",
     "kind": "action",
-    "summary": "Create one native Road segment through an isolated original Road cursor hover/press, native purchase and Undo. Native ground projection sets endpoint height; optional native node handles pin connections. Splitting existing Paths and multi-spline Road previews are rejected. Returns the created Path, cost and owned history receipt; normal native costs and tool effects apply.",
+    "summary": "Buy and build one straight road segment. Use place_route if it should connect to existing roads.",
     "parameters": [
       {
         "name": "region",
         "type": "integer",
-        "description": "Owned native Region ID."
+        "description": "ID of a region you own, from actors.regions."
       },
       {
         "name": "start",
         "type": "number[]",
-        "description": "Three finite coordinates; native surface projection supplies y."
+        "description": "Position {x, y, z}. The game sets the height."
       },
       {
         "name": "end",
         "type": "number[]",
-        "description": "Three finite coordinates; native surface projection supplies y."
+        "description": "Position {x, y, z}. The game sets the height."
       },
       {
         "name": "start_node",
         "type": "MT2Handle",
-        "description": "Current RoadNode in the selected Region; position comes from this node.",
+        "description": "Handle of a road junction in the region, from paths.graph. The road starts there.",
         "optional": true
       },
       {
         "name": "end_node",
         "type": "MT2Handle",
-        "description": "Distinct current RoadNode in the selected Region; position comes from this node.",
+        "description": "Handle of another road junction in the region. The road ends there.",
         "optional": true
       }
     ],
@@ -150,43 +150,43 @@
   {
     "name": "paths.link",
     "kind": "action",
-    "summary": "Create a native cross-Region Pass through an isolated original Pass receiver and Finish transaction. Confirms both Regions, supplied two-point shape, endpoint identities, remote membership and native Undo. Returns the Pass and owned history receipt; normal native tool effects apply.",
+    "summary": "Build a pass between two regions.",
     "parameters": [
       {
         "name": "start_region",
         "type": "integer",
-        "description": "Owned native start Region ID."
+        "description": "ID of the region where the pass starts. You must own it."
       },
       {
         "name": "end_region",
         "type": "integer",
-        "description": "Distinct saved native end Region ID."
+        "description": "ID of the other region."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Existing native Pass resource name, 1..256 bytes without NUL."
+        "description": "Name of the pass type, as in paths.graph."
       },
       {
         "name": "start",
         "type": "number[]",
-        "description": "Three finite coordinates within the start Region."
+        "description": "Start position {x, y, z} in the first region."
       },
       {
         "name": "end",
         "type": "number[]",
-        "description": "Three finite coordinates within the end Region."
+        "description": "End position {x, y, z} in the second region."
       },
       {
         "name": "start_node",
         "type": "MT2Handle",
-        "description": "Current Intersection in the start Region.",
+        "description": "Handle of a junction in the first region, from paths.graph.",
         "optional": true
       },
       {
         "name": "end_node",
         "type": "MT2Handle",
-        "description": "Current Intersection in the end Region.",
+        "description": "Handle of a junction in the second region, from paths.graph.",
         "optional": true
       }
     ],
@@ -206,12 +206,12 @@
   {
     "name": "walls.place",
     "kind": "action",
-    "summary": "Execute a bounded explicit native Wall plan through isolated original Wall/Path/model construction, native Purchase and Finish, then owned cleanup. Native ghost Length supplies the price quote. Supports explicit current node and split-Path handles, including preview split targets. Confirms reciprocal mixed topology, created Path family/scene, retained original Undo and unchanged unrelated Paths. Returns created Paths, native length, cost and owned history receipt.",
+    "summary": "Buy and build a wall from a prepared spline. walls.place_curve is easier for most mods.",
     "parameters": [
       {
         "name": "plan",
         "type": "MT2WallPlan",
-        "description": "Native spline and preview plan in one owned active root Region. This low-level interface accepts the proven native 12-float spline records directly."
+        "description": "Table with the wall plan. Each segment is one of the game's splines with 12 numbers."
       }
     ],
     "returns": "MT2WallResult",
@@ -231,12 +231,12 @@
   {
     "name": "paths.remove",
     "kind": "action",
-    "summary": "Remove any current mixed Path, including Wall or Pass, through original native Destroy command and edit transaction. Confirms Path removal, native orphan policy for endpoint types0/1, retained other Intersections, remote/selection retirement and exact Make/Cash inverse UID set. Returns refund, removed node count and owned history receipt.",
+    "summary": "Remove a road, wall or pass and get the refund.",
     "parameters": [
       {
         "name": "handle",
         "type": "MT2Handle",
-        "description": "Current native Path handle from paths.graph."
+        "description": "Handle of the road, wall or pass, from paths.graph."
       }
     ],
     "returns": "MT2PathRemoval",
@@ -255,12 +255,12 @@
   {
     "name": "paths.undo",
     "kind": "action",
-    "summary": "Run original native undo for one owned Path/Wall receipt at the exact native stack top. Confirms the complete saved mixed topology and exact source/inverse stack transition. Up to twenty receipts are retained in the current World lifetime; an unresolved native history attempt quarantines its receipt.",
+    "summary": "Undo one of your road or wall changes. It must be the latest change in the game.",
     "parameters": [
       {
         "name": "receipt",
         "type": "string",
-        "description": "Opaque receipt returned by a confirmed Path or Wall placement/removal action."
+        "description": "The receipt value from the result of your change."
       }
     ],
     "returns": "MT2PathHistoryResult",
@@ -280,12 +280,12 @@
   {
     "name": "paths.redo",
     "kind": "action",
-    "summary": "Run original native redo for one owned Path/Wall receipt at the exact native stack top. Confirms the complete saved mixed topology and exact source/inverse stack transition. Up to twenty receipts are retained in the current World lifetime; an unresolved native history attempt quarantines its receipt.",
+    "summary": "Redo one of your road or wall changes. It must be the latest undone change in the game.",
     "parameters": [
       {
         "name": "receipt",
         "type": "string",
-        "description": "Opaque receipt returned by a confirmed Path or Wall placement/removal action."
+        "description": "The receipt value from the result of your change."
       }
     ],
     "returns": "MT2PathHistoryResult",

@@ -10,37 +10,56 @@ from mt2fw import packages
 
 LLMS = """# MT2 Mod Framework
 
-> Framework {version}, Lua API {api_version}, native ABI 1. Windows x64 Steam. Multiplayer compatibility is not established.
+> Mod loader and modding API for the game MMORPG Tycoon 2, comparable to BepInEx, MelonLoader or UE4SS. Mods are written in Lua 5.4 or C++. Framework {version}, Lua API {api_version}, native ABI 1, Windows x64 (Steam).
 
-Use the version matching the installed framework. World mutations need confirmed acknowledgement; never automatically retry unknown results.
+Use only functions from the API reference. A world change is done when mt2.task.wait_action returns the status "confirmed". Never repeat an "unknown" one automatically. Lua mods cannot change the world in co-op.
 
 ## Start
 
-- [First mod](quickstart.md): create, edit, reload and package Lua.
-- [Agent guide](agents/start.md): lifecycle rules and validation.
-- [Lua apps and dashboards](recipes/lua-apps.md): complete central launcher, native window, document and snapshot examples.
-- [API reference](reference/index.md): generated public functions.
-- [Events](reference/events.md): exact event payload types.
-- [Experimental patches](experimental/patches.md): named targets, ordering and typed changes.
-- [Native Step SDK](experimental/steps.md): experimental draft 10, restricted native multiplayer lifecycle, Save coordination and resync.
-- [Step machine contract](api/experimental/steps.json): exact header, version, methods and ownership.
-- [Step recovery extension](experimental/step-recovery.md): optional exact-version native interruption and fresh capture extension included in Framework 0.5.0; availability does not establish game or Multiplayer compatibility.
-- [Recovery machine contract](api/experimental/step-recovery.json): frozen processes, single-use operations and retirement boundaries.
-- [Native C ABI](reference/native.md): authoritative header and ownership.
-- [Compatibility](compatibility.md): supported executable and current limits.
+- [How mods work](guides/how-mods-work.md): lifecycle, which call goes where, handles, limits, Lua environment. Read this first.
+- [First mod](quickstart.md): create, change, reload and share a mod.
+- [What you can mod](guides/what-you-can-mod.md): possible and impossible things by goal.
+- [Change game values](guides/change-game-values.md): prices, limits, texts, icons and models with `mt2.data`.
+- [Cookbook](guides/cookbook.md): short complete mods.
+- [Troubleshooting](guides/troubleshooting.md): log files, error messages and codes.
+- [Agent guide](agents/start.md): rules for coding agents.
 
-- [Experimental gameplay](experimental/gameplay.md): direct Lua game operations, exact handles and confirmed action results.
+## Guides
 
-## Machine contracts
+- [Windows and apps](recipes/lua-apps.md)
+- [Events and shortcuts](guides/events-input.md)
+- [Read the world](recipes/world-queries.md)
+- [Change the world](guides/world-actions.md)
+- [Settings and storage](guides/config-storage.md)
+- [Add a 3D model](guides/scenery.md)
+- [Hook a game function](experimental/patches.md)
+- [C++ plugins](experimental/index.md)
+- [Compatibility](compatibility.md)
 
-- [API JSON](api/{api_version}/api.json): functions, types, capabilities, errors and examples.
-- [Patch target contract](api/experimental/patches.json): experimental protocol 1, requires Framework 0.2.0.
-- [Mod schema](api/{api_version}/mod.schema.json): structure; mt2fw check adds semantic validation.
-- [Versioned Markdown](versions/{api_version}/reference/index.md): documentation snapshot for this API.
-- [Gameplay contract](api/experimental/gameplay.json): experimental protocol 1; native requirements and parameters for each game operation.
+## Reference
+
+- [API reference](reference/index.md): all functions by topic, one page each with a call example.
+- [Events](reference/events.md)
+- [Types](reference/types.md)
+- [Capabilities](reference/capabilities.md)
+- [mod.json](reference/manifests.md)
+- [Native C++ API](reference/native.md)
+
+## For tools
+
+- [API JSON](api/{api_version}/api.json): functions, types, capabilities and errors.
+- [Gameplay functions](api/experimental/gameplay.json)
+- [Patch targets](api/experimental/patches.json)
+- [mod.json schema](api/{api_version}/mod.schema.json)
+- [This version of the docs](versions/{api_version}/reference/index.md)
 """
 
 def source_pages():return sorted(p for p in (ROOT/'docs').rglob('*.md') if '.vitepress' not in p.parts)
+
+def expand_includes(text,path):
+    """Replace VitePress file includes with the code, so plain Markdown readers see it."""
+    def code(match):return '```'+match[2]+'\n'+(path.parent/match[1]).resolve().read_text(encoding='utf-8').rstrip()+'\n```'
+    return re.sub(r'^<<< (\S+?)\{(\w+)\}$',code,text,flags=re.M)
 
 def markdown_assets(text,relative):
     def replace(match):
@@ -115,7 +134,7 @@ def export_docs(pages,site,offline,markdown):
     shutil.copytree(site,offline,dirs_exist_ok=True)
     for path in source_pages():
         relative=path.relative_to(ROOT/'docs')
-        text=re.sub(r'^---\n.*?\n---\n','',path.read_text(encoding='utf-8'),flags=re.S).replace('public/media/','media/')
+        text=re.sub(r'^---\n.*?\n---\n','',expand_includes(path.read_text(encoding='utf-8'),path),flags=re.S).replace('public/media/','media/')
         for base in (site,offline,markdown):
             for name in (relative,Path('versions')/packages.read_json(ROOT/'api/contract.json')['api_version']/relative):
                 target=base/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(markdown_assets(text,name),encoding='utf-8')

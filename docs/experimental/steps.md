@@ -61,7 +61,7 @@ effects, including the native special delivery branch, completion and orphan
 cleanup; they are not replaced with no-ops.
 
 Native mods can check the loaded Runtime's standard Windows
-[version resource](../compatibility.md#runtime-versions-for-native-mods).
+[version resource](index.md#check-the-runtime-version).
 The stable ABI, Lua API and experimental draft versions remain unchanged.
 
 Framework 0.5.4 also adds `MT2FW_MT2_SNAPSHOT_ARM_PERIODIC` with value **7**.

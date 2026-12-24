@@ -6,13 +6,13 @@
       {
         "name": "include_deleted",
         "type": "boolean",
-        "description": "Include native destroyed global slots.",
+        "description": "true also returns deleted character types.",
         "optional": true,
         "default": false
       }
     ],
     "returns": "MT2Character[]",
-    "summary": "List current native character type definitions and exact lifetime handles.",
+    "summary": "List all character types: player classes, monsters, NPCs and bosses.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -32,11 +32,11 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       }
     ],
     "returns": "MT2Character",
-    "summary": "Read a current character definition, names, flags and stats.",
+    "summary": "Read a character type's name, state and stats.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -57,11 +57,11 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       }
     ],
     "returns": "MT2CharacterStats",
-    "summary": "Read the two native attribute sets, speed and boss phase health.",
+    "summary": "Read a character type's health, mana, rage, speed and boss phase health.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -81,11 +81,11 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       }
     ],
     "returns": "MT2CharacterAppearance",
-    "summary": "Read the complete owned costume record and weapon categories.",
+    "summary": "Read a character type's costume and the weapons it can carry.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -106,11 +106,11 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       }
     ],
     "returns": "MT2CharacterAbility[]",
-    "summary": "Read native ability slots, complete records and exact ability handles.",
+    "summary": "Read a character type's abilities with all their values.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -131,17 +131,17 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "kind",
         "type": "integer",
-        "description": "Native character kind 0 through 4; defaults to the supplied base's kind.",
+        "description": "0 player class, 1 monster, 2 NPC, 3 boss, 4 dungeon boss. Leave it out to use the same kind.",
         "optional": true
       }
     ],
     "returns": "MT2Character",
-    "summary": "Create a native base character slot in the supplied base's owning collection. Omit kind to use the base kind.",
+    "summary": "Create a new character type next to an existing one.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -165,16 +165,16 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Unused nonempty variant name, up to 1024 UTF-8 bytes."
+        "description": "Name of the variant. It must not exist yet."
       }
     ],
     "returns": "MT2Character",
-    "summary": "Copy a base's complete native definition into a new variant using MakeVariant.",
+    "summary": "Copy a character type into a new variant.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -197,11 +197,11 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       }
     ],
     "returns": "table",
-    "summary": "Remove the selected character through its original owning collection and confirm definition UID retirement; native actor cleanup follows the game's lifecycle.",
+    "summary": "Delete a character type. The game removes the actors that use it.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -225,16 +225,16 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Unused nonempty name, up to 1024 UTF-8 bytes."
+        "description": "New name. It must not exist yet."
       }
     ],
     "returns": "MT2Character",
-    "summary": "Set both authored names through native SetName, including its native edited/day and user notifications.",
+    "summary": "Rename a character type.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -258,21 +258,21 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "field",
         "type": "\"health\"|\"mana\"|\"rage\"|\"speed\"",
-        "description": "Native character stat to set."
+        "description": "Which stat to change."
       },
       {
         "name": "value",
         "type": "number",
-        "description": "Finite native stat value from 0 through 1000000."
+        "description": "New value, 0 to 1000000."
       }
     ],
     "returns": "MT2CharacterStats",
-    "summary": "Set native level-one attributes or speed, then synchronize variants. Health sets the second attribute set to twice the first; boss health targets the first phase.",
+    "summary": "Change the health, mana, rage or speed of a character type. Its variants follow.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -296,16 +296,16 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "record",
         "type": "MT2CostumeRecord",
-        "description": "Complete editable costume returned by characters.appearance."
+        "description": "The record from characters.appearance with your changes."
       }
     ],
     "returns": "MT2CostumeRecord",
-    "summary": "Deep-assign a complete costume with native transform construction and owner edit/costume notifications.",
+    "summary": "Replace the whole costume of a character type.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -329,21 +329,21 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "category",
         "type": "string",
-        "description": "Nonempty native weapon-category name."
+        "description": "Name of the weapon category, as in characters.appearance."
       },
       {
         "name": "enabled",
         "type": "boolean",
-        "description": "Add or remove this category."
+        "description": "true allows it, false forbids it."
       }
     ],
     "returns": "string[]",
-    "summary": "Update the native ordered weapon category set and verify its exact result.",
+    "summary": "Allow or forbid a kind of weapon for a character type.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -367,18 +367,18 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "level",
         "type": "integer",
-        "description": "Native authoring level, 1 through 100; native boss creation uses level 1.",
+        "description": "Level of the ability, 1 to 100. Use 1 for bosses.",
         "optional": true,
         "default": 1
       }
     ],
     "returns": "MT2CharacterAbility[]",
-    "summary": "Create an ability using the game's original NewAbility command and a private native receiver.",
+    "summary": "Give a character type a new ability.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -402,23 +402,23 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "ability",
         "type": "MT2AbilityHandle",
-        "description": "Current ability owner, epoch, exact UID and owner-array slot from characters.abilities."
+        "description": "Handle of the ability, from characters.abilities."
       },
       {
         "name": "level",
         "type": "integer",
-        "description": "Target authoring level, 1 through 100.",
+        "description": "Level of the ability, 1 to 100.",
         "optional": true,
         "default": 1
       }
     ],
     "returns": "MT2CharacterAbility[]",
-    "summary": "Copy a complete source ability, including across character owners, through the original native dock transaction. New copies use display slot -1; dock them separately when needed.",
+    "summary": "Copy an ability, also from one character type to another. The copy is not on the ability bar yet, use dock_ability for that.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -442,16 +442,16 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "ability",
         "type": "MT2AbilityHandle",
-        "description": "Current ability owner, epoch, exact UID and owner-array slot from characters.abilities."
+        "description": "Handle of the ability, from characters.abilities."
       }
     ],
     "returns": "MT2CharacterAbility[]",
-    "summary": "Remove an ability using its original native Icon transaction and ownership-aware private cleanup.",
+    "summary": "Remove an ability from a character type.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -475,26 +475,26 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "ability",
         "type": "MT2AbilityHandle",
-        "description": "Current ability owner, epoch, exact UID and owner-array slot from characters.abilities."
+        "description": "Handle of the ability, from characters.abilities."
       },
       {
         "name": "level",
         "type": "integer",
-        "description": "Target authoring level, 1 through 100."
+        "description": "Level of the ability, 1 to 100."
       },
       {
         "name": "display_slot",
         "type": "integer",
-        "description": "Target display slot -1 through 11."
+        "description": "Slot on the ability bar, 0 to 11. -1 takes it off the bar."
       }
     ],
     "returns": "MT2CharacterAbility[]",
-    "summary": "Set native ability level and display slot through the original dock transaction.",
+    "summary": "Put an ability on the ability bar and set the level it unlocks at.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -517,21 +517,21 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "ability",
         "type": "MT2AbilityHandle",
-        "description": "Current ability owner, epoch, exact UID and owner-array slot from characters.abilities."
+        "description": "Handle of the ability, from characters.abilities."
       },
       {
         "name": "record",
         "type": "MT2AbilityRecord",
-        "description": "Complete editable prototype record returned by characters.abilities; retain at least one effect."
+        "description": "The record from characters.abilities with your changes. Keep at least one effect."
       }
     ],
     "returns": "MT2AbilityRecord",
-    "summary": "Edit native prototype strings, effects, costs, selectors, colors, timings, flags and level; simplify and notify its owner. Native normalization differences remain unknown.",
+    "summary": "Change an ability's texts, costs, effects, colors, timing and level.",
     "errors": [
       "world_not_ready",
       "wrong_thread",
@@ -555,16 +555,16 @@
       {
         "name": "handle",
         "type": "MT2CharacterHandle",
-        "description": "Current exact definition handle from characters.list/get; includes epoch, UID, kind and global index."
+        "description": "Handle of the character type, from characters.list."
       },
       {
         "name": "compressed_record",
         "type": "string",
-        "description": "Lowercase hex of the PNG's embedded compressed RecordV1/V2 character definition, at most 30000 bytes before hex encoding."
+        "description": "The compressed character data from the PNG as lowercase hex, 30000 bytes at most before encoding."
       }
     ],
     "returns": "table",
-    "summary": "Validate an embedded prefab, round-trip its private original image, invoke native import once and confirm its original success notification through a private native pane. Preserve an existing design selection/notice; initialize a previously unbound hidden component. Reject unsaved native authoring input.",
+    "summary": "Import a character from the data inside a character card PNG.",
     "errors": [
       "world_not_ready",
       "wrong_thread",

@@ -4,59 +4,66 @@ title: Create your first mod
 
 # Create your first mod
 
-Put a greeting in the game. Change it. Reload it.
+You will put a window into the game, change its text and reload it while the game runs. You need the Steam version of the game and a text editor.
 
-Use the portable helper and **Hello MT2**. You need the supported Windows Steam game and a text editor. Lua needs no compiler. Download the [developer SDK](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases), or follow the [contributor build guide](contributing/build.md) to build it.
+## Install the Framework
 
-## Install into your profile
+1. Download `MT2Framework-SDK-<version>-windows-x64.zip` from [GitHub Releases](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases) and extract it outside the game folder.
+2. Open `mt2fw/MT2FW-Helper.exe`.
+3. Select your Steam game and an empty folder as profile. The profile holds your mods, their settings and separate saves.
+4. Choose **Install framework**.
 
-Download **MT2Framework-SDK** and extract it outside the game folder. Open `mt2fw/MT2FW-Helper.exe` in the SDK. The SDK includes the player runtime under `runtime/`. Select your Steam game and a mod profile, then choose **Install framework**. Keep the helper package outside the game directory so it remains available for removal. Unknown existing loaders are preserved and reported.
+![The helper with installation and profile controls](public/media/helper-install.png)
 
-![The portable helper with installation and profile controls](public/media/helper-install.png)
+Did you install the Framework with Vortex already? Then skip step 4 and select `mt2fw-profile` in the game folder as profile.
 
-The capture shows the real helper. The profile gives your mods their own settings and game data. Existing multiplayer test profiles are not moved. Import a save only through the explicit copy action.
+## Create the mod
 
-## Create Hello MT2
+Choose **Create a mod**, then **Hello MT2**. Enter an ID such as `yourname.hello` and select the `mods` folder of your profile.
 
-Select **Create a mod**, choose **Hello MT2**, and enter `yourname.hello`. Select your profile's `mods` folder as the parent. The helper creates the manifest, script, editor types and agent guide.
+![The mod creation controls of the helper](public/media/helper-create.png)
 
-![The helper's mod creation controls](public/media/helper-create.png)
-
-## Open the game
-
-Start through Steam. The **Hello MT2** window appears. Load a world to see its name. Open **Mods** on the game's desktop, or press F10.
-
-![The native Mods app, with the selected mod and reload controls](public/media/mods-menu.png)
-
-![The first Lua mod visible in the actual game](public/media/first-mod.png)
-
-## Make it yours
-
-Open the generated `main.lua` in your text editor. Replace its first line with:
-
-```lua
-local message = "My first MT2 mod!"
-```
-
-Save the file. Keep the rest of the generated script.
-
-## Reload and see the change
-
-In **Mods**, select your mod and choose **Reload Lua**. Close Mods with Escape or F10 to see the new greeting without restarting the game.
-
-![A changed greeting after reloading in the same running game](public/media/edited-mod.png)
-
-If replacement code has a syntax or activation error, the previous instance stays active. Read the displayed file, line and original cause, fix the script, then reload again. Other mods keep running. Content packages and native DLLs need restart.
-
-## Check and share
-
-Choose **Check mod**, then **Pack mod ZIP**. Save the ZIP outside the mod source folder. Another player installs it with **Install mod ZIP**.
+On the command line it is one command:
 
 ```powershell
-mt2fw check C:/Mods/yourname.hello
-mt2fw pack C:/Mods/yourname.hello C:/Mods/hello-1.0.0.zip
+mt2fw new yourname.hello C:/MT2Mods/default/mods/yourname.hello
 ```
 
-Include your own source, assets and license. Generated template code is MIT licensed; retain its notice. Choose a license for your original additions. Continue with [settings and storage](guides/config-storage.md), [API reference](reference/index.md) or [agent instructions](agents/start.md).
+## See it in the game
+
+Start the game through Steam. The **Hello MT2** window appears. Load a world, and it shows the world's name.
+
+![The first Lua mod in the game](public/media/first-mod.png)
+
+## Change it
+
+1. Open `main.lua` in the folder of your mod.
+2. Replace the first line with `local message = "My first MT2 mod!"` and save.
+3. Press **F10** in the game, select your mod and choose **Reload Lua**.
+4. Close the Mods window. The new text is there.
+
+![The changed text after reloading](public/media/edited-mod.png)
+
+If your code has an error, the old version keeps running and the Mods window shows file and line.
+
+## Share it
+
+**Check mod** finds mistakes, and **Pack mod ZIP** creates the file for other players. They install it with Vortex or with **Install mod ZIP** in the helper.
+
+```powershell
+mt2fw check C:/MT2Mods/default/mods/yourname.hello
+```
+
+```powershell
+mt2fw pack C:/MT2Mods/default/mods/yourname.hello C:/MT2Mods/hello-1.0.0.zip
+```
+
+## Next
+
+- [Change game values](guides/change-game-values.md) needs one line of code per value: prices, limits, texts, icons.
+- [What you can mod](guides/what-you-can-mod.md) lists what is possible today.
+- [How mods work](guides/how-mods-work.md) explains events, handles and which call goes where. Read it before your first own mod.
+- The [cookbook](guides/cookbook.md) has complete mods to copy.
+- Something does not work? See [Troubleshooting](guides/troubleshooting.md).
 
 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/modframework](https://support.doodesch.de/modframework).

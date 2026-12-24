@@ -7,19 +7,19 @@
       {
         "name": "offset",
         "type": "integer",
-        "description": "Zero-based page offset.",
+        "description": "First entry to return. Use next_offset from the previous page.",
         "optional": true,
         "default": 0
       },
       {
         "name": "limit",
         "type": "integer",
-        "description": "Maximum returned handles, 1..128.",
+        "description": "How many regions to return, 1 to 128.",
         "optional": true,
         "default": 100
       }
     ],
-    "summary": "List saved root-world Region handles using bounded pages.",
+    "summary": "List the regions of the world, up to 128 per call.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -38,10 +38,10 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current world epoch and saved Region ID."
+        "description": "Handle of the region, from regions.list or regions.at."
       }
     ],
-    "summary": "Read a Region name, type, levels, styles and complete environment settings.",
+    "summary": "Read a region's name, owner state, levels, terrain styles and look.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -57,7 +57,7 @@
     "kind": "query",
     "returns": "string[]",
     "parameters": [],
-    "summary": "Read the native Region preset names.",
+    "summary": "List the names of the game's region presets.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -76,15 +76,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Region name, 1..256 UTF-8 bytes."
+        "description": "New name, 256 bytes at most."
       }
     ],
-    "summary": "Rename a Region through its native widget notification.",
+    "summary": "Rename a region.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -103,15 +103,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "values",
         "type": "number[]",
-        "description": "Four finite native color channels."
+        "description": "Color {r, g, b, a}, in the same range that regions.get returns."
       }
     ],
-    "summary": "Set the native Region tint.",
+    "summary": "Set the color tint of a region.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -130,15 +130,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "values",
         "type": "number[]",
-        "description": "Four finite native color channels."
+        "description": "Color {r, g, b, a}, in the same range that regions.get returns."
       }
     ],
-    "summary": "Set native Region light.",
+    "summary": "Set the light color of a region.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -157,15 +157,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "values",
         "type": "number[]",
-        "description": "Four finite native color channels."
+        "description": "Color {r, g, b, a}, in the same range that regions.get returns."
       }
     ],
-    "summary": "Set native Region ambient light.",
+    "summary": "Set the ambient light color of a region.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -184,15 +184,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "values",
         "type": "number[]",
-        "description": "Sixteen finite native spline coefficients, as returned by get()."
+        "description": "The sixteen numbers of the sky field from regions.get."
       }
     ],
-    "summary": "Set native Region sky spline coefficients.",
+    "summary": "Set the sky colors of a region.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -211,15 +211,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "type",
         "type": "integer",
-        "description": "Native particle kind 0..6; zero disables particles."
+        "description": "0 none, 1 snow, 2 fireflies, 3 rain, 4 storm, 5 wind, 6 ground mist."
       }
     ],
-    "summary": "Set the original Region particle type and enabled state.",
+    "summary": "Choose the weather particles of a region, for example snow or rain.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -238,15 +238,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "values",
         "type": "number[]",
-        "description": "Four finite native color channels."
+        "description": "Color {r, g, b, a}, in the same range that regions.get returns."
       }
     ],
-    "summary": "Set the original Region particle color.",
+    "summary": "Set the color of a region's weather particles.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -262,7 +262,7 @@
     "kind": "query",
     "returns": "string[]",
     "parameters": [],
-    "summary": "Read the nine canonical terrain style names.",
+    "summary": "List the names of the nine terrain styles.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -281,15 +281,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "styles",
         "type": "string[]",
-        "description": "Four exact names returned by styles()."
+        "description": "Four names from regions.styles."
       }
     ],
-    "summary": "Apply all four terrain styles through the original native EditManager transaction.",
+    "summary": "Set the four terrain styles a region uses.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -308,24 +308,24 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current owned Region identity."
+        "description": "Handle of a region you own, from regions.list or regions.at."
       },
       {
         "name": "offset",
         "type": "integer",
-        "description": "First cell index.",
+        "description": "First cell to return. Use next_offset from the previous page.",
         "optional": true,
         "default": 0
       },
       {
         "name": "limit",
         "type": "integer",
-        "description": "Number of returned heights, 1..4096.",
+        "description": "How many cells to return, 1 to 4096.",
         "optional": true,
         "default": 256
       }
     ],
-    "summary": "Read a bounded page of the original Region height grid.",
+    "summary": "Read the height grid of a region, up to 4096 cells per call.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -342,27 +342,27 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current owned Region identity."
+        "description": "Handle of a region you own, from regions.list or regions.at."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Finite world position inside the supplied Region."
+        "description": "Position {x, y, z} inside the region."
       },
       {
         "name": "up",
         "type": "boolean",
-        "description": "True raises the selected cell by 20; false lowers it by 20."
+        "description": "true raises the ground by 20, false lowers it by 20."
       },
       {
         "name": "radius",
         "type": "number",
-        "description": "Native brush radius, greater than zero and at most 10000.",
+        "description": "Size of the brush, up to 10000.",
         "optional": true,
         "default": 1
       }
     ],
-    "summary": "Use the original height brush once and confirm the complete grid, 100 cash payment, restored cursor and unchanged Undo history.",
+    "summary": "Raise or lower the ground at a position by one step. It costs 100 cash and cannot be undone in the game.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -380,26 +380,26 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current owned Region identity."
+        "description": "Handle of a region you own, from regions.list or regions.at."
       },
       {
         "name": "minimum",
         "type": "integer",
-        "description": "Minimum level within the native widget domain."
+        "description": "Lowest level."
       },
       {
         "name": "maximum",
         "type": "integer",
-        "description": "Maximum level within the native widget domain."
+        "description": "Highest level."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Finite XYZ point inside the Region; defaults to its center.",
+        "description": "A position {x, y, z} inside the region. Leave it out for its center.",
         "optional": true
       }
     ],
-    "summary": "Set the Region level range with the original tool transaction, complete actor level clamp, restored input and native Undo inverse.",
+    "summary": "Set the lowest and highest level of a region. Actors outside the range are adjusted.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -417,15 +417,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "name",
         "type": "string",
-        "description": "Exact native preset name returned by presets()."
+        "description": "A name from regions.presets."
       }
     ],
-    "summary": "Apply an original Region preset, confirm its styles and refresh the visible native inspector.",
+    "summary": "Give a region the look of one of the game's presets.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -442,16 +442,16 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Finite XYZ point inside the Region; defaults to its center.",
+        "description": "A position {x, y, z} inside the region. Leave it out for its center.",
         "optional": true
       }
     ],
-    "summary": "Buy unowned land through the original native tool, with complete actor level clamp, payment and inverse readback.",
+    "summary": "Buy a region.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -470,16 +470,16 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Finite XYZ point inside the Region; defaults to its center.",
+        "description": "A position {x, y, z} inside the region. Leave it out for its center.",
         "optional": true
       }
     ],
-    "summary": "Sell owned land through the original native tool, with complete actor level clamp, refund and inverse readback.",
+    "summary": "Sell a region.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -498,36 +498,36 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "style",
         "type": "integer",
-        "description": "Native terrain style index, 0..3."
+        "description": "Which of the region's four styles, 0 to 3."
       },
       {
         "name": "path",
         "type": "integer",
-        "description": "Zero-based polygon path index.",
+        "description": "Which outline to read. The first one is 0.",
         "optional": true,
         "default": 0
       },
       {
         "name": "offset",
         "type": "integer",
-        "description": "First vertex in that path.",
+        "description": "First point to return. Use next_offset from the previous page.",
         "optional": true,
         "default": 0
       },
       {
         "name": "limit",
         "type": "integer",
-        "description": "Maximum returned vertices, 1..4096.",
+        "description": "How many points to return, 1 to 4096.",
         "optional": true,
         "default": 256
       }
     ],
-    "summary": "Read a bounded page of exact native integer terrain polygon coordinates.",
+    "summary": "Read the outline of a painted terrain style.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -545,27 +545,27 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Current Region identity."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "style",
         "type": "integer",
-        "description": "Native terrain style index, 0..3."
+        "description": "Which of the region's four styles, 0 to 3."
       },
       {
         "name": "stamps",
         "type": "MT2TerrainStamp[]",
-        "description": "1..64 native paint stamps; shapes use the exact integer coordinate system returned by contours()."
+        "description": "1 to 64 shapes to paint, in the coordinates that terrain.contours returns."
       },
       {
         "name": "label",
         "type": "string",
-        "description": "Native edit description, 1..256 UTF-8 bytes.",
+        "description": "Name of the edit in the game's undo list.",
         "optional": true,
         "default": "Paint terrain"
       }
     ],
-    "summary": "Complete an original terrain paint stroke and confirm its contour inverse, native Undo, Region and ledger readback. The result states whether contours changed.",
+    "summary": "Paint one of a region's terrain styles onto the ground.",
     "errors": [
       "The world or Region identity expired, the native operation is busy, or the input has the wrong shape.",
       "Native code, owner or complete semantic readback differs. Unknown mutations must not be replayed."
@@ -583,15 +583,15 @@
       {
         "name": "x",
         "type": "number",
-        "description": "Finite root-world X coordinate."
+        "description": "X position in the world."
       },
       {
         "name": "z",
         "type": "number",
-        "description": "Finite root-world Z coordinate."
+        "description": "Z position in the world."
       }
     ],
-    "summary": "Find the saved root Region at a world position; return nil outside the map.",
+    "summary": "Find the region at a position. Returns nil outside the map.",
     "since": "1.3.0",
     "minimum_framework_version": "0.4.0",
     "errors": [
@@ -611,20 +611,20 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Region handle from regions.list or regions.at in this world."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "column",
         "type": "integer",
-        "description": "Zero-based column in the native height grid."
+        "description": "Column of the cell. The first one is 0."
       },
       {
         "name": "row",
         "type": "integer",
-        "description": "Zero-based row in the native height grid."
+        "description": "Row of the cell. The first one is 0."
       }
     ],
-    "summary": "Read one raw terrain height-grid sample without copying the whole grid.",
+    "summary": "Read the height of one cell of a region's height grid.",
     "since": "1.3.0",
     "minimum_framework_version": "0.4.0",
     "errors": [
@@ -644,15 +644,15 @@
       {
         "name": "handle",
         "type": "MT2RegionHandle",
-        "description": "Region handle from regions.list or regions.at in this world."
+        "description": "Handle of the region, from regions.list or regions.at."
       },
       {
         "name": "points",
         "type": "MT2TerrainSamplePoint[]",
-        "description": "1..128 grid coordinates. Results preserve input order; duplicate coordinates are read once."
+        "description": "1 to 128 cells as {column=..., row=...}. The results have the same order."
       }
     ],
-    "summary": "Read a bounded set of raw height-grid samples, preserving requested order.",
+    "summary": "Read the height of up to 128 cells at once.",
     "since": "1.3.0",
     "minimum_framework_version": "0.4.0",
     "errors": [

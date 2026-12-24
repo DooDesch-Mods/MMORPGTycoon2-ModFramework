@@ -6,11 +6,11 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Exact current-epoch modular Building handle."
+        "description": "Handle of the modular building, from objects.list or objects.selected."
       }
     ],
     "returns": "MT2ModularLayout",
-    "summary": "Capture the complete native Layout and Plan records for an existing modular Scenery/base Building.",
+    "summary": "Read the full block layout of a modular building.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",
@@ -33,7 +33,7 @@
     "kind": "query",
     "parameters": [],
     "returns": "MT2ModularHistory[]",
-    "summary": "List retained modular edit receipts and exact Undo/Redo top readiness.",
+    "summary": "List your modular edits that can still be undone or redone.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",
@@ -58,16 +58,16 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Existing modular Building."
+        "description": "Handle of the modular building, from objects.list or objects.selected."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite world coordinates; add_block applies the original native position adjustment."
+        "description": "Position {x, y, z} in the world."
       }
     ],
     "returns": "MT2ModularEditResult",
-    "summary": "Add one native modular block at the adjusted world position. Commit a complete original Layout/Plan/pose inverse to native Undo.",
+    "summary": "Add a block to a modular building.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",
@@ -92,16 +92,16 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Existing modular Building."
+        "description": "Handle of the modular building, from objects.list or objects.selected."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite world coordinates; add_block applies the original native position adjustment."
+        "description": "Position {x, y, z} in the world."
       }
     ],
     "returns": "MT2ModularEditResult",
-    "summary": "Remove a native modular block at the world position. Commit a complete original Layout/Plan/pose inverse to native Undo.",
+    "summary": "Remove a block from a modular building.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",
@@ -126,16 +126,16 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Existing modular Building."
+        "description": "Handle of the modular building, from objects.list or objects.selected."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite world coordinates; add_block applies the original native position adjustment."
+        "description": "Position {x, y, z} in the world."
       }
     ],
     "returns": "MT2ModularEditResult",
-    "summary": "Add a native modular entrance at the world position. Commit a complete original Layout/Plan/pose inverse to native Undo.",
+    "summary": "Add an entrance to a modular building.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",
@@ -160,16 +160,16 @@
       {
         "name": "building",
         "type": "MT2Handle",
-        "description": "Existing modular Building."
+        "description": "Handle of the modular building, from objects.list or objects.selected."
       },
       {
         "name": "position",
         "type": "number[]",
-        "description": "Three finite world coordinates; add_block applies the original native position adjustment."
+        "description": "Position {x, y, z} in the world."
       }
     ],
     "returns": "MT2ModularEditResult",
-    "summary": "Remove a native modular entrance at the world position. Commit a complete original Layout/Plan/pose inverse to native Undo.",
+    "summary": "Remove an entrance from a modular building.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",
@@ -194,11 +194,11 @@
       {
         "name": "history",
         "type": "string",
-        "description": "Opaque receipt from a confirmed modular edit or prefab placement."
+        "description": "The history value from the result of your edit."
       }
     ],
     "returns": "MT2ModularHistoryResult",
-    "summary": "Undo one confirmed modular edit or prefab placement when its exact graph is the current native stack top. Prefab history includes cleared Scenery and reciprocal Service/Quest closure.",
+    "summary": "Undo one of your modular edits. It must be the latest change in the game.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",
@@ -223,11 +223,11 @@
       {
         "name": "history",
         "type": "string",
-        "description": "Opaque receipt from a confirmed modular edit or prefab placement."
+        "description": "The history value from the result of your edit."
       }
     ],
     "returns": "MT2ModularHistoryResult",
-    "summary": "Redo one confirmed modular edit or prefab placement when its exact graph is the current native stack top. Prefab history includes cleared Scenery and reciprocal Service/Quest closure.",
+    "summary": "Redo one of your modular edits. It must be the latest undone change in the game.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",
@@ -252,31 +252,31 @@
       {
         "name": "layout",
         "type": "table",
-        "description": "Complete mmoBuildingLayout native record rows, such as get_layout().layout. Grid integer cells are authored directly; Load rebuilds bounds and resets origin Y."
+        "description": "The layout table from modular.get_layout."
       },
       {
         "name": "plan",
         "type": "table",
-        "description": "Complete mmoBuildingPlan native record rows, such as get_layout().plan."
+        "description": "The plan table from modular.get_layout."
       },
       {
         "name": "theme",
         "type": "string",
-        "description": "Canonical native Theme name."
+        "description": "Name of the building theme."
       },
       {
         "name": "pose",
         "type": "number[]",
-        "description": "Quaternion XYZW, world position XYZ and positive scale XYZ (10 finite numbers). Native terrain height adjusts world Y."
+        "description": "Ten numbers: rotation x, y, z, w, position x, y, z and scale x, y, z. The game sets the height."
       },
       {
         "name": "clearance",
         "type": "number[]",
-        "description": "Local clearance minimum XYZ and maximum XYZ (6 finite numbers). The native transaction clears intersecting Scenery and retains every inverse."
+        "description": "Six numbers: the lower and upper corner of the box around the building in which scenery is cleared."
       }
     ],
     "returns": "MT2ModularPrefabResult",
-    "summary": "Load authored Layout/Plan records, purchase and place a modular Scenery/base Building through the complete native transaction, with receipt-based Undo/Redo.",
+    "summary": "Buy and place a complete modular building from a saved layout. Scenery in the way is cleared.",
     "errors": [
       "Stale epoch or UID/class/owner mismatch",
       "Native executable proof differs",

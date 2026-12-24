@@ -1162,61 +1162,61 @@
 ---@field height? number
 
 ---@class MT2ActionsAPI
----@field place fun(definition:string, x:number, y:number, z:number):MT2Action Queue a checked native building placement.
----@field move fun(handle:MT2Handle, x:number, y:number, z:number):MT2Action Queue a checked native move.
----@field remove fun(handle:MT2Handle):MT2Action Queue a checked native removal.
----@field status fun(id:string):MT2Action Read accepted, confirmed, rejected or unknown status.
+---@field place fun(definition:string, x:number, y:number, z:number):MT2Action Place a building or scenery object, from the game or from a mod.
+---@field move fun(handle:MT2Handle, x:number, y:number, z:number):MT2Action Move an object to a new position.
+---@field remove fun(handle:MT2Handle):MT2Action Remove an object from the world.
+---@field status fun(id:string):MT2Action Check whether a world change you requested has finished.
 
 ---@class MT2ActorsAPI
----@field regions fun():MT2ActorRegion[] List saved root Region IDs and native level bounds.
----@field list fun(region?:integer):MT2Actor[] List current root-world NPCs, Monsters and Bosses with exact handles and native manager membership.
----@field get fun(handle:MT2ActorHandle):MT2Actor Read a current root-world actor's identity, transform, character and level; NPCs include online/tint/command state.
----@field boss_phases fun(handle:MT2CharacterHandle):MT2BossPhase[] Read native phase order, health, VFX/color and owner ability-slot membership.
----@field place_boss fun(character:MT2CharacterHandle, region:integer, pose:MT2ActorPose):MT2Action Purchase a Boss for the original 1000 cash and create it through native AddBoss; verify exact accounting, actor membership/pose/type/level, original tag progression and unchanged native Undo.
----@field move fun(handle:MT2ActorHandle, pose:MT2ActorPose):MT2Action Move through native BeginEdit, Undo Open, DoMove, Close and EndEdit. Restore prior selection and verify the complete native inverse, pose, visual lifetime and surviving state. Native Boss movement preserves its existing respawn anchor; NPC/Monster movement updates its spawn point.
----@field remove fun(handle:MT2ActorHandle):MT2Action Remove an NPC or a Monster outside a generating Zone through original SelectionManager DestroyProp. Confirm UID/manager/spatial/selection absence, full quest and visitor cascade, native actor/quest inverse records, and unchanged zero-cost ledger.
----@field remove_boss fun(handle:MT2ActorHandle):MT2Action Destroy a Boss through the original SelectionManager command and confirm its native 1000 cash refund and refund Undo. The native game does not retain a Boss recreation inverse; the result states this explicitly.
----@field create_boss_phase fun(handle:MT2CharacterHandle, name?:string):MT2Action Construct and attach a phase through original native allocation/ownership functions.
----@field remove_boss_phase fun(handle:MT2CharacterHandle, phase:integer):MT2Action Remove an owned phase through native RemoveBossPhase and verify all remaining phase records.
----@field reorder_boss_phase fun(handle:MT2CharacterHandle, phase:integer, boundary:integer):MT2Action Reorder through native phase ownership and verify the complete final order.
----@field set_boss_phase fun(handle:MT2CharacterHandle, phase:integer, settings:MT2BossPhaseSettings):MT2Action Edit phase fields between native pre/post change events and verify every phase record.
----@field add_phase_ability fun(handle:MT2CharacterHandle, phase:integer, ability:integer):MT2Action Construct and attach an owned phase element for a current owner ability.
----@field remove_phase_ability fun(handle:MT2CharacterHandle, phase:integer, element:integer):MT2Action Remove an element through native phase ownership between original change events.
+---@field regions fun():MT2ActorRegion[] List the region IDs of the world with their lowest and highest level.
+---@field list fun(region?:integer):MT2Actor[] List all NPCs, monsters and bosses in the overworld.
+---@field get fun(handle:MT2ActorHandle):MT2Actor Read an actor's name, position, character type and level. NPCs also include their online mode and tint.
+---@field boss_phases fun(handle:MT2CharacterHandle):MT2BossPhase[] Read a boss character's phases with their health, effect, color and abilities.
+---@field place_boss fun(character:MT2CharacterHandle, region:integer, pose:MT2ActorPose):MT2Action Buy a boss for 1000 cash and place it.
+---@field move fun(handle:MT2ActorHandle, pose:MT2ActorPose):MT2Action Move an NPC, monster or boss. NPCs and monsters respawn at the new place, a boss keeps its old respawn point.
+---@field remove fun(handle:MT2ActorHandle):MT2Action Remove an NPC, or a monster that does not belong to a monster zone. Quests that depend on it are removed too.
+---@field remove_boss fun(handle:MT2ActorHandle):MT2Action Remove a boss and get 1000 cash back. The game cannot undo the removal of the boss itself.
+---@field create_boss_phase fun(handle:MT2CharacterHandle, name?:string):MT2Action Add a phase to a boss character.
+---@field remove_boss_phase fun(handle:MT2CharacterHandle, phase:integer):MT2Action Remove a phase from a boss character.
+---@field reorder_boss_phase fun(handle:MT2CharacterHandle, phase:integer, boundary:integer):MT2Action Change the order of a boss character's phases.
+---@field set_boss_phase fun(handle:MT2CharacterHandle, phase:integer, settings:MT2BossPhaseSettings):MT2Action Change the name, health, effect or color of a boss phase.
+---@field add_phase_ability fun(handle:MT2CharacterHandle, phase:integer, ability:integer):MT2Action Let a boss use one of its abilities in a phase.
+---@field remove_phase_ability fun(handle:MT2CharacterHandle, phase:integer, element:integer):MT2Action Remove an ability from a boss phase.
 
 ---@class MT2CameraAPI
----@field get fun():MT2Camera Read camera position, focus and edit state.
----@field focus fun(x:number, y:number, z:number, distance:number):MT2Accepted Request the native edit camera to focus a position.
+---@field get fun():MT2Camera Read where the camera is and what it looks at.
+---@field focus fun(x:number, y:number, z:number, distance:number):MT2Accepted Move the edit camera to a position.
 
 ---@class MT2CharactersAPI
----@field list fun(include_deleted?:boolean):MT2Character[] List current native character type definitions and exact lifetime handles.
----@field get fun(handle:MT2CharacterHandle):MT2Character Read a current character definition, names, flags and stats.
----@field stats fun(handle:MT2CharacterHandle):MT2CharacterStats Read the two native attribute sets, speed and boss phase health.
----@field appearance fun(handle:MT2CharacterHandle):MT2CharacterAppearance Read the complete owned costume record and weapon categories.
----@field abilities fun(handle:MT2CharacterHandle):MT2CharacterAbility[] Read native ability slots, complete records and exact ability handles.
----@field create fun(handle:MT2CharacterHandle, kind?:integer):MT2Action Create a native base character slot in the supplied base's owning collection. Omit kind to use the base kind.
----@field create_variant fun(handle:MT2CharacterHandle, name:string):MT2Action Copy a base's complete native definition into a new variant using MakeVariant.
----@field remove fun(handle:MT2CharacterHandle):MT2Action Remove the selected character through its original owning collection and confirm definition UID retirement; native actor cleanup follows the game's lifecycle.
----@field rename fun(handle:MT2CharacterHandle, name:string):MT2Action Set both authored names through native SetName, including its native edited/day and user notifications.
----@field set_stat fun(handle:MT2CharacterHandle, field:"health"|"mana"|"rage"|"speed", value:number):MT2Action Set native level-one attributes or speed, then synchronize variants. Health sets the second attribute set to twice the first; boss health targets the first phase.
----@field set_appearance fun(handle:MT2CharacterHandle, record:MT2CostumeRecord):MT2Action Deep-assign a complete costume with native transform construction and owner edit/costume notifications.
----@field set_weapon_category fun(handle:MT2CharacterHandle, category:string, enabled:boolean):MT2Action Update the native ordered weapon category set and verify its exact result.
----@field create_ability fun(handle:MT2CharacterHandle, level?:integer):MT2Action Create an ability using the game's original NewAbility command and a private native receiver.
----@field copy_ability fun(handle:MT2CharacterHandle, ability:MT2AbilityHandle, level?:integer):MT2Action Copy a complete source ability, including across character owners, through the original native dock transaction. New copies use display slot -1; dock them separately when needed.
----@field remove_ability fun(handle:MT2CharacterHandle, ability:MT2AbilityHandle):MT2Action Remove an ability using its original native Icon transaction and ownership-aware private cleanup.
----@field dock_ability fun(handle:MT2CharacterHandle, ability:MT2AbilityHandle, level:integer, display_slot:integer):MT2Action Set native ability level and display slot through the original dock transaction.
----@field set_ability fun(handle:MT2CharacterHandle, ability:MT2AbilityHandle, record:MT2AbilityRecord):MT2Action Edit native prototype strings, effects, costs, selectors, colors, timings, flags and level; simplify and notify its owner. Native normalization differences remain unknown.
----@field import fun(handle:MT2CharacterHandle, compressed_record:string):MT2Action Validate an embedded prefab, round-trip its private original image, invoke native import once and confirm its original success notification through a private native pane. Preserve an existing design selection/notice; initialize a previously unbound hidden component. Reject unsaved native authoring input.
+---@field list fun(include_deleted?:boolean):MT2Character[] List all character types: player classes, monsters, NPCs and bosses.
+---@field get fun(handle:MT2CharacterHandle):MT2Character Read a character type's name, state and stats.
+---@field stats fun(handle:MT2CharacterHandle):MT2CharacterStats Read a character type's health, mana, rage, speed and boss phase health.
+---@field appearance fun(handle:MT2CharacterHandle):MT2CharacterAppearance Read a character type's costume and the weapons it can carry.
+---@field abilities fun(handle:MT2CharacterHandle):MT2CharacterAbility[] Read a character type's abilities with all their values.
+---@field create fun(handle:MT2CharacterHandle, kind?:integer):MT2Action Create a new character type next to an existing one.
+---@field create_variant fun(handle:MT2CharacterHandle, name:string):MT2Action Copy a character type into a new variant.
+---@field remove fun(handle:MT2CharacterHandle):MT2Action Delete a character type. The game removes the actors that use it.
+---@field rename fun(handle:MT2CharacterHandle, name:string):MT2Action Rename a character type.
+---@field set_stat fun(handle:MT2CharacterHandle, field:"health"|"mana"|"rage"|"speed", value:number):MT2Action Change the health, mana, rage or speed of a character type. Its variants follow.
+---@field set_appearance fun(handle:MT2CharacterHandle, record:MT2CostumeRecord):MT2Action Replace the whole costume of a character type.
+---@field set_weapon_category fun(handle:MT2CharacterHandle, category:string, enabled:boolean):MT2Action Allow or forbid a kind of weapon for a character type.
+---@field create_ability fun(handle:MT2CharacterHandle, level?:integer):MT2Action Give a character type a new ability.
+---@field copy_ability fun(handle:MT2CharacterHandle, ability:MT2AbilityHandle, level?:integer):MT2Action Copy an ability, also from one character type to another. The copy is not on the ability bar yet, use dock_ability for that.
+---@field remove_ability fun(handle:MT2CharacterHandle, ability:MT2AbilityHandle):MT2Action Remove an ability from a character type.
+---@field dock_ability fun(handle:MT2CharacterHandle, ability:MT2AbilityHandle, level:integer, display_slot:integer):MT2Action Put an ability on the ability bar and set the level it unlocks at.
+---@field set_ability fun(handle:MT2CharacterHandle, ability:MT2AbilityHandle, record:MT2AbilityRecord):MT2Action Change an ability's texts, costs, effects, colors, timing and level.
+---@field import fun(handle:MT2CharacterHandle, compressed_record:string):MT2Action Import a character from the data inside a character card PNG.
 
 ---@class MT2CommandsAPI
 ---@field add fun(name:string, help:string, callback:fun(...:string):any):boolean Add a command such as /spawn to the console in the developer tools.
 
 ---@class MT2ConfigAPI
----@field define fun(key:string, schema:MT2Setting):boolean|string|number Define a typed setting shown in the Mods menu.
----@field get fun(key:string):boolean|string|number Read a defined setting.
----@field set fun(key:string, value:boolean|string|number):boolean Validate and save a setting.
+---@field define fun(key:string, schema:MT2Setting):boolean|string|number Add a setting that players can change in the Mods window.
+---@field get fun(key:string):boolean|string|number Read the current value of one of your settings.
+---@field set fun(key:string, value:boolean|string|number):boolean Change one of your settings from code.
 
 ---@class MT2ContentAPI
----@field register fun(definitions:MT2ContentDefinition[]):MT2ContentReceipt Register static scenery resources at startup.
+---@field register fun(definitions:MT2ContentDefinition[]):MT2ContentReceipt Add your own scenery models to the game's catalog at startup.
 
 ---@class MT2DataAPI
 ---@field read fun(path:string):string Read one of the game's text files, including the changes of mods that loaded earlier.
@@ -1230,53 +1230,53 @@
 ---@field changes fun():MT2DataChanges See which game files the installed mods changed in this session.
 
 ---@class MT2DevelopmentAPI
----@field staff fun():MT2DeveloperPool Read all fifty native developer slots, employment and job/membership state
----@field research fun():MT2ProjectSnapshot Read current development progress and all shared project sources
----@field hire fun():MT2Action Pay the original 500 hiring charge and employ one native developer
----@field fire fun():MT2Action Fire the last employed developer when it has no job or carried object
----@field set_state fun(handle:MT2Handle, value:integer):MT2Action Set a jobless developer state through the verified native property loader
----@field set_active fun(handle:MT2Handle, value:boolean):MT2Action Set a jobless developer active property through the native property loader
----@field assign_research_workers fun(count:integer):MT2Action Allocate workers to the current native project
+---@field staff fun():MT2DeveloperPool List all 50 developer slots and see who is employed and busy.
+---@field research fun():MT2ProjectSnapshot Read the current development project and everything that could be started.
+---@field hire fun():MT2Action Hire a developer for 500 cash.
+---@field fire fun():MT2Action Fire the developer who was hired last. It fails while this developer has a job.
+---@field set_state fun(handle:MT2Handle, value:integer):MT2Action Set the activity of a developer who has no job.
+---@field set_active fun(handle:MT2Handle, value:boolean):MT2Action Set the active flag of a developer who has no job.
+---@field assign_research_workers fun(count:integer):MT2Action Set how many developers work on the current project. Same as projects.set_workers.
 
 ---@class MT2DungeonsAPI
----@field list fun():table List current root DungeonExterior handles and exact Dungeon UID strings.
----@field get fun(handle:MT2Handle):MT2DungeonState Read native desired instance count, atmosphere, authored light and pool count.
----@field layout fun(handle:MT2Handle):MT2DungeonLayout Read authored layout cells, open flags, Theme keys, packed cell colors and palette.
----@field erase_paint fun(handle:MT2Handle, paths:table):MT2Action Erase existing Dungeon Canvas paint inside supplied native clipping paths through the original Canvas erase and retained DungeonPaint Undo graph.
----@field paint fun(handle:MT2Handle, paths:table, fill_records:table):MT2Action Load a detached native Fill from portable Records, confirm its exact native save readback, then paint supplied clipping paths through original Stroke/Canvas lifecycle and DungeonPaint Undo.
----@field instances fun(handle:MT2Handle):MT2DungeonInstance[] List current saved Instance indices and started flags with reciprocal scene validation.
----@field gizmos fun(handle:MT2Handle, instance?:integer):MT2DungeonGizmo[] List Gizmo handles, identity, transforms, trigger/state, contents and door edges in one scene.
----@field monsters fun(handle:MT2Handle, instance?:integer):table List scene Monster handles, rank, CharacterTypeID, level, tag, status and authored pose.
----@field spawn_monster fun(handle:MT2Handle, character:MT2CharacterHandle, rank:integer, level:integer, position:number[], rotation?:number[], instance?:integer):MT2Action Spawn one Dungeon Monster from a live Monster Character definition through native creation, Destroy inverse and Undo; apply the selected level, achievement and placement sound.
----@field set_gizmo_runtime fun(handle:MT2Handle, gizmo:MT2Handle, state:MT2DungeonGizmoRuntime, instance?:integer):MT2Action Set exact live triggered/state/immediate fields by compare-and-exchange and on_map through native SetOnMap; scalar adoption does not dispatch trigger callbacks.
----@field set_gizmo_contents fun(handle:MT2Handle, gizmo:MT2Handle, contents:MT2DungeonGizmoContents, instance?:integer):MT2Action Adopt one or more native container content counts by guarded compare-and-exchange and exact authored readback; existing native editor limits 0..5 apply.
----@field rename_gizmo fun(handle:MT2Handle, gizmo:MT2Handle, name:string, instance?:integer):MT2Action Rename a scene-owned Gizmo through its original native Rename method and confirm the exact resulting name.
----@field move_gizmo fun(handle:MT2Handle, gizmo:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Move one offline template Gizmo through the original Move/Undo transaction and preserve local selection.
----@field destroy_gizmo fun(handle:MT2Handle, gizmo:MT2Handle):MT2Action Destroy one offline template Gizmo through native DestroyProps, confirm original Undo and preserve surviving local selection.
----@field duplicate_gizmo fun(handle:MT2Handle, gizmo:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Duplicate one offline template Gizmo through native payment, Duplicate, inverse graph and Undo, preserving local selection.
----@field place_gizmo fun(handle:MT2Handle, tool:string, type:string, position:number[], variant?:string, rotation?:number[], scale?:number[]):MT2Action Place a Door, Key or Treasure in the offline template through original purchase, creation, inverse graph and Undo; native cost and sound apply.
----@field buildings fun(handle:MT2Handle, instance?:integer):MT2DungeonBuilding[] List Building handles, types, variants and positions in one Dungeon scene.
----@field place_building fun(handle:MT2Handle, type:string, variant:string, position:number[], rotation?:number[], scale?:number[]):MT2Action Place a native Building or DungeonPortal through an isolated original Build receiver and maker/Undo. Requires the requested offline template to already be the native active scene; normal native tool and selection changes apply.
----@field configure_instances fun(handle:MT2Handle, count:integer):MT2Action Run the original native config transaction and confirm desired count; normal native costs apply.
----@field set_atmosphere fun(handle:MT2Handle, atmosphere:integer):MT2Action Run the native Dungeon sound command and confirm the selected atmosphere.
----@field set_lighting fun(handle:MT2Handle, spinners:integer[], sliders:integer[], colors:table):MT2Action Apply native lighting inputs and confirm the exact 23 authored light values from native conversion.
----@field set_palette fun(handle:MT2Handle, colors:table, defaults?:boolean):MT2Action Set the four packed palette colors and defaults flag through native explicit-owner leaves; existing cells retain their colors.
----@field open_cell fun(handle:MT2Handle, cell:integer, theme:string):MT2Action Open one eligible cell through an isolated native edit and Undo transaction; existing open cells return changed=false.
----@field close_cell fun(handle:MT2Handle, cell:integer):MT2Action Close one unobstructed open cell through the native edit and Undo transaction; closed cells return changed=false.
----@field set_cell_theme fun(handle:MT2Handle, cell:integer, theme:string):MT2Action Apply a native Theme to one open cell through the native edit and Undo transaction.
----@field apply_cell_palette fun(handle:MT2Handle, cell:integer):MT2Action Apply the current Dungeon palette to one open cell through native SetCellData and Undo.
----@field make_instance fun(handle:MT2Handle):MT2Action Run native MakeInstance and confirm one appended pool member; native camera effects apply.
----@field destroy_instance fun(handle:MT2Handle, instance:integer):MT2Action Run native DestroyInstance and confirm removal from its Dungeon pool.
----@field reset_instance fun(handle:MT2Handle, instance:integer):MT2Action Run native Instance Reset and confirm the same pool member is retained unstarted.
----@field force_reset_instance fun(handle:MT2Handle, instance:integer):MT2Action Run native Instance ForceReset and confirm the same pool member is retained unstarted.
----@field set_gizmo_state fun(handle:MT2Handle, gizmo:MT2Handle, state:integer, instance?:integer):MT2Action Run original native Gizmo SetState including trigger, Door unlock, animation and gameplay callbacks, then confirm state/trigger/scene unlocked bits. Requires the requested native active scene; the original info_gizmo Window is rebound to this target without human input.
----@field move_building fun(handle:MT2Handle, building:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Move one native Building or DungeonPortal through the original Move/Undo transaction. Requires the requested offline template to already be the native active scene; normal native tool and selection changes apply.
----@field destroy_building fun(handle:MT2Handle, building:MT2Handle):MT2Action Remove one native Building or DungeonPortal through original DestroyProps and confirm retained native Undo. Requires the requested offline template to already be the native active scene; normal native tool and selection changes apply.
----@field duplicate_building fun(handle:MT2Handle, building:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Duplicate one native Building or DungeonPortal through original payment, Duplicate, native release edit, selection and Undo transaction. Requires the requested offline template to already be the native active scene; normal native tool and selection changes apply.
+---@field list fun():table List the dungeons in the world.
+---@field get fun(handle:MT2Handle):MT2DungeonState Read a dungeon's instance count, sound and lighting.
+---@field layout fun(handle:MT2Handle):MT2DungeonLayout Read which cells of a dungeon are open, with their theme and colors.
+---@field erase_paint fun(handle:MT2Handle, paths:table):MT2Action Erase floor paint from an area of a dungeon.
+---@field paint fun(handle:MT2Handle, paths:table, fill_records:table):MT2Action Paint an area of a dungeon floor.
+---@field instances fun(handle:MT2Handle):MT2DungeonInstance[] List a dungeon's running copies and whether players have started them.
+---@field gizmos fun(handle:MT2Handle, instance?:integer):MT2DungeonGizmo[] List the doors, keys, treasures and other gizmos in a dungeon.
+---@field monsters fun(handle:MT2Handle, instance?:integer):table List the monsters in a dungeon with their rank, level and position.
+---@field spawn_monster fun(handle:MT2Handle, character:MT2CharacterHandle, rank:integer, level:integer, position:number[], rotation?:number[], instance?:integer):MT2Action Place a monster in a dungeon.
+---@field set_gizmo_runtime fun(handle:MT2Handle, gizmo:MT2Handle, state:MT2DungeonGizmoRuntime, instance?:integer):MT2Action Set a gizmo's live state directly. Nothing reacts to the change, use set_gizmo_state if the door should really open.
+---@field set_gizmo_contents fun(handle:MT2Handle, gizmo:MT2Handle, contents:MT2DungeonGizmoContents, instance?:integer):MT2Action Set how much gold, loot and how many keys a container holds, 0 to 5 each.
+---@field rename_gizmo fun(handle:MT2Handle, gizmo:MT2Handle, name:string, instance?:integer):MT2Action Rename a gizmo.
+---@field move_gizmo fun(handle:MT2Handle, gizmo:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Move, rotate or scale a gizmo in the dungeon template.
+---@field destroy_gizmo fun(handle:MT2Handle, gizmo:MT2Handle):MT2Action Remove a gizmo from the dungeon template.
+---@field duplicate_gizmo fun(handle:MT2Handle, gizmo:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Buy a copy of a gizmo in the dungeon template.
+---@field place_gizmo fun(handle:MT2Handle, tool:string, type:string, position:number[], variant?:string, rotation?:number[], scale?:number[]):MT2Action Buy and place a door, key or treasure in the dungeon template.
+---@field buildings fun(handle:MT2Handle, instance?:integer):MT2DungeonBuilding[] List the buildings and portals inside a dungeon.
+---@field place_building fun(handle:MT2Handle, type:string, variant:string, position:number[], rotation?:number[], scale?:number[]):MT2Action Place a building or portal in a dungeon. The player must have this dungeon open in the editor.
+---@field configure_instances fun(handle:MT2Handle, count:integer):MT2Action Set how many copies of a dungeon can run at once. The normal price applies.
+---@field set_atmosphere fun(handle:MT2Handle, atmosphere:integer):MT2Action Choose the background sound of a dungeon.
+---@field set_lighting fun(handle:MT2Handle, spinners:integer[], sliders:integer[], colors:table):MT2Action Set all lighting values of a dungeon at once.
+---@field set_palette fun(handle:MT2Handle, colors:table, defaults?:boolean):MT2Action Set the four colors for new dungeon cells. Existing cells keep their colors.
+---@field open_cell fun(handle:MT2Handle, cell:integer, theme:string):MT2Action Dig out a dungeon cell. Nothing happens if it is already open.
+---@field close_cell fun(handle:MT2Handle, cell:integer):MT2Action Fill in an empty dungeon cell. Nothing happens if it is already closed.
+---@field set_cell_theme fun(handle:MT2Handle, cell:integer, theme:string):MT2Action Change the theme of an open dungeon cell.
+---@field apply_cell_palette fun(handle:MT2Handle, cell:integer):MT2Action Color an open dungeon cell with the dungeon's current palette.
+---@field make_instance fun(handle:MT2Handle):MT2Action Start one more copy of a dungeon.
+---@field destroy_instance fun(handle:MT2Handle, instance:integer):MT2Action Delete a running copy of a dungeon.
+---@field reset_instance fun(handle:MT2Handle, instance:integer):MT2Action Reset a dungeon copy so that players can start it again.
+---@field force_reset_instance fun(handle:MT2Handle, instance:integer):MT2Action Reset a dungeon copy with the game's forced reset.
+---@field set_gizmo_state fun(handle:MT2Handle, gizmo:MT2Handle, state:integer, instance?:integer):MT2Action Trigger, unlock or reset a gizmo as the game does, with animation and effects. The player must have this dungeon scene open.
+---@field move_building fun(handle:MT2Handle, building:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Move a building or portal in a dungeon. The player must have this dungeon open in the editor.
+---@field destroy_building fun(handle:MT2Handle, building:MT2Handle):MT2Action Remove a building or portal from a dungeon. The player must have this dungeon open in the editor.
+---@field duplicate_building fun(handle:MT2Handle, building:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Buy a copy of a building or portal in a dungeon. The player must have this dungeon open in the editor.
 
 ---@class MT2EventsAPI
----@field on fun(event:MT2EventName|string, callback:fun(event:MT2EventPayload)):integer Subscribe to an event.
----@field off fun(subscription:integer):nil Remove your subscription.
+---@field on fun(event:MT2EventName|string, callback:fun(event:MT2EventPayload)):integer Run a function when something happens, for example when a world is ready.
+---@field off fun(subscription:integer):nil Stop a subscription you made with events.on, input.bind or ui.window.
 ---@field emit fun(name:string, data?:table):boolean Tell other mods that something happened in yours.
 
 ---@class MT2ExperimentalAPI
@@ -1288,7 +1288,7 @@
 ---@field list fun(folder?:string):string[] List a folder of your mod; subfolders end with "/".
 
 ---@class MT2InputAPI
----@field bind fun(name:string, key:string|integer, callback:fun(event:MT2InputEvent)):integer Bind an owned keyboard shortcut.
+---@field bind fun(name:string, key:string|integer, callback:fun(event:MT2InputEvent)):integer Run a function when the player presses a key.
 ---@field down fun(key:string|integer):boolean Check whether a key is held right now.
 
 ---@class MT2JsonAPI
@@ -1296,56 +1296,56 @@
 ---@field decode fun(text:string):any Turn JSON text into a Lua value.
 
 ---@class MT2LogAPI
----@field debug fun(message:any):boolean Write a mod-labelled debug log entry.
----@field info fun(message:any):boolean Write a mod-labelled info log entry.
----@field warn fun(message:any):boolean Write a mod-labelled warn log entry.
----@field error fun(message:any):boolean Write a mod-labelled error log entry.
+---@field debug fun(message:any):boolean Write a debug line to the log.
+---@field info fun(message:any):boolean Write an info line to the log.
+---@field warn fun(message:any):boolean Write a warning to the log.
+---@field error fun(message:any):boolean Write an error to the log. It does not stop your mod.
 
 ---@class MT2ManagementAPI
----@field fees fun():MT2ManagementFees Read game purchase and subscription fees
----@field loans fun():MT2ManagementLoans Read current loans and eligible loan offers
----@field staff fun():MT2ManagementStaff Read Game Master employment and exact UID handles
----@field statistics fun():MT2ManagementStatistics Read software statistics and development point balances
----@field release fun():MT2ManagementRelease Read software version and the current release
----@field policies fun():MT2ManagementPolicy[] Read chat and cheat Game Master policies
----@field rules fun():MT2ManagementRules Read experience, respawn, and feature rules
----@field campaigns fun():MT2ManagementCampaigns Read active advertising campaigns and native daily costs
----@field services fun(building:MT2Handle):MT2ManagementService[] Read services owned by the exact current building
----@field release_cycle fun():MT2ManagementReleaseCycle Read current native release phase, history count, and free points
----@field set_purchase_fee fun(value:integer):MT2Action Set the game purchase fee
----@field set_subscription_fee fun(value:integer):MT2Action Set the monthly subscription fee
----@field allocate_release_funds fun(value:integer):MT2Action Set allocated release funds using the original charge or refund
----@field set_respawn_seconds fun(value:integer):MT2Action Set subscriber respawn wait in seconds
----@field hire_gm fun():MT2Action Hire one Game Master
----@field fire_gm fun():MT2Action Fire one Game Master
----@field take_loan fun(key:string):MT2Action Take an eligible loan offer by exact key
----@field repay_loan fun(key:string):MT2Action Repay the current loan by exact key
----@field purchase_statistic fun(index:integer):MT2Action Purchase the next native statistic project
----@field spend_statistics fun(values:integer[]):MT2Action Spend development points through each original statistic function
----@field set_policy fun(policy:integer, field:string, value:boolean|integer):MT2Action Set one native GM policy property and notify its owner
----@field set_respawn_delay fun(value:boolean):MT2Action Set whether respawn waits for subscribers
----@field set_xp fun(values:integer[]):MT2Action Apply the complete editable experience rule block
----@field set_feature fun(index:integer, enabled:boolean):MT2Action Set an unlocked gameplay feature through the original native setter
----@field set_release_type fun(type:integer):MT2Action Set release kind and calculate the next native version
----@field set_release_title fun(text:string):MT2Action Set the release planner title
----@field set_release_announcement fun(text:string):MT2Action Set the release announcement; empty text restores its native default
----@field set_release_changelog fun(text:string):MT2Action Set and enable a custom changelog; empty text restores its native default
----@field reset_release_text fun():MT2Action Restore native default announcement and changelog and disable custom text
----@field enable_release_custom fun():MT2Action Enable the current native custom release text
----@field show_release fun():MT2Action Check native release eligibility and show its announcement; launch releases publish immediately
----@field begin_release fun():MT2Action Begin the current release celebration; hotfixes publish immediately
----@field abort_release fun():MT2Action Abort the current release celebration
----@field skip_release fun():MT2Action Skip the current release celebration and publish through the native path
----@field publish_release fun():MT2Action Publish the current announced release by skipping its active celebration
----@field set_service_price fun(building:MT2Handle, ordinal:integer, currency:integer, value:integer):MT2Action Set the exact owned service price and update its shared configuration if synchronized
----@field set_service_sync fun(building:MT2Handle, ordinal:integer, value:boolean):MT2Action Set service price synchronization when allowed by its prototype
----@field start_campaign fun(type:integer):MT2Action Pay for and start a seven-day native advertising campaign
----@field abort_campaign fun(type:integer):MT2Action Abort the current native advertising campaign
----@field set_buzz fun(positive:integer, negative:integer):MT2Action Set both native marketing buzz accumulators with guarded stores
----@field purge_expired_awards fun():MT2Action Purge native awards older than the current six-day retention interval
----@field add_award fun(name:string, source:string, impressions:integer, conversions:integer, good:boolean):MT2Action Construct and add a native marketing award for the current game day
----@field service fun(building:MT2Handle, handle:MT2Handle):MT2ManagementService Read one building service with its current price and synchronization settings.
----@field set_fees fun(purchase:integer, subscription:integer):MT2Action Queue both game fees in one checked game-thread action.
+---@field fees fun():MT2ManagementFees Read the purchase price and the monthly subscription price.
+---@field loans fun():MT2ManagementLoans Read the running loans and the offers the player can take.
+---@field staff fun():MT2ManagementStaff Read which Game Masters are employed and busy.
+---@field statistics fun():MT2ManagementStatistics Read the ten game statistics and the development points left to spend.
+---@field release fun():MT2ManagementRelease Read the current version number and the planned release.
+---@field policies fun():MT2ManagementPolicy[] Read the Game Master rules for chat and cheating.
+---@field rules fun():MT2ManagementRules Read the XP, respawn, PvP and party rules.
+---@field campaigns fun():MT2ManagementCampaigns Read running ad campaigns, awards, buzz and the daily campaign prices.
+---@field services fun(building:MT2Handle):MT2ManagementService[] List the services a building offers with their prices.
+---@field release_cycle fun():MT2ManagementReleaseCycle Read which release phase the game is in and the free points.
+---@field set_purchase_fee fun(value:integer):MT2Action Set the purchase price of the player's MMO.
+---@field set_subscription_fee fun(value:integer):MT2Action Set the monthly subscription price.
+---@field allocate_release_funds fun(value:integer):MT2Action Set the money reserved for the next release. The difference is charged or paid back.
+---@field set_respawn_seconds fun(value:integer):MT2Action Set how many seconds subscribers wait before they respawn.
+---@field hire_gm fun():MT2Action Hire a Game Master.
+---@field fire_gm fun():MT2Action Fire a Game Master.
+---@field take_loan fun(key:string):MT2Action Take one of the offered loans.
+---@field repay_loan fun(key:string):MT2Action Pay back a running loan.
+---@field purchase_statistic fun(index:integer):MT2Action Buy the next level of a game statistic.
+---@field spend_statistics fun(values:integer[]):MT2Action Spend development points on several statistics at once.
+---@field set_policy fun(policy:integer, field:string, value:boolean|integer):MT2Action Change one Game Master rule for chat or cheating.
+---@field set_respawn_delay fun(value:boolean):MT2Action Turn the respawn wait for subscribers on or off.
+---@field set_xp fun(values:integer[]):MT2Action Set all XP rules at once.
+---@field set_feature fun(index:integer, enabled:boolean):MT2Action Turn PvP duels or parties on or off, once the player has researched them.
+---@field set_release_type fun(type:integer):MT2Action Choose hotfix, minor or major for the next release. This also sets its version number.
+---@field set_release_title fun(text:string):MT2Action Set the title of the next release.
+---@field set_release_announcement fun(text:string):MT2Action Set the announcement text of the next release. An empty text brings the default back.
+---@field set_release_changelog fun(text:string):MT2Action Set your own changelog for the next release. An empty text brings the default back.
+---@field reset_release_text fun():MT2Action Go back to the game's default announcement and changelog.
+---@field enable_release_custom fun():MT2Action Use the custom announcement and changelog for the next release.
+---@field show_release fun():MT2Action Announce the release if the game allows it. The launch release goes live at once.
+---@field begin_release fun():MT2Action Start the release celebration. A hotfix goes live at once.
+---@field abort_release fun():MT2Action Cancel the running release celebration.
+---@field skip_release fun():MT2Action Skip the release celebration and publish.
+---@field publish_release fun():MT2Action Publish a release that is already announced.
+---@field set_service_price fun(building:MT2Handle, ordinal:integer, currency:integer, value:integer):MT2Action Set the price of a building's service. Buildings that share this price change too.
+---@field set_service_sync fun(building:MT2Handle, ordinal:integer, value:boolean):MT2Action Choose whether a service shares its price with other buildings.
+---@field start_campaign fun(type:integer):MT2Action Pay for a seven-day ad campaign and start it.
+---@field abort_campaign fun(type:integer):MT2Action Stop a running ad campaign.
+---@field set_buzz fun(positive:integer, negative:integer):MT2Action Set the positive and negative marketing buzz.
+---@field purge_expired_awards fun():MT2Action Remove awards that are older than six days.
+---@field add_award fun(name:string, source:string, impressions:integer, conversions:integer, good:boolean):MT2Action Give the player's MMO an award for today.
+---@field service fun(building:MT2Handle, handle:MT2Handle):MT2ManagementService Read one service of a building with its price.
+---@field set_fees fun(purchase:integer, subscription:integer):MT2Action Set the purchase price and the subscription price together.
 
 ---@class MT2ModsAPI
 ---@field list fun():MT2Mod[] See all installed mods and whether they run.
@@ -1354,128 +1354,128 @@
 ---@field call fun(id:string, name:string, ...:any):any Call a function that another mod offers.
 
 ---@class MT2ModularAPI
----@field get_layout fun(building:MT2Handle):MT2ModularLayout Capture the complete native Layout and Plan records for an existing modular Scenery/base Building.
----@field history fun():MT2ModularHistory[] List retained modular edit receipts and exact Undo/Redo top readiness.
----@field add_block fun(building:MT2Handle, position:number[]):MT2Action Add one native modular block at the adjusted world position. Commit a complete original Layout/Plan/pose inverse to native Undo.
----@field remove_block fun(building:MT2Handle, position:number[]):MT2Action Remove a native modular block at the world position. Commit a complete original Layout/Plan/pose inverse to native Undo.
----@field add_entrance fun(building:MT2Handle, position:number[]):MT2Action Add a native modular entrance at the world position. Commit a complete original Layout/Plan/pose inverse to native Undo.
----@field remove_entrance fun(building:MT2Handle, position:number[]):MT2Action Remove a native modular entrance at the world position. Commit a complete original Layout/Plan/pose inverse to native Undo.
----@field undo fun(history:string):MT2Action Undo one confirmed modular edit or prefab placement when its exact graph is the current native stack top. Prefab history includes cleared Scenery and reciprocal Service/Quest closure.
----@field redo fun(history:string):MT2Action Redo one confirmed modular edit or prefab placement when its exact graph is the current native stack top. Prefab history includes cleared Scenery and reciprocal Service/Quest closure.
----@field place_prefab fun(layout:table, plan:table, theme:string, pose:number[], clearance:number[]):MT2Action Load authored Layout/Plan records, purchase and place a modular Scenery/base Building through the complete native transaction, with receipt-based Undo/Redo.
+---@field get_layout fun(building:MT2Handle):MT2ModularLayout Read the full block layout of a modular building.
+---@field history fun():MT2ModularHistory[] List your modular edits that can still be undone or redone.
+---@field add_block fun(building:MT2Handle, position:number[]):MT2Action Add a block to a modular building.
+---@field remove_block fun(building:MT2Handle, position:number[]):MT2Action Remove a block from a modular building.
+---@field add_entrance fun(building:MT2Handle, position:number[]):MT2Action Add an entrance to a modular building.
+---@field remove_entrance fun(building:MT2Handle, position:number[]):MT2Action Remove an entrance from a modular building.
+---@field undo fun(history:string):MT2Action Undo one of your modular edits. It must be the latest change in the game.
+---@field redo fun(history:string):MT2Action Redo one of your modular edits. It must be the latest undone change in the game.
+---@field place_prefab fun(layout:table, plan:table, theme:string, pose:number[], clearance:number[]):MT2Action Buy and place a complete modular building from a saved layout. Scenery in the way is cleared.
 
 ---@class MT2MonstersAPI
----@field list fun(region?:integer):MT2Actor[] List current root-world Monsters with exact handles and native manager membership.
----@field place fun(character:MT2CharacterHandle, region:integer, rank:integer, level:integer, pose:MT2MonsterPose):MT2Action Spawn through original MonsterManager methods, sound and LevelChanged; confirm native destroy Undo, release edit, global/manager counters, full actor and quest/visitor survivors, and unchanged ledger.
----@field zones fun(region?:integer):MT2MonsterZone[] Read current Monster Zones, native fixed-point polygons, authored properties and reciprocally owned generated Monster handles.
----@field get_zone fun(handle:MT2ZoneHandle):MT2MonsterZone Read a current Monster Zone only while its full UID and root manager membership match.
----@field create_zone fun(character:MT2CharacterHandle, region:integer, level:integer, stamps:MT2MonsterZoneStamp[]):MT2Action Construct a private native Zone brush, paint and finish it with a private current-selection receiver. Native island/Region clipping applies. Verify final clipped geometry, generated Monsters and counters, complete native Undo, release points, unchanged survivors/quests/visitors/ledger, and owned receiver cleanup.
----@field set_zone fun(handle:MT2ZoneHandle, settings:MT2MonsterZoneSettings):MT2Action Apply original Zone properties and rebuild generated Monsters through the native Undo transaction. Confirm old UID retirement, complete make/destroy/edit inverses, replacement membership and all surviving state.
----@field reset_zone fun(handle:MT2ZoneHandle):MT2Action Destroy and rebuild this Zone's generated Monsters through original lifetime and native Undo methods; verify full ownership, retired UIDs, replacement members and untouched authored properties.
----@field respawn_zone fun(handle:MT2ZoneHandle):MT2Action Run the original Zone respawn command for dead members and confirm preserved membership, original spawn positions, death/timer reset and unchanged native Undo and ledger.
----@field remove_zone fun(handle:MT2ZoneHandle):MT2Action Remove a Zone through original SelectionManager destruction, including generated Monsters and incoming quests. Confirm UID, manager, spatial and weak-reference retirement; complete native Zone/Monster/quest Undo records; exact counters and unchanged ledger.
----@field paint_zone fun(handle:MT2ZoneHandle, stamps:MT2MonsterZoneStamp[]):MT2Action Extend an existing Monster Zone through the original private brush transaction. Native island/Region clipping and culling of intersecting Zone families apply. Confirm every stamp's authored/walkable snapshots, emitted actor births/retirements, complete native inverse coverage, quest/visitor cascade, release points and selection cleanup.
----@field erase_zones fun(region:integer, stamps:MT2MonsterZoneStamp[]):MT2Action Erase native Zone coverage through the original private brush across intersecting Zone families. Confirm complete authored/walkable changes, generated Monster and Zone retirement, native Undo and quest/visitor cleanup. Return confirmed no-op only when the original brush acknowledges no emitted mutation and no Undo.
+---@field list fun(region?:integer):MT2Actor[] List all monsters in the overworld.
+---@field place fun(character:MT2CharacterHandle, region:integer, rank:integer, level:integer, pose:MT2MonsterPose):MT2Action Place a single normal monster, elite or dungeon boss.
+---@field zones fun(region?:integer):MT2MonsterZone[] List the monster zones with their shape, level, density and monsters.
+---@field get_zone fun(handle:MT2ZoneHandle):MT2MonsterZone Read one monster zone again.
+---@field create_zone fun(character:MT2CharacterHandle, region:integer, level:integer, stamps:MT2MonsterZoneStamp[]):MT2Action Paint a new monster zone and fill it with monsters.
+---@field set_zone fun(handle:MT2ZoneHandle, settings:MT2MonsterZoneSettings):MT2Action Change the monster type, density or level of a zone. Its monsters are replaced.
+---@field reset_zone fun(handle:MT2ZoneHandle):MT2Action Replace all monsters of a zone with new ones.
+---@field respawn_zone fun(handle:MT2ZoneHandle):MT2Action Bring the dead monsters of a zone back at once.
+---@field remove_zone fun(handle:MT2ZoneHandle):MT2Action Remove a monster zone, its monsters and the quests that lead to it.
+---@field paint_zone fun(handle:MT2ZoneHandle, stamps:MT2MonsterZoneStamp[]):MT2Action Make a monster zone larger. It takes over the area of other zones it touches.
+---@field erase_zones fun(region:integer, stamps:MT2MonsterZoneStamp[]):MT2Action Erase an area from every monster zone in a region.
 
 ---@class MT2NetworkAPI
----@field snapshot fun():MT2ServerNetwork Read committed server nodes, pipes, waypoints and reciprocal connections
----@field catalogue fun():MT2ServerNodeDefinition[] Read node catalogue keys and current native definition costs
----@field place_node fun(key:string, position:number[]):MT2Action Buy and place a server node with its original native inverse history
----@field place_pipe fun(start:MT2Handle, end_?:MT2Handle|nil, position?:number[]|nil):MT2Action Create the proved native Cable connection between nodes or to a new Junction, with payment and inverse history
----@field remove fun(handle:MT2Handle):MT2Action Remove the network object through native destruction and verify UID retirement and inverse history
----@field node fun(handle:MT2Handle):MT2ServerNode Read one current server node and its checked connections.
----@field pipe fun(handle:MT2Handle):MT2ServerPipe Read one current network pipe, geometry and checked endpoints.
+---@field snapshot fun():MT2ServerNetwork Read all servers and cables and how they are connected.
+---@field catalogue fun():MT2ServerNodeDefinition[] List the server parts you can build and their prices.
+---@field place_node fun(key:string, position:number[]):MT2Action Buy and place a server part.
+---@field place_pipe fun(start:MT2Handle, end_?:MT2Handle|nil, position?:number[]|nil):MT2Action Buy a cable between two servers, or from a server to a new junction.
+---@field remove fun(handle:MT2Handle):MT2Action Remove a server part or a cable.
+---@field node fun(handle:MT2Handle):MT2ServerNode Read one server part and its connections.
+---@field pipe fun(handle:MT2Handle):MT2ServerPipe Read one cable, its route and its two ends.
 
 ---@class MT2NpcsAPI
----@field list fun(region?:integer):MT2Actor[] List current root-world NPCs with exact handles and native manager membership.
----@field place fun(character:MT2CharacterHandle, region:integer, type:integer, pose:MT2ActorPose):MT2Action Create through original NPCManager AddNPC, including two generated quests for a QuestGiver. Verify native cash/destroy Undo, original TypeCost refund, release edit, tag progression, all quest/visitor and actor survivors, and unchanged ledger.
----@field rename fun(handle:MT2ActorHandle, name:string):MT2Action Rename through the original native actor command and confirm the complete property result.
----@field set_online fun(handle:MT2ActorHandle, mode:integer):MT2Action Set the native online mode and verify its mode, forced-tint flag and color.
----@field change_level fun(handle:MT2ActorHandle, delta:integer):MT2Action Execute the original Raise Level or Lower Level command and verify the current level and preserved properties.
+---@field list fun(region?:integer):MT2Actor[] List all NPCs in the overworld.
+---@field place fun(character:MT2CharacterHandle, region:integer, type:integer, pose:MT2ActorPose):MT2Action Place an NPC. A quest giver starts with two generated quests.
+---@field rename fun(handle:MT2ActorHandle, name:string):MT2Action Rename an NPC.
+---@field set_online fun(handle:MT2ActorHandle, mode:integer):MT2Action Change an NPC's online mode, which also controls its tint.
+---@field change_level fun(handle:MT2ActorHandle, delta:integer):MT2Action Raise or lower an NPC's level by one, within the limits of its region.
 
 ---@class MT2ObjectsAPI
----@field list fun(limit?:integer):MT2Object[] Read a bounded list of supported props.
----@field get fun(handle:MT2Handle):MT2Object Read a supported object.
----@field selected fun():MT2Object|nil Read the first supported selected object, or nil.
----@field persist fun(handle:MT2Handle):string Create a mod-owned persistent building reference.
----@field resolve fun(id:string):MT2Object Resolve a saved reference to a fresh session handle.
----@field building fun(handle:MT2Handle):MT2Building Read building type, variant, quaternion rotation and scale.
+---@field list fun(limit?:integer):MT2Object[] List objects in the world, 128 at most.
+---@field get fun(handle:MT2Handle):MT2Object Read the current position of an object.
+---@field selected fun():MT2Object|nil Get the object the player has selected, or nil.
+---@field persist fun(handle:MT2Handle):string Get an ID for a building that you can store and use again after the world is reloaded.
+---@field resolve fun(id:string):MT2Object Find a building again from the ID that objects.persist returned.
+---@field building fun(handle:MT2Handle):MT2Building Read a building's type, variant, rotation and scale.
 
 ---@class MT2PatchesAPI
----@field add fun(spec:MT2PatchSpec, callbacks:MT2PatchCallbacks):string Register an owned experimental Before/After patch on a named target.
----@field remove fun(id:string):boolean Remove an owned patch and return whether its owner has no in-flight callbacks.
----@field targets fun():MT2PatchTarget[] Discover supported experimental patch targets, phases and modes.
----@field status fun():MT2PatchStatus Read published patch order, diagnostics and current time-write authority.
+---@field add fun(spec:MT2PatchSpec, callbacks:MT2PatchCallbacks):string Run your code before or after a supported game function.
+---@field remove fun(id:string):boolean Remove a patch you added. Returns false while one of its callbacks is still running.
+---@field targets fun():MT2PatchTarget[] List the game functions you can patch.
+---@field status fun():MT2PatchStatus See which patches are active, their order and their last errors.
 
 ---@class MT2PathsAPI
----@field place_route fun(region:integer, start:number[], end_:number[], start_node?:MT2Handle, end_node?:MT2Handle, start_split?:MT2Handle, end_split?:MT2Handle):MT2Action Execute the whole original native Road hover/pin/Press transaction, accepting native auto snapping, split targets and up to ten native preview splines. Returns all created Paths/nodes, changed Path before/after values, removed Paths, cost, native spline count and owned history receipt. Native geometry and mixed topology readback own the result; one final Press follows only an acknowledged no-effect pin phase.
----@field graph fun():MT2PathGraph Read the complete saved root-world mixed Path graph, including all eleven Path types, six Intersection types, reciprocal node edges and cross-Region membership. Fields contain native handles, Region IDs, names, waypoints and native distances.
----@field place fun(region:integer, start:number[], end_:number[], start_node?:MT2Handle, end_node?:MT2Handle):MT2Action Create one native Road segment through an isolated original Road cursor hover/press, native purchase and Undo. Native ground projection sets endpoint height; optional native node handles pin connections. Splitting existing Paths and multi-spline Road previews are rejected. Returns the created Path, cost and owned history receipt; normal native costs and tool effects apply.
----@field link fun(start_region:integer, end_region:integer, name:string, start:number[], end_:number[], start_node?:MT2Handle, end_node?:MT2Handle):MT2Action Create a native cross-Region Pass through an isolated original Pass receiver and Finish transaction. Confirms both Regions, supplied two-point shape, endpoint identities, remote membership and native Undo. Returns the Pass and owned history receipt; normal native tool effects apply.
----@field remove fun(handle:MT2Handle):MT2Action Remove any current mixed Path, including Wall or Pass, through original native Destroy command and edit transaction. Confirms Path removal, native orphan policy for endpoint types0/1, retained other Intersections, remote/selection retirement and exact Make/Cash inverse UID set. Returns refund, removed node count and owned history receipt.
----@field undo fun(receipt:string):MT2Action Run original native undo for one owned Path/Wall receipt at the exact native stack top. Confirms the complete saved mixed topology and exact source/inverse stack transition. Up to twenty receipts are retained in the current World lifetime; an unresolved native history attempt quarantines its receipt.
----@field redo fun(receipt:string):MT2Action Run original native redo for one owned Path/Wall receipt at the exact native stack top. Confirms the complete saved mixed topology and exact source/inverse stack transition. Up to twenty receipts are retained in the current World lifetime; an unresolved native history attempt quarantines its receipt.
+---@field place_route fun(region:integer, start:number[], end_:number[], start_node?:MT2Handle, end_node?:MT2Handle, start_split?:MT2Handle, end_split?:MT2Handle):MT2Action Buy and build a road between two points. It snaps to existing roads and can split them, like the road tool.
+---@field graph fun():MT2PathGraph Read all roads, walls and passes with the points that connect them.
+---@field place fun(region:integer, start:number[], end_:number[], start_node?:MT2Handle, end_node?:MT2Handle):MT2Action Buy and build one straight road segment. Use place_route if it should connect to existing roads.
+---@field link fun(start_region:integer, end_region:integer, name:string, start:number[], end_:number[], start_node?:MT2Handle, end_node?:MT2Handle):MT2Action Build a pass between two regions.
+---@field remove fun(handle:MT2Handle):MT2Action Remove a road, wall or pass and get the refund.
+---@field undo fun(receipt:string):MT2Action Undo one of your road or wall changes. It must be the latest change in the game.
+---@field redo fun(receipt:string):MT2Action Redo one of your road or wall changes. It must be the latest undone change in the game.
 
 ---@class MT2ProjectsAPI
----@field catalogue fun():MT2ProjectCatalogueRow[] Read native project eligibility and technology purchase/deployment flags
----@field current fun():MT2ProjectProgress Read current source, work, code lines, bugs and desired workers
----@field start fun(source:MT2ProjectSource):MT2Action Pay for and start the selected native research, art, statistic or shared project source
----@field cancel fun():MT2Action Cancel and retire the current native project
----@field commit fun():MT2Action Deploy and retire the natively completed current project
----@field set_workers fun(count:integer):MT2Action Allocate workers to the current native project
----@field get fun(source:MT2ProjectSource):MT2ProjectCatalogueRow Read the current availability, price and worker limit for one project source.
+---@field catalogue fun():MT2ProjectCatalogueRow[] List all development projects and see which ones can be started.
+---@field current fun():MT2ProjectProgress Read the progress, bugs and developers of the current project.
+---@field start fun(source:MT2ProjectSource):MT2Action Pay for a project and start it.
+---@field cancel fun():MT2Action Cancel the current project.
+---@field commit fun():MT2Action Deploy the current project once it is finished.
+---@field set_workers fun(count:integer):MT2Action Set how many developers work on the current project.
+---@field get fun(source:MT2ProjectSource):MT2ProjectCatalogueRow Check whether a project is available, what it costs and how many developers fit.
 
 ---@class MT2QuestsAPI
----@field list fun(handle:MT2ActorHandle):MT2NpcQuest[] Read a QuestGiver NPC's owned quest slots, authored fields, destination handles and daily counters with reciprocal weak ownership checks.
----@field get fun(handle:MT2NpcQuestHandle):MT2NpcQuest Read a quest only while its exact current owner, slot and sequence still match.
----@field create fun(handle:MT2ActorHandle):MT2Action Generate and append a native quest for a QuestGiver with fewer than five quests and an existing Building fallback destination. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.
----@field remove fun(handle:MT2NpcQuestHandle):MT2Action Remove a current quest through native NPC lifetime cleanup and verify its expired visitor references and reindexed survivors. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.
----@field swap fun(handle:MT2NpcQuestHandle, slot:integer):MT2Action Swap two quest slots through native ReorderQuest and confirm the complete owner/global records. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.
----@field set_name fun(handle:MT2NpcQuestHandle, name:string):MT2Action Assign the quest title through the native String method. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.
----@field set_kills fun(handle:MT2NpcQuestHandle, kills:integer):MT2Action Set the authored kill count with the original selector's field semantics. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.
----@field set_rewards fun(handle:MT2NpcQuestHandle, defaults?:boolean, xp?:integer, gold?:integer):MT2Action Set custom or default awards through the original native reward setters. Preserve the original native Undo inverse, active visitor state and ledger with complete readback.
----@field set_destination fun(handle:MT2NpcQuestHandle, destination:MT2Handle, kills?:integer):MT2Action Run original SetDestination with the native default action, then verify all global quest records, reciprocal weak links, its single-operation native Undo inverse, recalculation task and unchanged ledger.
+---@field list fun(handle:MT2ActorHandle):MT2NpcQuest[] List the quests of a quest giver with their goals, rewards and daily counters.
+---@field get fun(handle:MT2NpcQuestHandle):MT2NpcQuest Read one quest again.
+---@field create fun(handle:MT2ActorHandle):MT2Action Add a generated quest to a quest giver. An NPC can have five quests, and the world needs at least one building as a destination.
+---@field remove fun(handle:MT2NpcQuestHandle):MT2Action Remove a quest from its NPC. The quests after it move up one slot.
+---@field swap fun(handle:MT2NpcQuestHandle, slot:integer):MT2Action Swap two quests in an NPC's list.
+---@field set_name fun(handle:MT2NpcQuestHandle, name:string):MT2Action Change the title of a quest.
+---@field set_kills fun(handle:MT2NpcQuestHandle, kills:integer):MT2Action Change how many monsters a quest asks for.
+---@field set_rewards fun(handle:MT2NpcQuestHandle, defaults?:boolean, xp?:integer, gold?:integer):MT2Action Set the XP and gold a quest pays, or go back to the default rewards.
+---@field set_destination fun(handle:MT2NpcQuestHandle, destination:MT2Handle, kills?:integer):MT2Action Send a quest to another building, monster zone, elite monster or NPC.
 
 ---@class MT2RegionsAPI
----@field set_type fun(handle:MT2RegionHandle, type:integer, position:number[]):MT2Action Apply the original private Lift/Land transaction to an unowned Region, clear its native contents and retain the original Undo graph.
----@field list fun(offset?:integer, limit?:integer):MT2RegionPage List saved root-world Region handles using bounded pages.
----@field get fun(handle:MT2RegionHandle):MT2RegionDetails Read a Region name, type, levels, styles and complete environment settings.
----@field presets fun():string[] Read the native Region preset names.
----@field rename fun(handle:MT2RegionHandle, name:string):MT2Action Rename a Region through its native widget notification.
----@field set_tint fun(handle:MT2RegionHandle, values:number[]):MT2Action Set the native Region tint.
----@field set_light fun(handle:MT2RegionHandle, values:number[]):MT2Action Set native Region light.
----@field set_ambient fun(handle:MT2RegionHandle, values:number[]):MT2Action Set native Region ambient light.
----@field set_sky fun(handle:MT2RegionHandle, values:number[]):MT2Action Set native Region sky spline coefficients.
----@field set_particles fun(handle:MT2RegionHandle, type:integer):MT2Action Set the original Region particle type and enabled state.
----@field set_particle_color fun(handle:MT2RegionHandle, values:number[]):MT2Action Set the original Region particle color.
----@field styles fun():string[] Read the nine canonical terrain style names.
----@field set_styles fun(handle:MT2RegionHandle, styles:string[]):MT2Action Apply all four terrain styles through the original native EditManager transaction.
----@field set_levels fun(handle:MT2RegionHandle, minimum:integer, maximum:integer, position?:number[]):MT2Action Set the Region level range with the original tool transaction, complete actor level clamp, restored input and native Undo inverse.
----@field set_preset fun(handle:MT2RegionHandle, name:string):MT2Action Apply an original Region preset, confirm its styles and refresh the visible native inspector.
----@field purchase fun(handle:MT2RegionHandle, position?:number[]):MT2Action Buy unowned land through the original native tool, with complete actor level clamp, payment and inverse readback.
----@field sell fun(handle:MT2RegionHandle, position?:number[]):MT2Action Sell owned land through the original native tool, with complete actor level clamp, refund and inverse readback.
----@field at fun(x:number, z:number):MT2RegionHandle|nil Find the saved root Region at a world position; return nil outside the map.
+---@field set_type fun(handle:MT2RegionHandle, type:integer, position:number[]):MT2Action Turn a region you do not own into land or ocean. Everything in it is removed.
+---@field list fun(offset?:integer, limit?:integer):MT2RegionPage List the regions of the world, up to 128 per call.
+---@field get fun(handle:MT2RegionHandle):MT2RegionDetails Read a region's name, owner state, levels, terrain styles and look.
+---@field presets fun():string[] List the names of the game's region presets.
+---@field rename fun(handle:MT2RegionHandle, name:string):MT2Action Rename a region.
+---@field set_tint fun(handle:MT2RegionHandle, values:number[]):MT2Action Set the color tint of a region.
+---@field set_light fun(handle:MT2RegionHandle, values:number[]):MT2Action Set the light color of a region.
+---@field set_ambient fun(handle:MT2RegionHandle, values:number[]):MT2Action Set the ambient light color of a region.
+---@field set_sky fun(handle:MT2RegionHandle, values:number[]):MT2Action Set the sky colors of a region.
+---@field set_particles fun(handle:MT2RegionHandle, type:integer):MT2Action Choose the weather particles of a region, for example snow or rain.
+---@field set_particle_color fun(handle:MT2RegionHandle, values:number[]):MT2Action Set the color of a region's weather particles.
+---@field styles fun():string[] List the names of the nine terrain styles.
+---@field set_styles fun(handle:MT2RegionHandle, styles:string[]):MT2Action Set the four terrain styles a region uses.
+---@field set_levels fun(handle:MT2RegionHandle, minimum:integer, maximum:integer, position?:number[]):MT2Action Set the lowest and highest level of a region. Actors outside the range are adjusted.
+---@field set_preset fun(handle:MT2RegionHandle, name:string):MT2Action Give a region the look of one of the game's presets.
+---@field purchase fun(handle:MT2RegionHandle, position?:number[]):MT2Action Buy a region.
+---@field sell fun(handle:MT2RegionHandle, position?:number[]):MT2Action Sell a region.
+---@field at fun(x:number, z:number):MT2RegionHandle|nil Find the region at a position. Returns nil outside the map.
 
 ---@class MT2SceneryAPI
----@field stroke fun(kind:string, region:integer, finish_position:number[], stamps:MT2SceneryStrokeStamp[], type?:string, variant?:string, random_variant?:boolean, replace?:boolean, bounds?:number[]):MT2Action Run complete ordered native SceneryBrush or SceneryEraser AddPaint stamps and one original Finish through isolated private receivers. Returns created/removed Scenery rows, cumulative birth count, paid/refund amounts and before/after Building/Monster bug-anchor records. Confirms complete born/removed full-UID Make/Destroy/cash inverse coverage, saved Make records, unchanged surviving Scenery, Group member removals and native Release edits. Preserves normal native cost, replacement, variant RNG and brush bug effects; confirms general erase leaves RNG/bugs unchanged. Temporarily journals the original Cursor finish position and restores it plus surviving selection. Requires the root world to be the actual native active scene. Partial native owners are retained on uncertain failures; never replay such a result.
----@field transform fun(targets:MT2SceneryTransform[]):MT2Action Move, rotate or scale multiple free Scenery in one original native Begin/Open/DoMove-per-target/Close/End transaction. Returns target results in input order. Confirms exact inverse UID/prior-pose order, destination Region, unchanged other Scenery and unchanged Groups. Requires the root world to be the actual active scene and owned destination Regions; normal native tool effects apply.
----@field duplicate fun(handle:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Duplicate free Scenery or a whole Group through original native capability/price/payment, virtual Duplicate, cash/destroy inverses and localized Undo. Confirms created pose, whole Group member ordering/relative poses and untouched sources, plus native release edit and selection readback. Returns a Scenery prop or Group table. Requires the root world to be the native active scene; normal native costs and selection changes apply.
----@field list fun():MT2SceneryProp[] Read current root-world Scenery handles, native poses and Region IDs from every actual Region/category roster. A pose contains quaternion x/y/z/w, position x/y/z and scale x/y/z, in that order.
----@field move_group fun(group:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Move, rotate or scale a whole native Group through original DoMove and Undo, preserving its ordered member identities and relative poses. Confirms native destination pose and unchanged other Groups/Scenery. Requires the root world to be the actual native active scene; normal native selection and tool effects apply.
----@field destroy_group fun(group:MT2Handle):MT2Action Destroy a whole native Group through original SelectionManager DestroyProp, retaining normal native refund and Undo behavior. Confirms removal of the Group and every owned Scenery member, plus unchanged unrelated members. Returns destroyed=true and member count. Requires the root world to be the actual native active scene; normal native selection and tool effects apply.
----@field groups fun():MT2SceneryGroup[] Read root-world Groups with exact Group and member handles, native ten-float poses, Region IDs and relative member poses.
----@field group fun(handles:MT2Handle[]):MT2Action Group or merge root-world Scenery through explicitly rooted native Group creation and the whole original GroupSelection transaction. Confirms ordered membership, unchanged member poses, reciprocal parents and exact native Undo. Requires the root world to be the native active scene and the current native tool to permit selection; normal native selection changes apply.
----@field ungroup fun(handles:MT2Handle[]):MT2Action Run the whole original UngroupSelection transaction and confirm removal, free surviving member handles and unchanged member poses, plus original per-Group saved inverse records. Returns ungrouped count and members. Requires the root world to be the native active scene and the current native tool to permit selection; normal native selection changes apply.
+---@field stroke fun(kind:string, region:integer, finish_position:number[], stamps:MT2SceneryStrokeStamp[], type?:string, variant?:string, random_variant?:boolean, replace?:boolean, bounds?:number[]):MT2Action Paint or erase scenery with the game's brush, using the normal prices and refunds.
+---@field transform fun(targets:MT2SceneryTransform[]):MT2Action Move, rotate or scale many scenery objects in one step.
+---@field duplicate fun(handle:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Buy a copy of a scenery object or of a whole group.
+---@field list fun():MT2SceneryProp[] List all scenery in the overworld with position, rotation and scale.
+---@field move_group fun(group:MT2Handle, position:number[], rotation?:number[], scale?:number[]):MT2Action Move, rotate or scale a whole scenery group.
+---@field destroy_group fun(group:MT2Handle):MT2Action Remove a scenery group and everything in it.
+---@field groups fun():MT2SceneryGroup[] List the scenery groups and their members.
+---@field group fun(handles:MT2Handle[]):MT2Action Combine scenery objects into a group.
+---@field ungroup fun(handles:MT2Handle[]):MT2Action Split groups into single scenery objects.
 
 ---@class MT2StorageAPI
----@field get fun(key:string, default?:any, scope?:'profile'|'world'):any Read mod-owned profile or world data.
----@field set fun(key:string, value:any, scope?:'profile'|'world'):boolean Store mod-owned profile or world data.
+---@field get fun(key:string, default?:any, scope?:'profile'|'world'):any Read data your mod saved earlier.
+---@field set fun(key:string, value:any, scope?:'profile'|'world'):boolean Save data for your mod, for all worlds or for the current world.
 ---@field keys fun(scope?:'profile'|'world'):string[] List the names your mod has stored.
 ---@field remove fun(key:string, scope?:'profile'|'world'):boolean Delete a stored value; false when there was none.
 
 ---@class MT2SubscribersAPI
----@field candidates fun():MT2SubscriberCandidates Read the existing bounded native subscriber-candidate scan, preserving whether it completed.
----@field get fun(handle:MT2SubscriberHandle):MT2SubscriberState Read a subscriber's satisfaction, addiction, login state and seven native needs.
+---@field candidates fun():MT2SubscriberCandidates List subscribers you can look at. The list can be incomplete in large worlds.
+---@field get fun(handle:MT2SubscriberHandle):MT2SubscriberState Read a subscriber's satisfaction, addiction, online state and needs.
 
 ---@class MT2TaskAPI
 ---@field run fun(callback:fun(...), ...:any):integer Write a sequence of steps as one function that can wait without stopping the game.
@@ -1485,16 +1485,16 @@
 ---@field wait_action fun(receipt:MT2Action):MT2Action Pause this task until the game has confirmed or rejected an action.
 
 ---@class MT2TerrainAPI
----@field heights fun(handle:MT2RegionHandle, offset?:integer, limit?:integer):MT2TerrainHeightPage Read a bounded page of the original Region height grid.
----@field change_height fun(handle:MT2RegionHandle, position:number[], up:boolean, radius?:number):MT2Action Use the original height brush once and confirm the complete grid, 100 cash payment, restored cursor and unchanged Undo history.
----@field contours fun(handle:MT2RegionHandle, style:integer, path?:integer, offset?:integer, limit?:integer):MT2TerrainContourPage Read a bounded page of exact native integer terrain polygon coordinates.
----@field paint fun(handle:MT2RegionHandle, style:integer, stamps:MT2TerrainStamp[], label?:string):MT2Action Complete an original terrain paint stroke and confirm its contour inverse, native Undo, Region and ledger readback. The result states whether contours changed.
----@field sample fun(handle:MT2RegionHandle, column:integer, row:integer):MT2TerrainSample Read one raw terrain height-grid sample without copying the whole grid.
----@field samples fun(handle:MT2RegionHandle, points:MT2TerrainSamplePoint[]):MT2TerrainSample[] Read a bounded set of raw height-grid samples, preserving requested order.
+---@field heights fun(handle:MT2RegionHandle, offset?:integer, limit?:integer):MT2TerrainHeightPage Read the height grid of a region, up to 4096 cells per call.
+---@field change_height fun(handle:MT2RegionHandle, position:number[], up:boolean, radius?:number):MT2Action Raise or lower the ground at a position by one step. It costs 100 cash and cannot be undone in the game.
+---@field contours fun(handle:MT2RegionHandle, style:integer, path?:integer, offset?:integer, limit?:integer):MT2TerrainContourPage Read the outline of a painted terrain style.
+---@field paint fun(handle:MT2RegionHandle, style:integer, stamps:MT2TerrainStamp[], label?:string):MT2Action Paint one of a region's terrain styles onto the ground.
+---@field sample fun(handle:MT2RegionHandle, column:integer, row:integer):MT2TerrainSample Read the height of one cell of a region's height grid.
+---@field samples fun(handle:MT2RegionHandle, points:MT2TerrainSamplePoint[]):MT2TerrainSample[] Read the height of up to 128 cells at once.
 
 ---@class MT2TimeAPI
----@field get fun():MT2Clock Read pause, simulation speed and clock.
----@field set fun(paused:boolean, speed?:number):MT2Clock Set pause and speed, then read them back.
+---@field get fun():MT2Clock Read the game clock, the speed and whether the game is paused.
+---@field set fun(paused:boolean, speed?:number):MT2Clock Pause the game or change its speed.
 ---@field clock fun():number Measure real time in seconds; only differences between two calls have a meaning.
 
 ---@class MT2TimerAPI
@@ -1503,14 +1503,14 @@
 ---@field cancel fun(id:integer):boolean Stop a timer; false when it already ended.
 
 ---@class MT2UIAPI
----@field window fun(title:string, draw:fun(), options?:MT2WindowOptions):integer Register a window once and draw its contents on render.
----@field text fun(text:any):boolean Draw text in the current window.
----@field button fun(label:string):boolean Draw a button; true on the frame it is pressed.
----@field checkbox fun(label:string, value:boolean):boolean Draw a checkbox and return its current value.
----@field number fun(label:string, value:number, min:number, max:number):number Draw a numeric slider and return its value.
----@field app fun(options:MT2AppOptions):MT2AppResult Register your mod in the central Mods launcher and consume its open request.
----@field native fun(options:MT2NativeWindow):MT2NativeResult Display a native MT2 window with buttons, tabs, inputs, panels and PNG images.
----@field document fun(document:MT2Document):MT2DocumentResult Draw a resizable document with lists, columns, text inputs and buttons.
+---@field window fun(title:string, draw:fun(), options?:MT2WindowOptions):integer Create a simple window. The function you pass draws its contents every frame.
+---@field text fun(text:any):boolean Show a line of text in the current window.
+---@field button fun(label:string):boolean Show a button. Returns true on the frame it is clicked.
+---@field checkbox fun(label:string, value:boolean):boolean Show a checkbox and return its current value.
+---@field number fun(label:string, value:number, min:number, max:number):number Show a number slider and return its current value.
+---@field app fun(options:MT2AppOptions):MT2AppResult Add your mod to the Mods window with an Open button, and optionally to the game desktop.
+---@field native fun(options:MT2NativeWindow):MT2NativeResult Show a window in the game's own style with text, buttons, tabs, inputs and PNG images.
+---@field document fun(document:MT2Document):MT2DocumentResult Show a resizable window with columns, lists, text inputs and buttons that lay themselves out.
 ---@field overlay fun(anchor:'top_left'|'top'|'top_right'|'left'|'center'|'right'|'bottom_left'|'bottom'|'bottom_right', draw:fun()):integer Show information on the screen without a window; the mouse passes through.
 ---@field notify fun(text:string, seconds?:number):boolean Show a short message at the top of the screen.
 ---@field heading fun(text:string):boolean Start a section with a heading.
@@ -1524,15 +1524,15 @@
 ---@field table fun(columns:string[], rows:any[][]):boolean Show rows and columns.
 
 ---@class MT2WallsAPI
----@field place_curve fun(curve:MT2WallCurve):MT2Action Compute and place a native Wall curve from 2..11 ordered control points. Original AddPointAt calculates segment velocities and PlotSpline samples and validates terrain/collisions, supplying the native preview and spline-length price quote. The same isolated native receiver owns Purchase/Finish and model/ghost cleanup. Returns native spline records and sampled preview, created Path/node handles, changed and removed split Paths, cost and an owned history receipt. Requires one owned active-root Region; supplied endpoint handles pin native intersections/split Paths. Original validation causes are retained and uncertain actions must not be replayed.
----@field place fun(plan:MT2WallPlan):MT2Action Execute a bounded explicit native Wall plan through isolated original Wall/Path/model construction, native Purchase and Finish, then owned cleanup. Native ghost Length supplies the price quote. Supports explicit current node and split-Path handles, including preview split targets. Confirms reciprocal mixed topology, created Path family/scene, retained original Undo and unchanged unrelated Paths. Returns created Paths, native length, cost and owned history receipt.
+---@field place_curve fun(curve:MT2WallCurve):MT2Action Buy and build a curved wall through 2 to 11 points.
+---@field place fun(plan:MT2WallPlan):MT2Action Buy and build a wall from a prepared spline. walls.place_curve is easier for most mods.
 
 ---@class MT2WorldAPI
----@field status fun():MT2World Read the loaded world name and current epoch.
----@field region fun(x:number, z:number):MT2Region Read region ownership, native type and the current region purchase price.
----@field simulation fun():MT2Simulation Read cash, logged-in subscribers, game clock and the current financial ledger.
----@field software fun():MT2Software Read the current game rating and fun values.
----@field entities fun(limit?:integer):MT2WorldEntity[] Read a bounded native world-object inventory with exact handles and building classification.
+---@field status fun():MT2World Check whether a world is loaded and get its name.
+---@field region fun(x:number, z:number):MT2Region Get the owner state, type and purchase price of the region at a position.
+---@field simulation fun():MT2Simulation Get cash, online subscribers, the game clock and today's income and expenses.
+---@field software fun():MT2Software Get the current rating and fun values of the player's MMO.
+---@field entities fun(limit?:integer):MT2WorldEntity[] List objects in the world and see which ones are buildings.
 
 ---@class MT2
 ---@field actions MT2ActionsAPI

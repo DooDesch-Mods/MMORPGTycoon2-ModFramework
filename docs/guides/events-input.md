@@ -1,34 +1,60 @@
 ---
-title: Events and input
+title: Events and shortcuts
 ---
 
-# Events and input
+# Events and shortcuts
 
-Register event subscriptions once. They belong to your mod and are removed when the instance ends or is successfully replaced.
+## Events
+
+`mt2.events.on` runs your function when something happens. Subscribe once, at the top of `main.lua`.
 
 ```lua
-local token = mt2.events.on("world_ready", function(event)
+mt2.events.on("world_ready", function(event)
     mt2.log.info("World: " .. event.name)
 end)
--- Later, if needed: mt2.events.off(token)
 ```
 
-The `start` event runs during preparation, before game-dependent APIs are available. Use `world_ready` to initialize work that needs a world. `world_leave` invalidates its session handles. A mod enabled into an existing world also receives `world_ready`.
+| Event | Runs when |
+| --- | --- |
+| `start`, `stop` | your mod starts, or is switched off or reloaded |
+| `world_ready`, `world_leave` | a world was loaded, or is being closed |
+| `saved` | the game was saved |
+| `day_started` | a new in-game day begins |
+| `config_changed` | the player changes a setting of your mod |
+| `update` | on every game update |
+| `render` | on every frame, for drawing |
+| `object_changed` | something was placed, moved or removed |
+| `action_completed` | a world change finished |
 
-## Bind a shortcut
+The fields of each event are listed in the [reference](../reference/events.md).
 
-Declare the `input` capability. Bind SDL scancode 66 for F9:
+`mt2.events.on` returns a number. Pass it to `mt2.events.off` to stop listening. You do not have to clean up when the mod is reloaded.
+
+## Events of mods
+
+A mod can send its own events. The name starts with the mod ID and a colon:
 
 ```lua
-mt2.input.bind("show_message", 66, function(event)
-    mt2.log.info("Pressed: " .. event.name)
+mt2.events.emit("yourname.hello:opened", {count = 1})
+```
+
+Other mods listen with `mt2.events.on("yourname.hello:opened", ...)`. To ask another mod for something and get an answer, use [`mods.export`](../reference/functions/mods-export.md) and [`mods.call`](../reference/functions/mods-call.md).
+
+## Shortcuts
+
+```lua
+mt2.input.bind("show_message", "Ctrl+F9", function()
+    mt2.log.info("Ctrl+F9 pressed")
 end)
 ```
 
-F10 belongs to Mods. Reserved or conflicting shortcuts report their owner. Input events go only to the owning mod, and mod shortcuts are suspended while the Mods menu is open.
+- The capability is `input`.
+- Keys are `A` to `Z`, `0` to `9`, `F1` to `F24`, `Num0` to `Num9` and names such as `Space`, `Enter`, `Tab`, `Up`, `PageUp` or `Delete`. `Ctrl+`, `Shift+` and `Alt+` go in front.
+- The shortcut runs only with exactly these modifiers. `F9` does not run while Ctrl is held.
+- F10 belongs to the Mods window. If another mod uses a shortcut already, your mod does not start and the message names the other mod.
+- Shortcuts pause while the Mods window is open. While the player types in a mod window, only F1 to F12 work.
+- [`input.down`](../reference/functions/input-down.md) tells whether a key is held right now.
 
-## Keep callbacks bounded
+## Keep `update` and `render` small
 
-Lua callbacks have instruction and memory budgets. An unhandled callback error disables its owner with the original cause. Dependency failures are shown for affected dependents. A failed replacement keeps the old instance, but world actions already performed cannot be undone by code reload.
-
-Use update events for small scheduled work. Avoid world scans, file operations and repeated registrations on every frame. See [event payloads](../reference/events.md), [input.bind](../reference/functions/input-bind.md) and [ui.window](../reference/functions/ui-window.md).
+Both run many times per second. Collect data with a timer instead of reading the world on every call, see [Do something once a second](cookbook.md#do-something-once-a-second).

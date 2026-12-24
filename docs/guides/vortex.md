@@ -4,7 +4,7 @@ title: Install with Vortex
 
 # Install with Vortex
 
-The [MMORPG Tycoon 2 Vortex Extension](https://www.nexusmods.com/site/mods/2465) installs the Framework Runtime, Framework mods and classic mods through Vortex. The full guide is in the [Vortex Extension README](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex#vortex-guide): where files go, classic mods, moving the game folder, updating the extension and removal.
+The [MMORPG Tycoon 2 Vortex Extension](https://www.nexusmods.com/site/mods/2465) installs the Framework, its mods and classic mods that only replace files. The full guide is in the [Vortex Extension README](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex#vortex-guide): where files go, classic mods, moving the game folder, updating the extension and removal.
 
 ## Install
 
@@ -21,4 +21,4 @@ If mods show 'Symbolic links are not allowed', move the Vortex Mod Staging Folde
 
 ## For mod authors
 
-Keep source projects outside Vortex's managed folders. Check and pack a mod with the helper or CLI, then install that ZIP in Vortex.
+While you work on a mod, keep its folder directly in `mt2fw-profile/mods` in the game folder. To test it like a player, pack it with `mt2fw pack` and install the ZIP in Vortex.

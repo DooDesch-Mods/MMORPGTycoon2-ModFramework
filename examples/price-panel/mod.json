@@ -1,0 +1,14 @@
+{
+  "id": "example.price-panel",
+  "name": "Price Panel",
+  "version": "1.0.0",
+  "api_version": "1.4.0",
+  "type": "lua",
+  "entry": "main.lua",
+  "capabilities": [
+    "ui",
+    "world.read",
+    "objects.write"
+  ],
+  "multiplayer": "singleplayer"
+}

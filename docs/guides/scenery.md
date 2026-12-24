@@ -1,29 +1,46 @@
 ---
-title: Import static scenery
+title: Add a 3D model
 ---
 
-# Import static scenery
+# Add a 3D model
 
-Bring an original static GLB into the native Scenery catalog. Start with the **Scenery Pack** template to learn the package layout, then use **Import GLB** for your own model.
+Turn a GLB file into scenery that players can place. You need no code.
 
-![Two authored models, including a textured model, rendered by the game](../public/media/scenery.png)
+![Two imported models in the game](../public/media/scenery.png)
 
-## Preview and convert
+## Import
 
-Choose **Import GLB** in the helper. Inspect geometry, materials, scale, orientation, bounds and placement origin. Adjust scale and export a content package into your profile's `mods` folder. Restart the game before using new or changed content.
+1. Open `mt2fw/MT2FW-Helper.exe` from the SDK and choose **Import GLB**.
+2. Check the preview: size, orientation and the point where the model touches the ground. Change the scale if needed.
+3. Export the package into the `mods` folder of your profile.
+4. Restart the game. The model is in the scenery catalog.
 
-The importer supports static triangle geometry, node transformations, normals, UVs, vertex colors, base colors and embedded PNG/JPEG textures. It reports unsupported animation, skins, morphs, sparse accessors, compression or material extensions. Materials map to the game's diffuse model; metallic/roughness differences are reported.
+To see a finished package first, create one with the **Scenery Pack** template.
 
-## Generated files
+## What works
 
-A package contains `mod.json`, `content.json` and namespaced `assets`. The converter writes a native ModelV1 `.vmb`, material and scenery variant, translations and an editable `.vmd`. The native building catalog loads the binary model; renaming a GLB or VMD to VMB does not convert it.
+| Works | Does not work |
+| --- | --- |
+| Meshes made of triangles | Animations, skeletons, morph targets |
+| Colors, vertex colors, PNG and JPEG textures inside the file | Compressed meshes, special material extensions |
+| Several materials | Metallic and roughness. The game shows plain colors and textures. |
 
-Content IDs use the mod namespace, for example `yourname.scenery:pyramid`. Duplicate IDs and competing resource names are reported. Resources are registered additionally, without merging arbitrary game archives.
+The importer names everything it cannot use.
 
-## Save and load
+## Place it from Lua
 
-The framework records required content versions and hashes with confirmed saves. A missing required pack is named before loading, while the save remains unchanged. Keep the pack installed for worlds using its objects.
+The importer gives every model an ID such as `yourname.scenery:pyramid`. A mod can place it with [`actions.place`](../reference/functions/actions-place.md):
 
-![An authored scenery building restored after a full game restart](../public/media/restored.png)
+```lua
+mt2.actions.place("yourname.scenery:pyramid", x, y, z)
+```
 
-These real captures come from retained game acceptance. Original game artwork in the captures has separate rights. See [content.register](../reference/functions/content-register.md), [content schema](../reference/manifests.md) and the complete `examples/content` project.
+To bundle models with a Lua mod, register them with [`content.register`](../reference/functions/content-register.md). `examples/content` is a complete mod.
+
+## Saves need the package
+
+A world that uses your model needs the package to load. If it is missing, the Framework names it and leaves the save unchanged. Do not change the ID of a model you have published.
+
+![An imported building after restarting the game](../public/media/restored.png)
+
+The files in the package are described under [mod.json](../reference/manifests.md#content-json).

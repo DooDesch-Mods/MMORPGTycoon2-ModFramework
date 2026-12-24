@@ -8,7 +8,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(
 
 export default defineConfig({
   title: 'MT2 Mod Framework',
-  description: 'Build mods for MMORPG Tycoon 2 with Lua scripts, C++ plugins and GLB scenery.',
+  description: 'Mod loader and modding API for MMORPG Tycoon 2: Lua mods, C++ plugins and custom 3D models.',
   lang: 'en-US',
   base: '/',
   cleanUrls: false,

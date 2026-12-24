@@ -65,7 +65,11 @@ def main():
             'native-app':{'ui.app','ui.native'},
             'document-app':{'ui.app','ui.document'},
             'world-dashboard':{'ui.app','ui.native','objects.building','world.region','world.simulation','world.software'},
-            'terrain-reader':{'gameplay.query','camera.get','world.status'}
+            'terrain-reader':{'gameplay.query','camera.get','world.status'},
+            'speed-key':{'time.set'},
+            'price-panel':{'gameplay.query','gameplay.action'},
+            'monster-respawn':{'gameplay.query','gameplay.action'},
+            'quest-rewards':{'gameplay.query','gameplay.action'}
         }
         observed={row['operation'] for row in value['host_calls']}
         missing=required_examples.get(directory.name,set())-observed

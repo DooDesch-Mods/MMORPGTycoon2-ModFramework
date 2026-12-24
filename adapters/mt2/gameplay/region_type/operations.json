@@ -3,12 +3,12 @@
     "name": "regions.set_type",
     "kind": "action",
     "parameters": [
-      {"name": "handle", "type": "MT2RegionHandle", "description": "Exact Region handle from this world epoch."},
-      {"name": "type", "type": "integer", "description": "Original native type: 0 lowers to Ocean; 1 raises to land."},
-      {"name": "position", "type": "number[]", "description": "Three world coordinates whose original native hit resolves to this Region."}
+      {"name": "handle", "type": "MT2RegionHandle", "description": "Handle of the region, from regions.list or regions.at."},
+      {"name": "type", "type": "integer", "description": "0 ocean, 1 land."},
+      {"name": "position", "type": "number[]", "description": "A position {x, y, z} inside the region."}
     ],
     "returns": "MT2RegionTypeResult",
-    "summary": "Apply the original private Lift/Land transaction to an unowned Region, clear its native contents and retain the original Undo graph.",
+    "summary": "Turn a region you do not own into land or ocean. Everything in it is removed.",
     "errors": [
       "World, handle, root view, original hit or unowned/type precondition differs.",
       "Native code, complete saved Region roster, manager serialization or reciprocal content identity differs.",

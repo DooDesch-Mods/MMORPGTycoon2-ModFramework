@@ -10,7 +10,7 @@ int main(int argc,char** argv) {
         fs::path source=fs::u8path(argv[1]);auto manifest=Manifest::parse(read_json(source/"mod.json"));
         auto root=fs::current_path()/"evidence"/("docs-probe-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         auto folder=root/"mods"/manifest.id;fs::create_directories(folder);fs::copy(source,folder,fs::copy_options::recursive);
-        Json calls=Json::array();int action=0;
+        Json calls=Json::array(),accepted=Json::array();int action=0;bool pressed=false;
         Json object={{"handle",{{"epoch",1},{"uid","1"}}},{"x",1},{"y",2},{"z",3}};
         Runtime runtime(root,[&](const std::string& op,const Json& args)->Json {
             calls.push_back({{"operation",op},{"arguments",args}});
@@ -24,6 +24,14 @@ int main(int argc,char** argv) {
                 if(operation=="terrain.heights")return {{"width",3},{"height",2},{"origin",{0,0,0}},{"cell_size",4}};
                 if(operation=="terrain.samples"){Json result=Json::array();for(const auto& point:args.at("arguments").at("points")){
                     auto row=point;row["index"]=point.at("row").get<int32_t>()*3+point.at("column").get<int32_t>();row["height"]=2.5;result.push_back(row);}return result;}
+                if(operation=="management.fees")return {{"purchase",40},{"subscription",12}};
+                if(operation=="monsters.zones")return Json::array({{{"handle",{{"epoch",1},{"uid","5"}}},{"name","Fixture zone"}}});
+                if(operation=="npcs.list")return Json::array({{{"handle",{{"epoch",1},{"uid","6"}}},{"name","Quest giver"},{"npc_type",0}},{{"handle",{{"epoch",1},{"uid","7"}}},{"name","Guard"},{"npc_type",1}}});
+                if(operation=="quests.list")return Json::array({{{"handle",{{"epoch",1},{"owner",{{"epoch",1},{"uid","6"}}},{"slot",0},{"sequence",1}}},{"name","Fixture quest"},{"xp_reward",10},{"gold_reward",5}}});
+            }
+            if(op=="gameplay.action"){
+                const auto operation=args.at("operation").get<std::string>();Json row={{"id","fixture-"+std::to_string(++action)},{"operation",operation},{"status","accepted"}};
+                auto done=row;done["status"]="confirmed";done["cause"]="";done["result"]=operation=="monsters.respawn_zone"?Json{{"respawned",3}}:Json::object();accepted.push_back(done);return row;
             }
             if(op=="objects.list")return Json::array({object});
             if(op=="objects.get"||op=="objects.selected"||op=="objects.resolve")return object;
@@ -36,9 +44,11 @@ int main(int argc,char** argv) {
             if(op=="camera.focus")return {{"accepted",true}};
             if(op=="time.get"||op=="time.set")return {{"paused",true},{"speed",1},{"day",1},{"seconds",0}};
             if(op=="content.register")return {{"registered",args.at("definitions").size()}};
+            if(op=="actions.status")for(const auto& value:accepted)if(value.at("id")==args.at("id"))return {{"id",args.at("id")},{"status","accepted"}};
             if(op=="actions.status")return {{"id",args.at("id")},{"status","confirmed"},{"cause",""},{"object",object}};
             if(op.starts_with("actions."))return {{"id","fixture-"+std::to_string(++action)},{"status","accepted"}};
-            if(op=="ui.button"||op=="input.down")return false;
+            if(op=="ui.button")return pressed;
+            if(op=="input.down")return false;
             for(const char* echo:{"ui.number","ui.checkbox","ui.input","ui.choice","ui.color"})if(op==echo)return args.at("value");
             for(const char* passive:{"ui.begin","ui.end","ui.text","ui.heading","ui.separator","ui.same_line","ui.tooltip","ui.progress","ui.table","ui.notify"})if(op==passive)return true;
             if(op=="ui.app")return {{"open_requested",true},{"desktop",{{"requested",false},{"registered",false},{"visible",nullptr},{"visibility_known",false},{"error",""}}}};
@@ -59,6 +69,14 @@ int main(int argc,char** argv) {
         // App examples open through their launcher before taking a bounded update snapshot.
         if(manifest.source.at("api_version")=="1.1.0")runtime.emit("update",{{"dt",1.0},{"epoch",1}});
         runtime.emit("input",{{"owner",manifest.id},{"name","show_message"},{"scancode",66}});
+        // Press every shortcut and button once, then finish the world changes they asked for.
+        const auto hotkeys=runtime.plugins().empty()?std::map<std::string,KeyBinding>{}:runtime.plugins()[0]->hotkeys;
+        for(const auto& [name,binding]:hotkeys)if(name!="show_message")runtime.emit("input",{{"owner",manifest.id},{"name",name},{"scancode",binding.scancode}});
+        pressed=true;runtime.rendering=true;runtime.emit("render");runtime.rendering=false;pressed=false;
+        for(int step=0;step<3;++step){
+            runtime.emit("update",{{"dt",0.016},{"epoch",1}});
+            auto finished=std::move(accepted);accepted=Json::array();for(const auto& value:finished)runtime.emit("action_completed",value);
+        }
         Json exports=Json::array();
         for(auto& log:runtime.logs())if(log.message.starts_with("@export "))exports.push_back(log.message.substr(8));
         Json result={{"mods",runtime.status().at("mods")},{"exports",exports},{"host_calls",calls},{"patch_targets",runtime.patches.targets()},{"fixture_only",true}};
