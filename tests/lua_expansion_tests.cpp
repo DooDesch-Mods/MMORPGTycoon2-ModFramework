@@ -53,7 +53,7 @@ int main() {
         atomic_json(folder/"mod.json",manifest);
         auto supported=manifest;supported["api_version"]="1.6.0";
         expect(Manifest::parse(supported).source.at("api_version")=="1.6.0","Current API minor version was rejected");
-        auto future=manifest;future["api_version"]="1.6.0";
+        auto future=manifest;future["api_version"]="1.7.0";
         rejects([&] { Manifest::parse(future); }, "API");
         write(folder/"main.lua",R"lua(
 mt2.events.on('update',function()

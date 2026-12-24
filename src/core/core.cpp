@@ -488,7 +488,7 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         if(!p.active||!p.native_loaded||p.manifest.type!="native"||p.staging)throw std::runtime_error("World markers require an active native plugin callback");
         if(!p.manifest.capabilities.contains("world.read"))throw std::runtime_error("Missing capability: world.read");
     }
-    else if(op=="ui.notify"||op=="ui.alert")cap="ui";
+    else if(op=="ui.notify"||op=="ui.alert"||op=="tools.state")cap="ui";
     else if(op.starts_with("ui.")) {cap="ui";if(!rendering)throw std::runtime_error("UI calls belong in ui.window/render callbacks");}
     else if(op.starts_with("world.")||op=="gameplay.query"||op=="gameplay.operations")cap="world.read";
     else if(op=="gameplay.action")cap="objects.write";

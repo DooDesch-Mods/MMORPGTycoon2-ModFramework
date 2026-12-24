@@ -14161,7 +14161,9 @@
       ],
       "returns": "MT2ToolState",
       "summary": "Read whether your tool is in the player's hand and where it points.",
-      "capabilities": [],
+      "capabilities": [
+        "ui"
+      ],
       "since": "1.6.0",
       "minimum_framework_version": "0.9.0",
       "stability": "experimental",
