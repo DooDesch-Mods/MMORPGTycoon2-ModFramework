@@ -104,6 +104,7 @@ struct Host {
     Json row_state = Json::object();
     Json tool_state = Json::object();
     std::unique_ptr<Runtime> runtime;
+    std::function<void(Runtime&)> prepare;   // runs before the mods load
     explicit Host(const std::string& name) : root(fs::current_path() / "evidence" / ("modding-api-" + name + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))) {}
     void mod(const std::string& id, const std::string& script, std::vector<std::string> capabilities = {}, Json more = Json::object()) {
         Json manifest{{"id", id}, {"name", id}, {"version", "1.0.0"}, {"api_version", "1.4.0"}, {"type", "lua"}, {"entry", "main.lua"},
@@ -141,6 +142,7 @@ struct Host {
             if (!found) return std::nullopt;
             return data::Part{found->size(), found->substr(0, limit)};
         };
+        if (prepare) prepare(*runtime);
         runtime->load();
         return *runtime;
     }
@@ -474,6 +476,9 @@ end))lua", {"ui"}, {{"multiplayer", "local"}});
     for (const char* id : {"c.many", "d.many", "e.many"}) host.mod(id, "for i = 1, 6 do mt2.tools.add({id='t' .. i, name='T' .. i, icon='icon-inspect'}) end", {"ui"});
     host.mod("f.none", "local ok, cause = pcall(mt2.tools.add, {id='x', name='X', icon='icon-inspect'}) assert(not ok and cause:find('Missing capability: ui'))");
     host.mod("g.broken", "mt2.tools.add({id='x', name='X', icon='icon-inspect'})\nerror('stop here')", {"ui"});
+    host.game["materials/icon-inspect.mat"] = "Material{\n\ttexture \"icons/inspect.png\" clampUV\n}\n";
+    host.game["icons/inspect.png"] = "game icon";
+    host.prepare = [](Runtime& runtime) { runtime.build_tools->tooltip_picture = [](const std::string& icon) { return "tooltip of " + icon; }; };
     auto& runtime = host.start();
     for (const char* id : {"a.weather", "b.many", "c.many", "d.many", "e.many", "f.none"}) host.active(id);
     const auto& tools = runtime.build_tools->tools();
@@ -489,6 +494,9 @@ end))lua", {"ui"}, {{"multiplayer", "local"}});
     expect(bars.get(edit + "/actionBarContent/mmoActionBarContent[id=Terrain]/configuration/mmoActionBarButtonConfiguration[slot=4]/itemName") == Json({"@mt2fw_tool_0"}), "The button points at another tool");
     data::Document behaviours(read(host.root / "cache/data/CursorBehaviours.txt"));
     expect(behaviours.get("mmoCursorBehaviourCheatDetect[name=@mt2fw_tool_0]/radius") == Json({45}) && behaviours.get("mmoCursorBehaviourDestroy/name").size() == 1, "The tool entry differs");
+    expect(behaviours.get("mmoCursorBehaviourCheatDetect[name=@mt2fw_tool_0]/megaTooltipImageName") == Json({"icons/mt2fw_tool_0_tooltip.png"}), "The tool has no picture for its tooltip");
+    expect(read(host.root / "cache/data/icons/mt2fw_tool_0_tooltip.png") == "tooltip of " + png && read(host.root / "cache/data/icons/mt2fw_tool_1_tooltip.png") == "tooltip of game icon",
+        "The tooltip shows another icon");
     const auto carried = data::Document(read(host.root / "cache/data/EditInventory.cfg")).get("Inventory/Item");
     expect(carried.size() == 26 && carried[1] == "@Respawns" && carried[3] == "@mt2fw_tool_0" && carried[25] == "@mt2fw_tool_22", "The player does not carry the tools: " + carried.dump());
     const auto german = read(host.root / "cache/data/i18n/german/00-base.vrt"), english = read(host.root / "cache/data/i18n/english/00-base.vrt");

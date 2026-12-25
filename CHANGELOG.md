@@ -10,6 +10,7 @@ Runtime 0.9.2 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unc
 
 - Loading a large older world in co-op no longer stops for ever.
 - Two games that load the same world in co-op now work through paths, random numbers and waiting tasks in the same order. The order of paths also applies in singleplayer.
+- The tooltip of a mod tool in the build bar shows the icon of the tool. Until now it showed a building.
 
 ### Known issues
 

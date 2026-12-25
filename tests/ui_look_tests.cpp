@@ -67,6 +67,17 @@ void fonts() {
     check(loaded.text->FindGlyphNoFallback(66) != nullptr, "Characters without a game glyph are missing");
 }
 
+void tooltip() {
+    const auto size = [](const std::string& png) {
+        const auto number = [&](size_t at) { return int(BYTE(png[at])) << 24 | int(BYTE(png[at + 1])) << 16 | int(BYTE(png[at + 2])) << 8 | int(BYTE(png[at + 3])); };
+        return png.starts_with("\x89PNG") ? std::pair(number(16), number(20)) : std::pair(0, 0);
+    };
+    const auto plain = look::tooltip_picture(""), with_icon = look::tooltip_picture(image());
+    check(size(plain) == std::pair(600, 360) && size(with_icon) == std::pair(600, 360), "The tooltip picture has another size than the pictures of the game");
+    check(plain != with_icon, "The tooltip picture does not show the icon");
+    rejected([] { look::tooltip_picture("no picture"); }, "Image: ");
+}
+
 void frame() {
     ImGui::NewFrame(); widgets::draw_notices(); ImGui::Render();
 }
@@ -99,8 +110,8 @@ int main() {
         ImGui::CreateContext();
         auto& io = ImGui::GetIO(); io.DisplaySize = {1280, 768}; io.DeltaTime = 1.f / 60; io.IniFilename = nullptr;
         look::apply_style();
-        fonts(); notices();
-        std::cout << "PASS game font, colours and messages\n";
+        fonts(); tooltip(); notices();
+        std::cout << "PASS game font, colours, tooltip picture and messages\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << "FAIL " << error.what() << "\n"; return 1; }
 }

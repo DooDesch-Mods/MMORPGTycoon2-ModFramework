@@ -20,25 +20,36 @@ int value(const std::string& line, const std::string& key) {
     return std::stoi(line.substr(start + key.size() + 2));
 }
 void check(HRESULT result, const char* step) {
-    if (FAILED(result)) throw std::runtime_error(std::string("Font image: ") + step + " failed with " + std::to_string(result));
+    if (FAILED(result)) throw std::runtime_error(std::string("Image: ") + step + " failed with " + std::to_string(result));
 }
 
-// Opacity of every pixel. The glyphs of the game are white, their shape is in the alpha channel.
-std::vector<unsigned char> decode_alpha(std::string bytes, int width, int height) {
-    struct Com {
-        HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        ~Com() { if (SUCCEEDED(result)) CoUninitialize(); }
-    } com;
-    if (com.result != RPC_E_CHANGED_MODE) check(com.result, "COM start");
-    ComPtr<IWICImagingFactory> factory; ComPtr<IWICStream> stream; ComPtr<IWICBitmapDecoder> decoder;
-    ComPtr<IWICBitmapFrameDecode> frame; ComPtr<IWICFormatConverter> converter;
+struct Com {
+    HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    Com() { if (result != RPC_E_CHANGED_MODE) check(result, "COM start"); }
+    ~Com() { if (SUCCEEDED(result)) CoUninitialize(); }
+};
+ComPtr<IWICImagingFactory> image_factory() {
+    ComPtr<IWICImagingFactory> factory;
     check(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)), "decoder start");
+    return factory;
+}
+// The first frame in the wanted pixel format. The bytes have to outlive the result.
+ComPtr<IWICFormatConverter> decode(IWICImagingFactory* factory, const std::string& bytes, REFWICPixelFormatGUID format) {
+    ComPtr<IWICStream> stream; ComPtr<IWICBitmapDecoder> decoder; ComPtr<IWICBitmapFrameDecode> frame; ComPtr<IWICFormatConverter> converter;
     check(factory->CreateStream(&stream), "stream");
-    check(stream->InitializeFromMemory(reinterpret_cast<BYTE*>(bytes.data()), DWORD(bytes.size())), "stream data");
+    check(stream->InitializeFromMemory(reinterpret_cast<BYTE*>(const_cast<char*>(bytes.data())), DWORD(bytes.size())), "stream data");
     check(factory->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &decoder), "format");
     check(decoder->GetFrame(0, &frame), "frame");
     check(factory->CreateFormatConverter(&converter), "converter");
-    check(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom), "conversion");
+    check(converter->Initialize(frame.Get(), format, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom), "conversion");
+    return converter;
+}
+
+// Opacity of every pixel. The glyphs of the game are white, their shape is in the alpha channel.
+std::vector<unsigned char> decode_alpha(const std::string& bytes, int width, int height) {
+    const Com com;
+    const auto factory = image_factory();
+    const auto converter = decode(factory.Get(), bytes, GUID_WICPixelFormat32bppBGRA);
     UINT actual_width = 0, actual_height = 0;
     check(converter->GetSize(&actual_width, &actual_height), "size");
     if (int(actual_width) != width || int(actual_height) != height) throw std::runtime_error("Font image size differs from its description");
@@ -127,6 +138,59 @@ Fonts load_fonts(const ReadFile& read) {
     }
     ImGui::GetIO().FontDefault = sources[0].target;
     return {sources[0].target, sources[1].target, sources[2].target};
+}
+
+std::string tooltip_picture(const std::string& icon) {
+    // The size of the game's own tooltip pictures. The title covers the lowest 76 rows.
+    constexpr int width = 600, height = 360, free_height = height - 76, largest = 176;
+    constexpr std::array<int, 3> top{166, 92, 6}, bottom{60, 28, 2}; // blue, green, red
+    const Com com;
+    const auto factory = image_factory();
+    std::vector<BYTE> pixels(size_t(width) * height * 4, 255);
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) for (int c = 0; c < 3; ++c)
+        pixels[(size_t(y) * width + x) * 4 + c] = BYTE(top[c] + (bottom[c] - top[c]) * y / (height - 1));
+    if (!icon.empty()) {
+        // Premultiplied colours keep the edge of the icon clean while it is scaled.
+        const auto source = decode(factory.Get(), icon, GUID_WICPixelFormat32bppPBGRA);
+        UINT source_width = 0, source_height = 0;
+        check(source->GetSize(&source_width, &source_height), "size");
+        if (!source_width || !source_height) throw std::runtime_error("Image: the icon is empty");
+        const double scale = double(largest) / std::max(source_width, source_height);
+        const int w = std::max(1, int(source_width * scale + .5)), h = std::max(1, int(source_height * scale + .5));
+        ComPtr<IWICBitmapScaler> scaler;
+        check(factory->CreateBitmapScaler(&scaler), "scaler");
+        check(scaler->Initialize(source.Get(), UINT(w), UINT(h), WICBitmapInterpolationModeFant), "scaling");
+        std::vector<BYTE> scaled(size_t(w) * h * 4);
+        check(scaler->CopyPixels(nullptr, UINT(w * 4), UINT(scaled.size()), scaled.data()), "pixels");
+        const int left = (width - w) / 2, up = (free_height - h) / 2;
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+            const auto* from = &scaled[(size_t(y) * w + x) * 4];
+            auto* to = &pixels[(size_t(up + y) * width + left + x) * 4];
+            for (int c = 0; c < 3; ++c) to[c] = BYTE(std::min(255, from[c] + to[c] * (255 - from[3]) / 255));
+        }
+    }
+    ComPtr<IStream> stream; ComPtr<IWICBitmapEncoder> encoder; ComPtr<IWICBitmapFrameEncode> frame;
+    check(CreateStreamOnHGlobal(nullptr, TRUE, &stream), "output");
+    check(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder), "encoder");
+    check(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache), "encoder start");
+    check(encoder->CreateNewFrame(&frame, nullptr), "new frame");
+    check(frame->Initialize(nullptr), "frame start");
+    check(frame->SetSize(width, height), "frame size");
+    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
+    check(frame->SetPixelFormat(&format), "frame format");
+    if (format != GUID_WICPixelFormat32bppBGRA) throw std::runtime_error("Image: the encoder changed the pixel format");
+    check(frame->WritePixels(height, width * 4, UINT(pixels.size()), pixels.data()), "writing");
+    check(frame->Commit(), "frame end");
+    check(encoder->Commit(), "encoder end");
+    HGLOBAL memory = nullptr;
+    STATSTG info{};
+    check(GetHGlobalFromStream(stream.Get(), &memory), "output memory");
+    check(stream->Stat(&info, STATFLAG_NONAME), "output size");
+    const auto* start = static_cast<const char*>(GlobalLock(memory));
+    if (!start) throw std::runtime_error("Image: output cannot be read");
+    std::string result(start, size_t(info.cbSize.QuadPart));
+    GlobalUnlock(memory);
+    return result;
 }
 
 void apply_style() {
