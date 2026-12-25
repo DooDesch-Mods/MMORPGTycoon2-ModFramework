@@ -62,8 +62,12 @@ bool plan(uintptr_t task){
 namespace completed_callbacks {void clear(){} void record(uintptr_t){} bool matches(uintptr_t){return false;}}
 #endif
 bool step_drain=false;
+// The original CancelTasks waits until every cancelled task has its completion callback. In a step it waits on the
+// game thread; in a load it also waits on a worker, inside the map-ready task that removes objects from the saved
+// world. Holding the callback back would keep that worker, and with it the load, waiting for ever.
 bool cancelled_completion(uintptr_t task){
-    return control.phase==mt2::determinism::Gate::Phase::Stepping&&!step_drain&&
+    return (control.phase==mt2::determinism::Gate::Phase::Loading||
+            (control.phase==mt2::determinism::Gate::Phase::Stepping&&!step_drain))&&
         plan(task)&&read<uint8_t>(task+0xc)==1;
 }
 struct StepDrain {
@@ -103,6 +107,15 @@ template<class Finish>void finish_complete_step(void* receiver,const Finish& fin
     completed_callbacks::clear();
     const auto before=finish_returned;
     const auto tasks=reinterpret_cast<uintptr_t>(receiver);
+    // At the end of a load, path and Toon update tasks are still adding ToonPlans at their own timing, so the
+    // pending set differs between peers. A settling pass that admits no ToonPlan lets them finish first; the
+    // first wave then holds every ToonPlan they add, in the same order on every peer.
+    if(enabled&&control.phase==mt2::determinism::Gate::Phase::Loading){
+        ordered_run::begin(tasks,false);
+        finish(receiver);
+        const auto pending=ordered_run::end(tasks);
+        runtime->log("steps","info","Ordered Run settled the loading drain before its first wave; pending ToonPlans="+std::to_string(pending));
+    }
     // ToonPlans added while one wave runs (Toon updates on workers, the Dispatch) run as the next wave of the
     // same drain, each wave ordered by Subscriber ID, until a wave adds none.
     for(uint64_t wave=1;;++wave){
@@ -135,8 +148,7 @@ void partition(uintptr_t tasks){
     for(int32_t i=0;i<count;++i){
         const auto task=read<uintptr_t>(source+size_t(i)*8);
         require(unique.insert(task).second,"Loading dispatch duplicate task ownership");
-        // Original CancelTasks pumps until its cancelled task completes. That
-        // callback must return before the enclosing Update can reach StepDrain.
+        // A cancelled task must complete here, before the enclosing Update can reach StepDrain.
         (plan(task)&&!cancelled_completion(task)?held:kept).push_back(task);
     }
     // The original holds +f0 and has just copied +c0 into +d8. The former

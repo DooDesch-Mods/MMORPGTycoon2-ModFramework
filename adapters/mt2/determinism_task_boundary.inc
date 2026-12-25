@@ -29,6 +29,10 @@ bool load_ready(){
     const auto ready=read<uint8_t>(map+0x47f);
     require(ready<=1,"Task boundary Map load-ready flag is invalid");
     if(!ready){require(control.phase==mt2::determinism::Gate::Phase::Loading,"Task boundary stepped world lost Map load readiness");return false;}
+    // Map.Update queues its MapDataIsReady worker task in state 3 and leaves state 4 only after that task has
+    // finished. The flag above can be set while the task still runs; its Default draws (group placement at
+    // random building pads) must all happen before the first drain switches worker draws to the phase rule.
+    if(control.phase==mt2::determinism::Gate::Phase::Loading&&last_map_state<5)return false;
     // Original Mode.Update tests this flag before enabling its first state4
     // simulation. Earlier map work can synchronously await Main-thread draws.
     ready_frame=timer_step::frame.entered;return true;
@@ -58,11 +62,12 @@ void after_update(void* game){
         if(!load_ready()){++loading_skipped;return;}
         if(all_done(reinterpret_cast<void*>(tasks))&&read<int32_t>(tasks+0xc0)==0){++skipped;return;}
         ++attempted;
-        if(attempted==1)runtime->log("determinism","info","Task boundary entering original FinishAllTasks after GameUpdate; native wait has no timeout or GL pump; no replay if it does not return");
+        if(attempted==1)runtime->log("determinism","info","Task boundary entering original FinishAllTasks after GameUpdate at Map state "+std::to_string(last_map_state)+"; native wait has no timeout or GL pump; no replay if it does not return");
         // The original owns the wait, GL pump and completion-list lifetime.
         // Do not replace this with direct Run/Finish calls or repeat it if a
         // completion callback creates new work.
         loading_dispatch::StepDrain drain;
+        if(control.phase==mt2::determinism::Gate::Phase::Loading)presentation_rng::begin_loading_drain();
         loading_dispatch::finish_complete_step(reinterpret_cast<void*>(tasks),finish_all);++returned;
         require(receiver(game)==tasks,"Task boundary owner changed during FinishAllTasks");
         require(all_done(reinterpret_cast<void*>(tasks)),"Task boundary FinishAllTasks returned with pending/running work; no repeated drain");

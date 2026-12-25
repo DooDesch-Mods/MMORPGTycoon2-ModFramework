@@ -48,12 +48,15 @@ session, a Default RNG draw stays on the shared generator only when it happens
 on the game thread in `SIMULATION` or `TASK_DRAIN`, or on the worker that runs
 the one admitted ToonPlan. Every other draw uses a local generator, one stream
 per helper and caller, reseeded when a session starts. During a world load the
-load rule decides alone: main-thread draws use local streams and the loading
-threads keep the shared generator. A short list of exact call sites stays local
-also inside the shared phases (preview puppets, scenery patterns, character
-jumps, building widgets and the shader calls). In a multiplayer session three
-exact calls that no trace run has shown in a running world also stay local: the
-two camera direction draws and the title transition spin. When a running world ends, the
+load rule decides: main-thread draws use local streams and the loading threads
+keep the shared generator. From the first task drain of the load until the
+load ends, worker draws follow the rule above, so only the worker of the
+admitted ToonPlan stays shared. A game Pathfinder task draws from its own
+stream per run, seeded from its request. A short list of exact call sites stays
+local also inside the shared phases (preview puppets, scenery patterns,
+character jumps, building widgets and the shader calls). In a multiplayer
+session three exact calls that no trace run has shown in a running world also
+stay local: the two camera direction draws and the title transition spin. When a running world ends, the
 trace writes every routing decision per call site, phase and thread to
 `diagnostics/rng-routes-<process>-<n>.json` and logs the totals per phase.
 

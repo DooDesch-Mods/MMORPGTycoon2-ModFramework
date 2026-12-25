@@ -58,6 +58,9 @@ int main()try{
         rejected=false;try{rule->begin(7);}catch(const std::exception&){rejected=true;}
         need(rejected,"load rule opened twice");
         need(!rule->select(8,0xa068a0,0x1700aa,def,def,init),"loading thread draw left the shared source");
+        need(!rule->drained_worker(8,false),"a loading thread before the first drain lost the shared source");
+        need(rule->drained_worker(8,true),"a worker draw after the first loading drain kept the shared source");
+        need(!rule->drained_worker(7,true),"the main thread left the load rule after the first loading drain");
         need(!rule->select(7,0xa068a0,0x1700aa,other_rng,def,init),"non-Default main-thread source was moved");
         need(seeds.empty()&&rule->used==0,"rejected draws created a stream");
         auto* spin=rule->select(7,0xa068a0,0x1700aa,def,def,init);
@@ -78,6 +81,7 @@ int main()try{
             rule->overflow.count.initialized==1,"overflow stream was seeded twice");
         rule->end();
         need(!rule->active()&&!rule->select(7,0xa068a0,0x1700aa,def,def,init),"closed load rule moved a draw");
+        need(!rule->drained_worker(8,true),"a closed load rule routed a worker");
         rule->begin(9);
         need(rule->used==0&&rule->overflow_draws==0&&rule->overflow.count.attempted==0,"reopened load rule kept old streams");
         const auto before=seeds.size();

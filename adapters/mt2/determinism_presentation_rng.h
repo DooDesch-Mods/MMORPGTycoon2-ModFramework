@@ -108,6 +108,36 @@ Selection select_character_jump(bool armed,uint64_t generation,uintptr_t helper,
     ++count.attempted;return {&local.random,&count};
 }
 
+// A Pathfinder task runs on whichever worker takes it, while other workers draw too: during the load window
+// next to the map's MapDataIsReady task, and in steps next to the admitted ToonPlan. Its Default draws
+// (random points on building pads for depot nodes) come from one stream per Run, seeded from the request the
+// task carries, so their values depend neither on the worker nor on the draws of other threads, and the
+// shared source does not see them.
+struct PathfinderScope {bool active=false;uint64_t key=0,run=0;};
+// Words of the native task that are equal on every peer: the request block +0x10..+0x58, the start/goal
+// block +0x68..+0x80 and the low word at +0x88. The shard (+0x58, +0x60) and the requester (+0x80) are heap
+// pointers; the high word at +0x8c is never written.
+inline uint64_t pathfinder_key(const uint8_t* task) noexcept {
+    uint64_t hash=1469598103934665603ull;
+    const auto mix=[&](size_t begin,size_t end){for(size_t i=begin;i<end;++i){hash^=task[i];hash*=1099511628211ull;}};
+    mix(0x10,0x58);mix(0x68,0x80);mix(0x88,0x8c);
+    return hash;
+}
+template<class Initialize>
+Selection select_pathfinder(bool armed,uint64_t generation,const PathfinderScope& scope,void* source,void* expected,
+    Local& local,Counters& count,Initialize&& initialize){
+    if(!armed||!scope.active)return {source};
+    ++count.matched;
+    if(source!=expected){++count.nondefault;return {source};}
+    if(!generation)throw std::runtime_error("Pathfinder RNG generation is zero");
+    // Each Run carries a new per-thread token, so the first Default draw of a Run seeds its stream.
+    if(local.generation!=scope.run){
+        initialize(&local.random,uint64_t{0x4d543250415448}^scope.key^(generation*0x9e3779b97f4a7c15ull));
+        local.generation=scope.run;++count.initialized;
+    }
+    ++count.attempted;return {&local.random,&count};
+}
+
 // Exception list of the phase rule: exact visual calls that no trace run has
 // shown in a running world, so the rule is not proven to cover them. Each
 // return address is paired with its exact helper; nearby or unknown calls
@@ -152,6 +182,15 @@ struct LoadRule {
         main_thread.store(thread,std::memory_order_release);
     }
     void end() noexcept {main_thread.store(0,std::memory_order_release);}
+    // From the first task drain of the load window, ToonPlans run one at a time
+    // in Subscriber order while other worker tasks still run, and between drains
+    // worker tasks run until the bootstrap hold pauses them at its own timing.
+    // There a worker draw follows the phase rule (see shared_draw) instead of
+    // keeping the shared source, so only the admitted plan draws from it.
+    bool drained_worker(uint64_t current_thread,bool drained) const noexcept {
+        const auto main=main_thread.load(std::memory_order_acquire);
+        return drained&&main&&current_thread!=main;
+    }
     // Returns the local stream for a main-thread Default draw, else null.
     // Only the main thread passes the thread check, so the table has one writer.
     template<class Initialize>

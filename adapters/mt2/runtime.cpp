@@ -7,9 +7,11 @@
 #include "determinism_npc_receipt.h"
 #include "determinism_presentation_rng.h"
 #include "determinism_tick_trace.h"
+#include "native_path_order.h"
 #include "sdk/native_trace_draft.h"
 #include "game/native_engine.h"
 #include <array>
+#include <cstring>
 #include <atomic>
 #include <bit>
 #include <cctype>
@@ -1083,12 +1085,13 @@ void finish_shutdown(){
         bool retirement_failed=false;for(auto& plugin:runtime->plugins())retirement_failed|=plugin->native_retirement_failed;
         if(!markers_retired||!patch_runtime_detached||retirement_failed||native_services->has_hooks()||(native_routes&&native_routes->retirement_blocked())||(native_ownership&&native_ownership->retirement_blocked())||(native_patches&&native_patches->busy())||(native_steps&&native_steps->retained())){report("Framework shutdown retained native runtime: an owned route or world marker has not retired");retain_process_storage();return;}
         bool retained=false;for(auto& plugin:runtime->plugins())retained|=plugin->native_retained;
-        if(retained){auto disabled=MH_DisableHook(MH_ALL_HOOKS);if(disabled!=MH_OK&&disabled!=MH_ERROR_NOT_INITIALIZED){report(std::string("Retained native shutdown disable failed: ")+MH_StatusToString(disabled));retain_process_storage();return;}
+        if(retained){try{step_runtime::path_order::revert();}catch(const std::exception& problem){report(std::string("Path order rollback failed: ")+problem.what());}auto disabled=MH_DisableHook(MH_ALL_HOOKS);if(disabled!=MH_OK&&disabled!=MH_ERROR_NOT_INITIALIZED){report(std::string("Retained native shutdown disable failed: ")+MH_StatusToString(disabled));retain_process_storage();return;}
             runtime->log("framework","info","Native originals and owner state retained until process exit");retain_process_storage();return;}
         // Runtime destruction retires plugin-owned native work through these services.
         runtime->set_patch_authority({});runtime.reset();native_steps.reset();native_patches.reset();
         native_services.reset();native_routes.reset();native_ownership.reset();}}
     catch(const std::exception& error){report(std::string("Framework shutdown failed: ")+error.what());return;}
+    try{step_runtime::path_order::revert();}catch(const std::exception& problem){report(std::string("Path order rollback failed: ")+problem.what());}
     auto result=MH_DisableHook(MH_ALL_HOOKS);if(result!=MH_OK&&result!=MH_ERROR_NOT_INITIALIZED)OutputDebugStringA(MH_StatusToString(result));
 }
 }
@@ -1270,12 +1273,14 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
                     if(removed!=MH_OK)throw std::runtime_error(std::string("Step hook rollback failed: ")+MH_StatusToString(removed));
                 }
                 framework_hooks.erase(framework_hooks.begin()+mark,framework_hooks.end());
+                step_runtime::path_order::discard();
                 step_runtime::rng_trace::installed=false;step_runtime::rng_trace::seeds_installed=false;step_runtime::presentation_rng::installed=false;step_runtime::loading_dispatch::enabled=false;
                 runtime->log("framework","error",std::string("Step runtime disabled: ")+error.what());
             }
         }
         start_save_worker();
         result=MH_EnableHook(MH_ALL_HOOKS);if(result!=MH_OK)throw std::runtime_error(std::string("Enable hooks failed: ")+MH_StatusToString(result));
+        step_runtime::path_order::commit();
         // A route's 32-byte window may hold the jump of a hook just above it
         // (task lock and unlock are 16 bytes apart). Publishing from the highest
         // address down acknowledges that neighbour before the lower route checks it.
@@ -1288,7 +1293,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
                 reinterpret_cast<void*>(step_runtime::rng_trace::original_int),cause);
         });
         mt2::configure_shared_operations(native_routes);running=true;return true;
-    }catch(const std::exception& error){report(error.what());auto disabled=MH_DisableHook(MH_ALL_HOOKS);if(disabled!=MH_OK&&disabled!=MH_ERROR_NOT_INITIALIZED)report(std::string("Initialization rollback failed: ")+MH_StatusToString(disabled));return false;}
+    }catch(const std::exception& error){report(error.what());try{step_runtime::path_order::revert();}catch(const std::exception& problem){report(std::string("Path order rollback failed: ")+problem.what());}auto disabled=MH_DisableHook(MH_ALL_HOOKS);if(disabled!=MH_OK&&disabled!=MH_ERROR_NOT_INITIALIZED)report(std::string("Initialization rollback failed: ")+MH_StatusToString(disabled));return false;}
 }
 extern "C" __declspec(dllexport) void MT2FW_Shutdown() {
     std::lock_guard lock(gate);running=false;

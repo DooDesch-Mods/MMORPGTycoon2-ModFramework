@@ -357,3 +357,7 @@ catalog.catalog("mp.preview-id-redirect.find.481f60",0x481f60,false);
 catalog.catalog("mp.travel-route-capture.flight.5baa20",0x5baa20,false);
 catalog.catalog("mp.travel-route-capture.teleporter.5e46d0",0x5e46d0,false);
 catalog.catalog("mp.travel-route-capture.vehicle.5ee250",0x5ee250,false);
+catalog.catalog("framework.rng.pathfinder-run",0x2ca0a0,true);
+catalog.catalog("framework.path.open-insert",0x32e1c0,true);
+catalog.catalog("framework.path.open-erase",0x32df70,true);
+catalog.catalog("framework.path.open-less",0xdf9de0,true);

@@ -4479,6 +4479,54 @@
         "length": 512,
         "sha256": "eed666678c8eb06ec98ee56091f70742cb2a4ded2b9e0379c964954550ab86d7"
       }
+    },
+    {
+      "name": "framework.rng.pathfinder-run",
+      "rva": 2924704,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Pathfinder RNG stream",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_presentation_rng.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.path.open-insert",
+      "rva": 3334592,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Region path search order",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_path_order.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.path.open-erase",
+      "rva": 3334000,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Region path search order",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_path_order.inc"
+        }
+      ]
+    },
+    {
+      "name": "framework.path.open-less",
+      "rva": 14654944,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Region path search order",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/native_path_order.inc"
+        }
+      ]
     }
   ],
   "unresolved": [],
