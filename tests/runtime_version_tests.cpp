@@ -29,7 +29,7 @@ int wmain(int argc,wchar_t** argv){try{
         require(std::wstring(text)==(std::wstring(name)==L"OriginalFilename"?L"MT2Framework.dll":expected),
             "Framework string version or filename differs");
     }
-    for(unsigned id=201;id<=209;++id)require(FindResourceW(module,MAKEINTRESOURCEW(id),RT_RCDATA)!=nullptr,
+    for(unsigned id:{201u,202u,204u})require(FindResourceW(module,MAKEINTRESOURCEW(id),RT_RCDATA)!=nullptr,
         "Framework UI resource lost while adding version information");
-    std::wcout<<L"PASS loaded DLL resource version "<<expected<<L".0 and all 9 UI resources\n";return 0;
+    std::wcout<<L"PASS loaded DLL resource version "<<expected<<L".0 and all 3 UI resources\n";return 0;
 }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

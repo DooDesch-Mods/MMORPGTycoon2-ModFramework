@@ -183,7 +183,8 @@ Layout build(const Json& mods) {
         const auto number = std::to_string(i); const int y = 6 + int(i) * 54;
         Page page; page.mod = mods[i].at("id");
         list << button("mod" + number, 6, y, 214, 50, "MT2FWPick " + number, "normal", "PanelButtonBackground")
-             << picture("lamp" + number, 6, y + 8, 3, 34, "LightGrey") << picture("icon" + number, 16, y + 9, 32, 32, "mt2fw_desktop_mods")
+             << picture("lamp" + number, 6, y + 8, 3, 34, "LightGrey") << picture("icon" + number, 16, y + 9, 32, 32, "ButtonBackground")
+             << label("icon" + number + "_letter", 16, y + 9, 32, 32, 18, white, "center")
              << label("name" + number, 56, y + 6, 160, 22, 15, white) << label("state" + number, 56, y + 27, 160, 16, 12, muted)
              << "mmoCheckbox { id \"on" << number << "\"; " << place(228, y + 10, 30, 30) << "label \" \"; clickable true; }\n";
         const auto& items = mods[i].at("settings");
@@ -199,7 +200,8 @@ Layout build(const Json& mods) {
          << scroll(10, 10, 284, 536, list.str())
          << button("tools", 10, 556, 284, 32, "MT2FWTools", "normal", "PanelButtonBackground") << caption("tools", 10, 556, 284, 32, 13)
          << "mmoView { id \"detail\"; " << place(300, 10, 630, 580) << "material \"PanelBacking\"; border true; edges All; corners \"TopRight BottomLeft BottomRight\"; content {\n"
-         << picture("detail_back", 12, 12, 76, 76, "DarkPanelBacking") << picture("detail_icon", 18, 18, 64, 64, "mt2fw_desktop_mods")
+         << picture("detail_back", 12, 12, 76, 76, "DarkPanelBacking") << picture("detail_icon", 18, 18, 64, 64, "ButtonBackground")
+         << label("detail_icon_letter", 18, 18, 64, 64, 30, white, "center")
          << label("name", 102, 12, 360, 34, 24, white) << label("version", 102, 48, 360, 20, 13, muted)
          << label("description", 14, 98, 602, 52, 14, white, "topleft")
          << button("open_app", 476, 14, 140, 36, "MT2FWApp", "confirm") << caption("open_app", 476, 14, 140, 36, 15)

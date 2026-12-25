@@ -222,6 +222,11 @@ const mods_window::Page* page_of(const std::string& id) {
     for (const auto& page : layout.pages) if (page.mod == id) return &page;
     return nullptr;
 }
+// A field of mod.json that the Framework does not check. A wrong type counts as missing.
+std::string manifest_text(const Plugin& plugin, const char* field) {
+    const auto found = plugin.manifest.source.find(field);
+    return found != plugin.manifest.source.end() && found->is_string() ? found->get<std::string>() : std::string();
+}
 Json describe_mods() {
     Json result = Json::array();
     for (const auto& plugin : runtime->plugins()) {
@@ -235,19 +240,18 @@ Json describe_mods() {
     }
     return result;
 }
-// A mod names its picture in mod.json. Without a name, the picture of its app or assets/icon.png is used.
+// A mod names its picture in mod.json. Without a name, the picture of its app or assets/icon.png is used. Empty without a picture.
 std::string mod_icon(const Plugin& plugin) {
-    constexpr const char* fallback = "mt2fw_desktop_mods";
     const auto key = "icon:" + plugin.manifest.id;
     const auto app = apps.find(plugin.manifest.id);
     const bool has_app = app != apps.end() && app->second.owner == &plugin && !app->second.image_path.empty();
-    auto path = plugin.manifest.source.value("icon", std::string());
+    auto path = manifest_text(plugin, "icon");
     if (path.empty() && has_app) path = app->second.image_path;
     if (path.empty() && fs::exists(plugin.directory / "assets/icon.png")) path = "assets/icon.png";
-    if (path.empty()) return fallback;
+    if (path.empty()) return path;
     static std::map<std::string, std::pair<std::string, std::string>> ready;
     if (auto& [known, material] = ready[key]; known != path) {
-        known = path; material = fallback;
+        known = path; material.clear();
         try {
             native_mount();
             material = native_app::icon_kind(path) == native_app::IconKind::cache ? native_image(plugin.manifest.id, path)
@@ -255,6 +259,18 @@ std::string mod_icon(const Plugin& plugin) {
         } catch (const std::exception& error) { runtime->log(plugin.manifest.id, "warn", "Picture for the Mods window is not usable: " + path + ": " + error.what()); }
     }
     return ready[key].second;
+}
+// A mod without a picture shows the first letter of its name.
+void show_icon(const std::string& id, const Plugin* plugin) {
+    const auto image = plugin ? mod_icon(*plugin) : std::string("mt2fw_desktop_mods");
+    material(id, image.empty() ? "ButtonBackground" : image);
+    std::string letter;
+    if (image.empty()) {
+        const auto& name = plugin->manifest.name; size_t size = 1;
+        while (size < name.size() && (static_cast<unsigned char>(name[size]) & 0xc0) == 0x80) ++size;
+        letter = name.substr(0, size); if (letter.size() == 1 && letter[0] >= 'a' && letter[0] <= 'z') letter[0] -= 'a' - 'A';
+    }
+    label(id + "_letter", letter);
 }
 // Shows a value in its control. False while the game has not built the control yet.
 bool put(const mods_window::Control& control, const Json& value) {
@@ -365,7 +381,7 @@ void refresh() {
         auto* plugin = plugin_of(layout.pages[i].mod); require(plugin, "A listed mod is missing: " + layout.pages[i].mod);
         const auto number = std::to_string(i); const bool wanted = runtime->enabled(plugin->manifest.id);
         label("name" + number, plugin->manifest.name); label("state" + number, mod_state(*plugin));
-        material("icon" + number, mod_icon(*plugin));
+        show_icon("icon" + number, plugin);
         const bool failed = wanted != plugin->active && !plugin->error.empty();
         material("lamp" + number, failed ? "RedButtonBackground" : wanted != plugin->active ? "ButtonBackgroundActive" : plugin->active ? "GreenButtonBackground" : "Grey");
         check(toggle_row(pane("mod" + number), plugin->manifest.id == selected), "Selected mod row " + number);
@@ -378,8 +394,8 @@ void refresh() {
     label("name", plugin ? plugin->manifest.name : tr("No mods installed", "Keine Mods installiert"));
     label("version", plugin ? tr("Version ", "Version ") + plugin->manifest.version : "");
     label("description", !plugin ? tr("Install a mod with Vortex, then start the game again.", "Installiere eine Mod mit Vortex und starte das Spiel neu.")
-        : plugin->manifest.source.value("description", std::string()).substr(0, 512));
-    material("detail_icon", plugin ? mod_icon(*plugin) : "mt2fw_desktop_mods");
+        : manifest_text(*plugin, "description").substr(0, 512));
+    show_icon("detail_icon", plugin);
     const bool settings = page && !page->rows.empty();
     label("empty", tr("This mod has no settings.", "Diese Mod hat keine Einstellungen.")); shown("empty", plugin && !settings);
     label("reset_label", tr("Reset to defaults", "Zurücksetzen")); button_shown("reset", settings && changed_settings(*plugin));
