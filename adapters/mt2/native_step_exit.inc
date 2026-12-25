@@ -187,7 +187,7 @@ void reset_driver(){
     bootstrap_boundary::pending=false;bootstrap_boundary::load_mode=0;
     bootstrap_boundary::deferred=bootstrap_boundary::resumed=bootstrap_boundary::load_frame=0;bootstrap_boundary::first_error.clear();
     task_boundary::checked=task_boundary::skipped=task_boundary::attempted=task_boundary::returned=0;
-    task_boundary::loading_skipped=task_boundary::ready_frame=0;task_boundary::last_mode_state=task_boundary::last_map_state=-1;task_boundary::first_error.clear();
+    task_boundary::loading_skipped=task_boundary::ready_frame=task_boundary::load_settles=0;task_boundary::last_mode_state=task_boundary::last_map_state=-1;task_boundary::first_error.clear();
     timer_step::frame={};
     // Resume only after kernel retirement and independently checked destruction.
     release_workers();resume_tasks=false;control={};bootstrap={};seeded_words={};lifecycle={sizeof(lifecycle)};

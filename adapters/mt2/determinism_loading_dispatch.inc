@@ -103,6 +103,12 @@ uint64_t path_children(uintptr_t tasks){
     }
     return total;
 }
+// Finishes every queued task except ToonPlans, which stay pending for the ordered waves. Returns their count.
+template<class Finish>size_t settle(uintptr_t tasks,const Finish& finish){
+    ordered_run::begin(tasks,false);
+    finish(reinterpret_cast<void*>(tasks));
+    return ordered_run::end(tasks);
+}
 template<class Finish>void finish_complete_step(void* receiver,const Finish& finish){
     completed_callbacks::clear();
     const auto before=finish_returned;
@@ -111,9 +117,7 @@ template<class Finish>void finish_complete_step(void* receiver,const Finish& fin
     // pending set differs between peers. A settling pass that admits no ToonPlan lets them finish first; the
     // first wave then holds every ToonPlan they add, in the same order on every peer.
     if(enabled&&control.phase==mt2::determinism::Gate::Phase::Loading){
-        ordered_run::begin(tasks,false);
-        finish(receiver);
-        const auto pending=ordered_run::end(tasks);
+        const auto pending=settle(tasks,finish);
         runtime->log("steps","info","Ordered Run settled the loading drain before its first wave; pending ToonPlans="+std::to_string(pending));
     }
     // ToonPlans added while one wave runs (Toon updates on workers, the Dispatch) run as the next wave of the

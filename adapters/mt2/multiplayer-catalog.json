@@ -4356,6 +4356,18 @@
       ]
     },
     {
+      "name": "framework.step.map-state",
+      "rva": 3342656,
+      "shared": true,
+      "groups": [
+        {
+          "feature": "Path searches finished before the first Map update of a load",
+          "phase": "Framework-owned hook, published as a shared route",
+          "site": "adapters/mt2/determinism_task_boundary.inc"
+        }
+      ]
+    },
+    {
       "name": "mp.preview-id-redirect.construct.4821c0",
       "rva": 4727232,
       "shared": false,
