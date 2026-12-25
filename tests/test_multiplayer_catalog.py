@@ -115,6 +115,17 @@ class MultiplayerCatalogTests(unittest.TestCase):
             self.assertEqual(inside[0]['body_guard']['rva'], rva)
             self.assertEqual(inside[0]['body_guard']['length'], length)
 
+    def test_quest_generator_entries_are_exclusive_whole_function_targets(self):
+        for name, rva, length in [('quest.title.elite.4de470', 0x4de470, 191),
+                                  ('quest.title.hunt.4de530', 0x4de530, 86),
+                                  ('quest.title.visit.4de590', 0x4de590, 79),
+                                  ('quest.setup.4dead0', 0x4dead0, 700)]:
+            inside = [row for row in self.targets if rva <= row['rva'] < rva + length]
+            self.assertEqual([row['name'] for row in inside], [name])
+            self.assertIs(inside[0]['shared'], False)
+            self.assertEqual(inside[0]['body_guard']['rva'], rva)
+            self.assertEqual(inside[0]['body_guard']['length'], length)
+
     def test_performance_entries_are_exclusive_whole_function_targets(self):
         for name, rva, length in [('character.visibility.3a2170', 0x3a2170, 209),
                                   ('render.submit.9c8c10', 0x9c8c10, 7128)]:
