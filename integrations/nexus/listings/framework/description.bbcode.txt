@@ -30,6 +30,7 @@ Open [b]Mods...[/b] in the game's menu to see your installed mods, change their 
 [img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/nexus/mods.jpg[/img]
 [list]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/28][b]Multiplayer - Early Beta[/b][/url] - Invite a friend into your MMO world and build together.[/*]
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/39][b]Environment[/b][/url] - Day and night, weather and clouds of your own.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/36][b]Radiance[/b][/url] - New lighting: bounced sunlight, soft shadows and reflections in the water.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/37][b]Mounts[/b][/url] - Your subscribers ride the monsters of your world.[/*]
 [*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/38][b]Waves[/b][/url] - The sea moves, with sun sparkles and foam at the shore.[/*]
