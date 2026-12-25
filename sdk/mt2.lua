@@ -29,6 +29,8 @@
 ---@field max? number
 ---@field options? (string|number)[]
 ---@field description? string
+---@field group? string
+---@field step? number
 
 ---@class MT2Camera
 ---@field x number

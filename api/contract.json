@@ -38,7 +38,9 @@
       "min?": "number",
       "max?": "number",
       "options?": "(string|number)[]",
-      "description?": "string"
+      "description?": "string",
+      "group?": "string",
+      "step?": "number"
     },
     "MT2Camera": {
       "x": "number",
