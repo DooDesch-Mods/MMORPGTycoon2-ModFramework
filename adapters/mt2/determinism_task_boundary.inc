@@ -55,6 +55,35 @@ uintptr_t receiver(void* game){
     require(read<int32_t>(tasks+0xc0)>=0,"Task boundary finished count is negative");
     return tasks;
 }
+using SetMapState=void(*)(void*,int32_t);
+SetMapState original_set_map_state=nullptr;
+uint64_t load_settles=0;
+size_t path_searches(uintptr_t tasks){
+    loading_dispatch::ordered_run::Guard guard(tasks);size_t count=0;
+    for(const size_t queue:{size_t{0x58},size_t{0xa0}})
+        for(const auto task:loading_dispatch::ordered_run::entries(tasks,queue))count+=read<uintptr_t>(task)==image+0x171ae60;
+    return count;
+}
+// The map-ready task queues path searches for the loaded Toons, and a Toon only asks whether its search has a
+// result. Map.Update enters state 5 and runs its first simulation in the same call, so without this wait the
+// Toons whose search happened to be done on one peer walk one step there and stay in place on the other.
+void settle_load(uintptr_t map){
+    const auto tasks=receiver(reinterpret_cast<void*>(owner));
+    require(map&&map==read<uintptr_t>(image+0x13eb8c0)&&read<uintptr_t>(map)==image+0x1748c00,"Task boundary Map changed before its first update");
+    const auto searches=path_searches(tasks);
+    presentation_rng::begin_loading_drain();
+    size_t plans=0;
+    {const loading_dispatch::LoadingDrain drain;plans=loading_dispatch::settle(tasks,finish_all);}
+    require(receiver(reinterpret_cast<void*>(owner))==tasks&&path_searches(tasks)==0,"Task boundary path searches remain before the first Map update");
+    ++load_settles;
+    runtime->log("determinism","info","Task boundary finished the queued work before the first Map update; path searches="+std::to_string(searches)+" pending ToonPlans="+std::to_string(plans));
+}
+__declspec(noinline) void set_map_state(void* map,int32_t state){
+    original_set_map_state(map,state);
+    if(state!=5||!enabled||!control.active()||control.phase!=mt2::determinism::Gate::Phase::Loading)return;
+    try{settle_load(reinterpret_cast<uintptr_t>(map));}
+    catch(const std::exception& problem){if(first_error.empty())first_error=problem.what();runtime->log("determinism","error",problem.what());throw;}
+}
 void after_update(void* game){
     if(!enabled||!control.active())return;
     try{
@@ -76,16 +105,20 @@ void after_update(void* game){
     }catch(const std::exception& problem){if(first_error.empty())first_error=problem.what();throw;}
     catch(...){if(first_error.empty())first_error="Task boundary original FinishAllTasks raised an unknown exception; no replay";throw;}
 }
-Json status(){return {{"enabled",enabled},{"loading_skipped",loading_skipped},{"ready_frame",ready_frame},{"last_mode_state",last_mode_state},{"last_map_state",last_map_state},{"checked",checked},{"skipped",skipped},{"attempted",attempted},{"returned",returned},{"first_error",first_error}};}
+Json status(){return {{"enabled",enabled},{"loading_skipped",loading_skipped},{"ready_frame",ready_frame},{"last_mode_state",last_mode_state},{"last_map_state",last_map_state},{"checked",checked},{"skipped",skipped},{"attempted",attempted},{"returned",returned},{"load_settles",load_settles},{"first_error",first_error}};}
 void install(const Json& config){
     enabled=config.value("task_barrier",false);if(!enabled)return;
-    for(const auto& [offset,size,sha]:std::array<std::tuple<uintptr_t,size_t,const char*>,2>{{
+    for(const auto& [offset,size,sha]:std::array<std::tuple<uintptr_t,size_t,const char*>,3>{{
+        {0x330140,128,"4e8268778d7c6ca1a3b81f4a2b2673cf54d4250763c444242b9a9e406f622169"},
         {0x52d170,480,"f1d69fa40fbf68371e1c5cfccd34e93320ba7316f75ac1e97313b061695e9897"},
         {0x52bed0,112,"f44484b481451f86a7bf86a02a9e4b2ce07b70ce73fbf9ecc751e6ec4d5dd03b"}}}){
         std::string body(size,'\0');SIZE_T copied=0;
         if(!ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(image+offset),body.data(),size,&copied)||copied!=size||digest(body)!=sha)
-            throw std::runtime_error("Exact original Task FinishAllTasks/AllTasksAreDone body differs");
+            throw std::runtime_error("Exact original Task FinishAllTasks/AllTasksAreDone or Map SetState body differs");
     }
     finish_all=reinterpret_cast<Finish>(image+0x52d170);all_done=reinterpret_cast<Done>(image+0x52bed0);
+    native_routes->catalog("framework.step.map-state",0x330140,true);
+    native_services->reserve("framework.step.map-state");
+    hook(reinterpret_cast<void*>(image+0x330140),reinterpret_cast<void*>(&set_map_state),reinterpret_cast<void**>(&original_set_map_state));
 }
 }
