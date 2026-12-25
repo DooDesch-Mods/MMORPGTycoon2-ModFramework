@@ -2,6 +2,19 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.9.4
+
+Runtime 0.9.4 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
+
+### Added
+
+- C++ plugins can hook the creation of a quest and the three functions that write its title. The catalog names are `quest.setup.4dead0`, `quest.title.elite.4de470`, `quest.title.hunt.4de530` and `quest.title.visit.4de590`. One plugin at a time can hold each of them.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+- In co-op, a very large world can load to the end and then close the session with the message "The shared worlds did not match".
+
 ## 0.9.3
 
 Runtime 0.9.3 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
