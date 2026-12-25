@@ -1614,6 +1614,102 @@
       ]
     },
     {
+      "name": "quest.title.elite.4de470",
+      "rva": 5104752,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Quest title for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original mmoQuest title for an elite monster after a target change; receives the quest with its new target."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 15,
+        "bytes": "5756534883ec404889cbe8e1666500",
+        "sha256": "53f5124e671f218774464880178044534376006cc2a5c0bf569a762db3844de7",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 5104752,
+        "length": 191,
+        "sha256": "922dbf42f409bf1a58e00680a6086287aba727335e2b791183a10d6c73fbb72d"
+      }
+    },
+    {
+      "name": "quest.title.hunt.4de530",
+      "rva": 5104944,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Quest title for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original mmoQuest title for a monster zone after a target change; receives the quest with its new target."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 14,
+        "bytes": "56534883ec484889cb488d742420",
+        "sha256": "75eb24124f277858e2c7c8fbf834cead61b36ed7db0536e9c2b716a49b527aa0",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 5104944,
+        "length": 86,
+        "sha256": "b098c830b2841c3c2863a6aa7a5326ee6014dd579888fc5a1fa898f06c4faaab"
+      }
+    },
+    {
+      "name": "quest.title.visit.4de590",
+      "rva": 5105040,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Quest title for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original mmoQuest title for a building or an NPC after a target change; receives the quest with its new target."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 14,
+        "bytes": "56534883ec484889cb488d742420",
+        "sha256": "75eb24124f277858e2c7c8fbf834cead61b36ed7db0536e9c2b716a49b527aa0",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 5105040,
+        "length": 79,
+        "sha256": "bac543955609f080592ae610b975d1f4cdfab92326c01cc553f746e49cfc7669"
+      }
+    },
+    {
+      "name": "quest.setup.4dead0",
+      "rva": 5106384,
+      "shared": false,
+      "groups": [
+        {
+          "feature": "Quest creation for gameplay mods",
+          "phase": "plugin start, bound Mainthread, once per process",
+          "site": "Original mmoQuest setup with kind, target, action, kills and giver; the random generator and the Undo restore call it."
+        }
+      ],
+      "code_guard": {
+        "offset": 0,
+        "length": 14,
+        "bytes": "5756534883ec408b842480000000",
+        "sha256": "8ccab6c0dce502c3fde6b22f06f41043adc8135c1e8fb3cfcadfacc56e20e665",
+        "game_sha256": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb"
+      },
+      "body_guard": {
+        "rva": 5106384,
+        "length": 700,
+        "sha256": "5d19cf708bada4a55a655f2378f59f153b384f66941c5030b8cf4f22249f28d1"
+      }
+    },
+    {
       "name": "mp.quest-display-set-destination.4db150",
       "rva": 5115920,
       "shared": false,
