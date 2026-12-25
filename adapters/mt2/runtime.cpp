@@ -1166,6 +1166,10 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         process_started=std::to_string((uint64_t(created.dwHighDateTime)<<32)|created.dwLowDateTime);
         runtime=std::make_unique<Runtime>(root,[](const std::string& op,const Json& args)->Json{if(op.starts_with("ui."))return ui_request(op,args);if(op=="input.down")return key_down(args.at("key"));if(op=="tools.state")return mt2::bar_tools::state(args);return mt2::request(op,args);});
         mt2::connect_game_files(*runtime->data);
+        runtime->build_tools->tooltip_picture=[](const std::string& icon)->std::string{
+            try{return mt2::look::tooltip_picture(icon);}
+            catch(const std::exception& error){report(std::string("A tool of a mod has no picture in its tooltip: ")+error.what());return {};}
+        };
         auto notice=[](const std::string& message){
             std::string error;
             if(!mt2::game_log("[MT2 Mod Framework] "+message,error)){

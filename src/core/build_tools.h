@@ -48,6 +48,9 @@ public:
 
     BuildTool declare(const Plugin& plugin, const Json& args) const;
     void add(const std::vector<BuildTool>& tools);
+    // The adapter turns the PNG of an icon into the picture at the top of the game's tooltip. An empty icon gives the
+    // plain background, an empty result leaves the picture to the game.
+    std::function<std::string(const std::string&)> tooltip_picture;
     // Writes the buttons, the tools behind them, their texts, pictures and choice windows.
     // Returns the tools that found no place.
     std::vector<BuildTool> write(data::Files& files);

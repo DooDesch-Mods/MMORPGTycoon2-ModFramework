@@ -92,6 +92,17 @@ std::string slot_entry(int slot, const std::string& item, const std::string& too
 std::string material(const std::string& texture) {
     return "Material\n{\nmode normal\ncolor 1.0 1.0 1.0 1.0\nculling none\nzread false\nzwrite false\nglow false\ntexture \"" + texture + "\" clampUV\n}\n";
 }
+// The PNG behind an icon material of the game; empty when there is none.
+std::string game_icon(const data::Files& files, const std::string& icon) {
+    if (!files.source) return {};
+    const auto text = files.source("materials/" + icon + ".mat");
+    if (!text) return {};
+    const auto start = text->find("texture \"");
+    if (start == std::string::npos) return {};
+    const auto begin = start + 9, end = text->find('"', begin);
+    if (end == std::string::npos) return {};
+    return files.source(text->substr(begin, end - begin)).value_or(std::string());
+}
 // The choices of a tool stand where the game shows the options of its own tools.
 std::string choice_window(const BuildTool& tool) {
     constexpr int cell = 62, side = 10;
@@ -184,9 +195,16 @@ std::vector<BuildTool> BuildTools::write(data::Files& files) {
     try {
         // Everything a button needs comes first, so a button never points at something that is missing.
         std::ostringstream entries;
-        for (const auto& tool : tools_)
+        for (const auto& tool : tools_) {
+            const auto image = tooltip_picture ? tooltip_picture(tool.picture.empty() ? game_icon(files, tool.icon) : tool.picture) : std::string();
+            const auto image_file = "icons/" + tool.key() + "_tooltip.png";
+            if (!image.empty()) files.add(image_file, {tool.mod}, image);
             entries << "\nmmoCursorBehaviourCheatDetect\n{\nradius " << (tool.radius > 0 ? tool.radius : 1.0) << ";\nname \"" << tool.item() << "\";\nkey \"" << tool.key()
-                << "\";\ndisplayName \"" << tool.name.in("english") << "\";\niconName \"" << tool.icon << "\";\n}\n";
+                << "\";\ndisplayName \"" << tool.name.in("english") << "\";\niconName \"" << tool.icon << "\";\n";
+            // Without a picture the game shows the model of an inn.
+            if (!image.empty()) entries << "megaTooltipImageName \"" << image_file << "\";\n";
+            entries << "}\n";
+        }
         files.edit(tool_file, mods, [&](data::Document& document) { document.insert("", entries.str()); }, true);
 
         for (const auto& language : files.names("i18n")) {
