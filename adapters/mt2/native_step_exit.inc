@@ -176,7 +176,7 @@ void reset_driver(){
     presentation_rng::check();presentation_rng::cancel();
     // All old task ownership has ended through original Deinit/Flush/Finish.
     // Reset only local admission receipts; never edit a native queue or RNG.
-    loading_dispatch::pending=0;loading_dispatch::partitions=loading_dispatch::deferred_visits=0;
+    loading_dispatch::pending=0;loading_dispatch::held_searches=0;loading_dispatch::partitions=loading_dispatch::deferred_visits=0;
     loading_dispatch::first_defer_frame=loading_dispatch::first_release_frame=0;
     loading_dispatch::release_admitted=loading_dispatch::finish_entered=loading_dispatch::finish_returned=0;
     loading_dispatch::first_error.clear();

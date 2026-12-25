@@ -10,7 +10,7 @@ uint64_t partitions=0,deferred_visits=0,first_defer_frame=0,first_release_frame=
 uint64_t release_admitted=0,finish_entered=0,finish_returned=0;
 int32_t pending=0;
 std::string first_error;
-constexpr uintptr_t Plan=0x1709b90,PumpUnlockReturn=0x52d002,PumpFinishReturn=0x52d075;
+constexpr uintptr_t Plan=0x1709b90,Pathfinder=0x171ae60,PumpUnlockReturn=0x52d002,PumpFinishReturn=0x52d075;
 void require(bool value,const std::string& cause){if(!value)throw std::runtime_error(cause);}
 #ifdef MT2FW_ORDERED_RECOVERY
 struct RecoveryDrain {
@@ -70,6 +70,20 @@ bool cancelled_completion(uintptr_t task){
             (control.phase==mt2::determinism::Gate::Phase::Stepping&&!step_drain))&&
         plan(task)&&read<uint8_t>(task+0xc)==1;
 }
+// A Toon asks in every update whether its path search is done, and the original Dispatch marks a search done as
+// soon as it runs after the worker. Several Dispatches run inside one update, so a search that starts and ends in
+// the same frame would be visible at once on a fast peer and one frame later on a slow one. Holding finished
+// searches until the drain after the update makes every result visible at the same point. Whoever cancels a search
+// may wait for it, so a cancelled one completes at once.
+bool loading_drain=false;
+struct LoadingDrain {
+    LoadingDrain(){require(!loading_drain,"Loading drain is reentrant");loading_drain=true;}
+    ~LoadingDrain(){loading_drain=false;}
+    LoadingDrain(const LoadingDrain&)=delete;LoadingDrain& operator=(const LoadingDrain&)=delete;
+};
+uint64_t held_searches=0;
+bool path_search(uintptr_t task){return read<uintptr_t>(task)==image+Pathfinder;}
+bool held_search(uintptr_t task){return !loading_drain&&path_search(task)&&!read<uint8_t>(task+0xc);}
 struct StepDrain {
     bool active=false;
     StepDrain(){
@@ -116,7 +130,9 @@ template<class Finish>void finish_complete_step(void* receiver,const Finish& fin
     // At the end of a load, path and Toon update tasks are still adding ToonPlans at their own timing, so the
     // pending set differs between peers. A settling pass that admits no ToonPlan lets them finish first; the
     // first wave then holds every ToonPlan they add, in the same order on every peer.
+    std::optional<LoadingDrain> loading;
     if(enabled&&control.phase==mt2::determinism::Gate::Phase::Loading){
+        loading.emplace();
         const auto pending=settle(tasks,finish);
         runtime->log("steps","info","Ordered Run settled the loading drain before its first wave; pending ToonPlans="+std::to_string(pending));
     }
@@ -153,7 +169,8 @@ void partition(uintptr_t tasks){
         const auto task=read<uintptr_t>(source+size_t(i)*8);
         require(unique.insert(task).second,"Loading dispatch duplicate task ownership");
         // A cancelled task must complete here, before the enclosing Update can reach StepDrain.
-        (plan(task)&&!cancelled_completion(task)?held:kept).push_back(task);
+        const bool search=held_search(task);held_searches+=search;
+        (search||(plan(task)&&!cancelled_completion(task))?held:kept).push_back(task);
     }
     // The original holds +f0 and has just copied +c0 into +d8. The former
     // finished-array allocation can hold every copied pointer without growth.
@@ -205,8 +222,8 @@ void before_unlock(void* mutex){
     if(control.phase==mt2::determinism::Gate::Phase::Stepping&&pending){
         const auto count=read<int32_t>(tasks+0xd8);const auto source=read<uintptr_t>(tasks+0xd0);
         require(count>=pending&&source,"Loading dispatch release snapshot lost deferred tasks");
-        int32_t plans=0;for(int32_t i=0;i<count;++i)plans+=plan(read<uintptr_t>(source+size_t(i)*8));
-        require(plans>=pending,"Loading dispatch release lacks deferred ToonPlans");
+        int32_t owned=0;for(int32_t i=0;i<count;++i){const auto task=read<uintptr_t>(source+size_t(i)*8);owned+=path_search(task)||plan(task);}
+        require(owned>=pending,"Loading dispatch release lacks deferred ToonPlans or path searches");
         if(!first_release_frame)first_release_frame=timer_step::frame.entered;
         release_admitted+=uint64_t(pending);pending=0;
     }
@@ -246,7 +263,7 @@ bool retained_only(uintptr_t tasks){
     return true;
 }
 void cancel(){require(!uncertain,"Loading dispatch cannot cancel uncertain queue mutation");ordered_run::cancel();}
-Json status(){return {{"enabled",enabled},{"step_drain",step_drain},{"ordered_run",ordered_run::status()},{"path_child_attempted",path_child_attempted},{"path_child_returned",path_child_returned},{"path_children_observed",path_children_observed},{"ordered_finish",ordered_finish::status()},{"pending",pending},{"partitions",partitions},{"deferred_visits",deferred_visits},
+Json status(){return {{"enabled",enabled},{"step_drain",step_drain},{"held_searches",held_searches},{"ordered_run",ordered_run::status()},{"path_child_attempted",path_child_attempted},{"path_child_returned",path_child_returned},{"path_children_observed",path_children_observed},{"ordered_finish",ordered_finish::status()},{"pending",pending},{"partitions",partitions},{"deferred_visits",deferred_visits},
     {"first_defer_frame",first_defer_frame},{"first_release_frame",first_release_frame},{"release_admitted",release_admitted},
     {"finish_entered",finish_entered},{"finish_returned",finish_returned},{"uncertain",uncertain},{"first_error",first_error}};}
 void install(const Json& config){

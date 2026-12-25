@@ -72,7 +72,8 @@ void settle_load(uintptr_t map){
     require(map&&map==read<uintptr_t>(image+0x13eb8c0)&&read<uintptr_t>(map)==image+0x1748c00,"Task boundary Map changed before its first update");
     const auto searches=path_searches(tasks);
     presentation_rng::begin_loading_drain();
-    const auto plans=loading_dispatch::settle(tasks,finish_all);
+    size_t plans=0;
+    {const loading_dispatch::LoadingDrain drain;plans=loading_dispatch::settle(tasks,finish_all);}
     require(receiver(reinterpret_cast<void*>(owner))==tasks&&path_searches(tasks)==0,"Task boundary path searches remain before the first Map update");
     ++load_settles;
     runtime->log("determinism","info","Task boundary finished the queued work before the first Map update; path searches="+std::to_string(searches)+" pending ToonPlans="+std::to_string(plans));

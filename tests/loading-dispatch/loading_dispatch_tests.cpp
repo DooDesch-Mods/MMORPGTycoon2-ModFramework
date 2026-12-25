@@ -1,5 +1,6 @@
 #include <nlohmann/json.hpp>
 #include <map>
+#include <optional>
 #include <array>
 #include <algorithm>
 #include <intrin.h>
@@ -51,7 +52,7 @@ void reset(){per_task_finishes.clear();callback_order.clear();
     memory[image+0x13eb8f0]=owner;memory[image+0x13eb340]=fake_tasks;memory[owner+0x68]=fake_tasks;memory[fake_tasks]=image+0x1703e90;memory[fake_tasks+0xf8]=0;
     memory[fake_tasks+0xd0]=snapshot;memory[fake_tasks+0xb8]=finished;memory[fake_tasks+0xc0]=0;memory[fake_tasks+0xc4]=16;
     memory[image+d::Plan+0x18]=image+0x304e90;
-    d::enabled=true;d::step_drain=false;d::quit_empty_dispatch=false;d::uncertain=false;d::partitions=d::deferred_visits=d::first_defer_frame=d::first_release_frame=d::release_admitted=d::finish_entered=d::finish_returned=0;d::pending=0;d::first_error.clear();d::original_unlock=native_unlock;d::original_finish=native_finish;
+    d::enabled=true;d::step_drain=false;d::loading_drain=false;d::held_searches=0;d::quit_empty_dispatch=false;d::uncertain=false;d::partitions=d::deferred_visits=d::first_defer_frame=d::first_release_frame=d::release_admitted=d::finish_entered=d::finish_returned=0;d::pending=0;d::first_error.clear();d::original_unlock=native_unlock;d::original_finish=native_finish;
 }
 void batch(const std::vector<bool>& plans){int32_t count=int32_t(plans.size());memory[fake_tasks+0xd8]=count;memory[fake_tasks+0xdc]=count;memory[fake_tasks+0xc0]=0;
     for(size_t i=0;i<plans.size();++i){auto task=uintptr_t(0x10000+i*0x100);memory[snapshot+i*8]=task;memory[task]=image+(plans[i]?d::Plan:0x123456);memory[task+8]=2;memory[task+0xc]=memory[task+0xd]=memory[task+0xe]=memory[task+0xfd]=0;}}
@@ -110,6 +111,19 @@ int main(){try{
     owned_batch({9,2,7});memory[0x10100]=image+0x123456;pump_unlock();
     check(read<int32_t>(fake_tasks+0xd8)==1&&memory[snapshot]==0x10100&&d::pending==2&&finishes==0);
     next_snapshot();complete();check(snapshot_ids()==std::vector<int32_t>({7,9})&&finishes==2);
+    // A path search that finishes inside an update becomes done only in the drain after it, in a step and in a load.
+    for(const auto phase:{Control::Phase::Stepping,Control::Phase::Loading}){
+        owned_batch({9,2,7});memory[0x10100]=image+d::Pathfinder;control.phase=phase;
+        pump_native();check(retained()==std::vector<uintptr_t>({0x10000,0x10100,0x10200})&&d::pending==3&&d::held_searches==1);
+        check(read<uint8_t>(0x1010e)==0&&nonplan_finishes==0);
+        next_snapshot();
+        if(phase==Control::Phase::Stepping){d::StepDrain drain;pump_native();check(finishes==2&&d::pending==0);}
+        else{d::LoadingDrain drain;rejects([&]{d::LoadingDrain inner;},"reentrant");pump_native();check(finishes==0&&d::pending==2);}
+        check(read<uint8_t>(0x1010e)==1&&nonplan_finishes==1&&!d::loading_drain);
+    }
+    // The game cancels the searches of a region and pumps until all of them are done.
+    owned_batch({9,2});memory[0x10100]=image+d::Pathfinder;pump_native();check(read<uint8_t>(0x1010e)==0);
+    memory[0x1010c]=1;next_snapshot();pump_native();check(read<uint8_t>(0x1010e)==1&&retained()==std::vector<uintptr_t>({0x10000}));
     // Admission is scoped, non-reentrant, and cannot leak after native throw.
     owned_batch({9});rejects([&]{d::finish_call(reinterpret_cast<void*>(0x10000),image+d::PumpFinishReturn);},"drain admission");check(finishes==0);
     {d::StepDrain outer;check(d::step_drain);rejects([&]{d::StepDrain inner;},"reentrant");check(d::step_drain);}check(!d::step_drain);
