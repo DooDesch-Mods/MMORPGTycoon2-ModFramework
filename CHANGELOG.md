@@ -2,6 +2,20 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.11.1
+
+Runtime 0.11.1 is for game build 26719430. Lua API 1.7.0 and native ABI 1 are unchanged.
+
+### Fixed
+
+- In a co-op session, the Mods window says "Paused in co-op" for mods that switched themselves off. Before, it said "On".
+- The question after a problem has the blue panel of the other windows, and the texts in the crash window keep a distance from the reports.
+- `mt2.actions.place`, `mt2.actions.move` and `mt2.actions.remove` are refused in a co-op session, like all other changes to the world. Before, they changed only the world of one player.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+
 ## 0.11.0
 
 Runtime 0.11.0 is for game build 26719430. Lua API 1.7.0 adds one function, native ABI 1 is unchanged. Existing mods keep working without a change.
