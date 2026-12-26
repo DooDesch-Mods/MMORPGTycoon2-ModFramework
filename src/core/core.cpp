@@ -271,6 +271,7 @@ void Runtime::load() {
     }
     apply_window_rows();
     apply_build_tools();
+    if(before_data)try{before_data(*data);}catch(const std::exception& error){log("framework","error",std::string("The Framework could not change a window of the game: ")+error.what());}
     try{for(const auto& problem:data->finish(root_/"cache"/"data"))log("framework",problem.lost?"error":"warn",problem.text);if(data->count())log("framework","info","Changed game data files: "+std::to_string(data->count()));}
     catch(const std::exception& error){log("framework","error",std::string("Changed game data was not applied: ")+error.what());}
 }
@@ -342,6 +343,8 @@ void Runtime::deactivate(Plugin& plugin) {
 }
 void Runtime::disable(Plugin& plugin,const std::string& cause) {
     plugin.active=false; plugin.error=cause; plugin.subscriptions.clear(); plugin.hotkeys.clear();plugin.exports.clear();plugin.commands.clear(); patches.retire(&plugin);plugin.patch_registrations.clear();log(plugin.manifest.id,"error",cause);
+    if(on_problem&&!plugin.staging&&!plugin.provisional)try{on_problem(plugin.manifest.id,plugin.manifest.version,"The mod stopped: "+cause);}
+        catch(const std::exception& error){log("framework","warn",std::string("The problem is not noted for a report: ")+error.what());}
     if(native_retire)plugin.native_retirement_failed=!native_retire(plugin);
     if(!plugin.staging&&!plugin.provisional)for(auto& other:plugins_)if(other->active&&other->manifest.dependencies.contains(plugin.manifest.id))disable(*other,"Dependency failed: "+plugin.manifest.id);
 }
@@ -457,6 +460,8 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
     if(patches.in_callback()&&((op.starts_with("actions.")&&op!="actions.status")||op=="gameplay.action"||op=="time.set"||op=="content.register"))throw std::runtime_error("PATCH_READ_ONLY: patch callbacks cannot call shared-world write APIs; modifiers return writable values");
     if(op=="log") {auto level=args.value("level","info");if(level!="debug"&&level!="info"&&level!="warn"&&level!="error")throw std::runtime_error("Invalid log level");
         const auto message=args.at("message").get<std::string>();if(level=="error")p.last_logged_error=message;log(p.manifest.id,level,message);return true;}
+    if(op=="report.problem") {const auto reason=args.at("reason").get<std::string>();if(reason.empty())throw std::runtime_error("The reason of a problem is empty");log(p.manifest.id,"error","Problem reported: "+reason);
+        return on_problem&&on_problem(p.manifest.id,p.manifest.version,reason);}
     if(op=="config.define") {
         auto key=text(args,"key");if(key.find('/')!=std::string::npos)throw std::runtime_error("Invalid setting key");
         auto schema=args.at("schema");valid_config(schema,schema.at("default"));

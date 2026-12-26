@@ -4,11 +4,11 @@ title: Compatibility
 
 # Compatibility
 
-Framework Runtime **0.10.0** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer needs Runtime **0.6.7** or later.
+Framework Runtime **0.11.0** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer needs Runtime **0.6.7** or later.
 
 | Part | Version |
 | --- | --- |
-| Lua API | 1.6.0, since Framework 0.9.0 |
+| Lua API | 1.7.0, since Framework 0.11.0 |
 | Native C++ ABI | 1 |
 | Lua | 5.4 |
 
@@ -36,7 +36,15 @@ Multiplayer is an Early Beta. Every player needs the same Multiplayer and Runtim
 
 ## What the Framework writes into the game log
 
-At the start it writes its own version and the ID, version and type of every mod. This helps to tell mod problems from game problems in crash reports. It uploads nothing.
+At the start it writes its own version and the ID, version and type of every mod. This helps to tell mod problems from game problems in crash reports.
+
+## Problem reports
+
+After a crash, the game asks at the next start whether it may send a crash report to VectorStorm. The Framework adds its own report to that window. You can read it there. **Upload** sends both reports, **Don't Upload** sends none.
+
+When a mod stops because of an error, or reports that a session broke off, the Framework asks itself at the next start. It asks about the same problem once.
+
+The report of the Framework has the versions of the Framework, the game and your mods, the reason, the places in the program where it crashed and the last lines of the logs. It has no save. Folder names, account numbers and addresses are removed. It goes to support.doodesch.de, the server of the Framework's developer, and is deleted after 30 days. Without your consent, nothing is sent.
 
 <details><summary>Checksum of the supported MT2.exe</summary>
 

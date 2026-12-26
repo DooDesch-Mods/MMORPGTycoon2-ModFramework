@@ -1,5 +1,5 @@
 {
-  "api_version": "1.6.0",
+  "api_version": "1.7.0",
   "added": [
     "mt2.actors.add_phase_ability",
     "mt2.actors.boss_phases",
@@ -218,6 +218,7 @@
     "mt2.regions.set_tint",
     "mt2.regions.set_type",
     "mt2.regions.styles",
+    "mt2.report.problem",
     "mt2.scenery.destroy_group",
     "mt2.scenery.duplicate",
     "mt2.scenery.group",

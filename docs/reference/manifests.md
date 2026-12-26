@@ -51,4 +51,4 @@ A mod with 3D models has a `content.json` with a list of definitions. The [impor
 
 ## Check it
 
-`mt2fw check <folder>` tests everything on this page. For editors there are JSON schemas: [mod.schema.json](../public/api/1.6.0/mod.schema.json) and [content.schema.json](../public/api/1.6.0/content.schema.json).
+`mt2fw check <folder>` tests everything on this page. For editors there are JSON schemas: [mod.schema.json](../public/api/1.7.0/mod.schema.json) and [content.schema.json](../public/api/1.7.0/content.schema.json).

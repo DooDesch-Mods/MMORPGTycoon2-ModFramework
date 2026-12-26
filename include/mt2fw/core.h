@@ -151,6 +151,10 @@ public:
     std::unique_ptr<WindowRows> window_rows;
     // Buttons that mods add to the build bar of the game.
     std::unique_ptr<BuildTools> build_tools;
+    // Edits of the Framework itself, after all mods loaded and before the game gets the changed files.
+    std::function<void(data::Files&)> before_data;
+    // Notes for a report that a mod stopped or ended the session: mod, version, reason. False when a problem is already noted.
+    std::function<bool(const std::string&,const std::string&,const std::string&)> on_problem;
     // Tells the owner of a tool what the player did with it.
     void tool_event(int number, Json event);
     // Whether a tool can be used: its mod runs and has not switched it off.

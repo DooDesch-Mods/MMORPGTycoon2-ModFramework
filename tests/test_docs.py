@@ -67,7 +67,7 @@ class DocumentationContractTests(unittest.TestCase):
         def relative(value):packages.relative(value);return True
         validator=jsonschema.Draft202012Validator(schema,format_checker=checker)
         valid=packages.read_json(ROOT/'templates/hello/mod.json')
-        cases=[valid,{**valid,'api_version':'1.1.0'},{**valid,'api_version':'1.2.0'},{**valid,'api_version':'1.3.0'},{**valid,'api_version':'1.4.0'},{**valid,'api_version':'1.5.0'},{**valid,'api_version':'1.6.0'},{**valid,'api_version':'1.7.0'},{**valid,'multiplayer':'local','capabilities':['data']},{**valid,'version':'1.2.0-beta.1+build'},
+        cases=[valid,{**valid,'api_version':'1.1.0'},{**valid,'api_version':'1.2.0'},{**valid,'api_version':'1.3.0'},{**valid,'api_version':'1.4.0'},{**valid,'api_version':'1.5.0'},{**valid,'api_version':'1.6.0'},{**valid,'api_version':'1.7.0'},{**valid,'api_version':'1.8.0'},{**valid,'multiplayer':'local','capabilities':['data']},{**valid,'version':'1.2.0-beta.1+build'},
                {**valid,'entry':'../escape.lua'},{**valid,'api_version':'2.0.0'},
                {**valid,'version':'1.0.0-01'},{**valid,'capabilities':['objects.write']},
                {key:value for key,value in valid.items() if key!='capabilities'}]

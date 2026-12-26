@@ -6,6 +6,8 @@
 #include "native_input.h"
 #include "native_app_state.h"
 #include "mods_window.h"
+#include "problem_reports.h"
+#include "report_window.h"
 #include "terminal_panel_input.h"
 #include <SDL3/SDL_video.h>
 #include <SDL3/SDL_events.h>
@@ -434,6 +436,69 @@ void read_switches() {
     }
 }
 void forget_window() { panel = nullptr; panel_open = false; panes.clear(); labels.clear(); live_controls.clear(); switches.clear(); revealed = {}; dirty = true; }
+// The game's own question about a crash. Our report goes out together with that of the game, and only when the player could read it.
+bool crash_checked = false, crash_readable = false;
+void crash_frame(const native::WorldStatus& world) {
+    const auto& report = problem_reports::crash();
+    if (!world.crash_report_active || report.is_null()) return;
+    void* game = nullptr; void* active = nullptr; uint8_t uploading = 0;
+    require(read(reinterpret_cast<void*>(image), 0x13eb8f0, game) && read(game, 0x28, active) && read(active, 0x20, uploading), "Crash question is unreadable");
+    if (!crash_checked) {
+        crash_checked = true;
+        void* window = nullptr; void* target = nullptr;
+        check(window_lookup(&window, "CrashReport"), "Crash window lookup"); require(window, "The crash window is missing");
+        check(string_call(0x825e50, window, report_window::crash_pane, &target), "Crash report pane lookup");
+        crash_readable = target != nullptr;
+        // The report about the crash names the noted problem as well.
+        if (crash_readable) problem_reports::answered();
+        else log_error("The game opened its crash window without our report, so ours is not sent");
+    }
+    if (crash_readable && uploading == 1) { problem_reports::send(report); crash_readable = false; }
+}
+// Asks once about a session that a mod ended because of a problem.
+report_window::Window question;
+void* question_mode = nullptr;
+bool question_done = false;
+problem_reports::State question_state = problem_reports::State::idle;
+void* question_panel() {
+    void* result = nullptr; check(window_lookup(&result, question.name.c_str()), "Report window lookup"); return result;
+}
+void question_frame() {
+    using problem_reports::State;
+    if (question_done) return;
+    if (!question_mode) {
+        if (problem_reports::aborted().is_null()) return;
+        // A window that cannot open is not tried again in this session.
+        question_done = true;
+        question = report_window::question(problem_reports::aborted(), problem_reports::aborted_by(), german);
+        native_mount(); native_file(profile / "cache/framework-native" / (question.name + ".win"), question.source);
+        check(string_call(0xbca950, static_cast<unsigned char*>(mode) + 0x40, ("mt2fw_native/" + question.name + ".win").c_str()), "Report window append");
+        auto* window = question_panel(); require(window, "The report window was not registered");
+        check(text_label(native_pane(window, "keep_label"), tr("Don't Send", "Nicht senden")), "Report button text");
+        check(text_label(native_pane(window, "send_label"), tr("Send", "Senden")), "Report button text");
+        check(show(window, true), "Report window visibility");
+        question_mode = mode; question_done = false; return;
+    }
+    if (question_mode != mode) { question_done = true; return; }
+    const auto state = problem_reports::state();
+    if (state == question_state) return;
+    question_state = state;
+    auto* window = question_panel(); require(window, "The report window is missing");
+    const char* words = state == State::sending ? tr("Sending...", "Wird gesendet...") : state == State::sent ? tr("Report sent. Thank you!", "Bericht gesendet. Danke!") :
+        tr("The report could not be sent.", "Der Bericht konnte nicht gesendet werden.");
+    check(text_label(native_pane(window, "status"), words), "Report status text");
+    const bool again = state == State::failed;
+    native_shown(native_pane(window, "send"), again); native_shown(native_pane(window, "send_label"), again);
+    check(text_label(native_pane(window, "keep_label"), tr("Close", "Schließen")), "Report button text");
+    if (state == State::sent) problem_reports::answered();
+}
+void answer(bool send) {
+    require(question_mode == mode, "The report window belongs to another screen");
+    if (send) { problem_reports::send(problem_reports::aborted()); return; }
+    if (problem_reports::state() != problem_reports::State::sending) problem_reports::answered();
+    auto* window = question_panel(); require(window, "The report window is missing");
+    check(show(window, false), "Report window visibility"); question_done = true;
+}
 // Builds the window for the installed mods and their settings, or finds it again.
 void prepare_window() {
     const auto mods = describe_mods(); const auto inputs = mods.dump();
@@ -455,6 +520,7 @@ void invoke(const std::string& value) {
     require(thread && thread == GetCurrentThreadId(), "Command is outside the bound game thread");
     ++commands; last_command = value; notice.clear(); dirty = true;
     std::istringstream words(value); std::string name, id; int number = 0; words >> name;
+    if (name == "MT2FWReportSend" || name == "MT2FWReportKeep") { answer(name == "MT2FWReportSend"); return; }
     if (name == "MT2FWOpen") { if (window_error.empty()) set_open(true); else details("", true); return; }
     require(mode && panel && panel_open, "Command requires a visible Mods window");
     if (name == "MT2FWTools") { set_open(false); details("", true); return; }
@@ -936,8 +1002,9 @@ void frame(bool use_german) {
     if (!fault.empty()) return;
     try {
         german = use_german;
+        static std::string hash;
         if (!thread) {
-            uintptr_t resolved = 0; uint32_t bound = 0; std::string hash, error;
+            uintptr_t resolved = 0; uint32_t bound = 0; std::string error;
             require(native::read_resolver_receipt(resolved, bound, hash, error), error);
             require(resolved == image && bound == GetCurrentThreadId(), "Native Desktop image/thread receipt differs");
             thread = bound;
@@ -945,6 +1012,13 @@ void frame(bool use_german) {
         require(thread == GetCurrentThreadId(), "Desktop frame changed game thread");
         native::WorldStatus world; std::string error;
         require(native::read_world_status(world, error), error);
+        // A report that cannot be offered leaves the rest of the interface alone.
+        static bool offers = true;
+        const auto optional = [](const auto& action) {
+            if (!offers) return;
+            try { action(); } catch (const std::exception& error) { offers = false; log_error(std::string("The problem report is not available: ") + error.what()); }
+        };
+        optional([&] { problem_reports::started(hash); crash_frame(world); });
         bool title = world.active_mode_index == 2 && !world.title_transition_pending;
         bool active = title || world.active_mode_index == 3 && native::in_game();
         if (!active) { wizard.reset_epoch(); mode = nullptr; mode_index = -1; forget_window(); return; }
@@ -974,6 +1048,7 @@ void frame(bool use_german) {
         guarded([&] { if (!panel || (due && panel_open)) prepare_window(); });
         void* icon = entry(title);
         sync_app_icons(title);
+        if (title) optional(question_frame);
         for (auto& [owner, app] : native_windows) {
             bool active = false;
             for (const auto& plugin : runtime->plugins()) if (plugin.get() == app.owner && plugin->active) active = true;

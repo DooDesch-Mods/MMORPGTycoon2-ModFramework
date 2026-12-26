@@ -37,6 +37,8 @@ print = function(...)
     mt2.log.info(table.concat(parts, '\t'))
 end
 
+mt2.report = {problem = function(reason) return call('report.problem', {reason = tostring(reason)}) end}
+
 mt2.events = {
     on = on,
     off = off,

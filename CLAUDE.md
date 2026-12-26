@@ -1,6 +1,6 @@
 # MT2 Mod Framework
 
-Lua and C++ mod framework for MMORPG Tycoon 2 (Windows x64). `api/contract.json` names the Framework version (`framework_version`), the Lua API (`api_version`) and the native C ABI (`abi_version`). CMake, the DLL version resource, the docs and the README roadmap read them from there. Keep these distinct from the supported game executable hash. API 1.3 functions need Framework 0.4.0 or later, API 1.4 functions 0.7.0 or later, API 1.5 functions 0.8.0 or later, API 1.6 functions 0.9.0 or later.
+Lua and C++ mod framework for MMORPG Tycoon 2 (Windows x64). `api/contract.json` names the Framework version (`framework_version`), the Lua API (`api_version`) and the native C ABI (`abi_version`). CMake, the DLL version resource, the docs and the README roadmap read them from there. Keep these distinct from the supported game executable hash. API 1.3 functions need Framework 0.4.0 or later, API 1.4 functions 0.7.0 or later, API 1.5 functions 0.8.0 or later, API 1.6 functions 0.9.0 or later, API 1.7 functions 0.11.0 or later.
 
 Read `README.md`, `CONTRIBUTING.md` and `docs/contributing/build.md` first. `docs/agents/start.md` is for agents that write a mod, not for changes to the framework.
 
@@ -32,7 +32,7 @@ The game folder is `--game`, else `MT2_GAME_DIR`, else the Steam default. `--dep
 ## Rules for a change
 
 - Do not hand-edit `sdk/mt2.lua`, `api/generated/`, `src/core/gameplay_lua.inc` or `adapters/mt2/gameplay/operations.inc`. Change `api/contract.json`, run `python tools/generate_docs.py` and commit the result.
-- `docs/reference/`, `docs/public/api/1.6.0`, `docs/public/api/experimental`, `search-index.js`, `llms.txt` and the dependency notices are ignored. `npm run docs:build` writes them.
+- `docs/reference/`, `docs/public/api/1.7.0`, `docs/public/api/experimental`, `search-index.js`, `llms.txt` and the dependency notices are ignored. `npm run docs:build` writes them.
 - Gameplay modules own `operations.json` and `types.json` next to their native source. After wiring the module into the adapter build and dispatcher, run `python tools/merge_gameplay.py`, then the docs generator.
 - An experimental gameplay operation needs an implemented adapter handler, argument metadata and a native result contract. Keep UIDs as exact strings.
 - Never replay an unknown or timed-out mutation without checking the current state. Never claim game effects from an accepted call or a green build. A synthetic-host test proves API wiring only.
