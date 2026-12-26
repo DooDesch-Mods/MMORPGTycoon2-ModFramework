@@ -142,6 +142,7 @@ struct Host {
             if (!found) return std::nullopt;
             return data::Part{found->size(), found->substr(0, limit)};
         };
+        runtime->set_patch_authority([](const std::string&, std::string&) { return true; });
         if (prepare) prepare(*runtime);
         runtime->load();
         return *runtime;

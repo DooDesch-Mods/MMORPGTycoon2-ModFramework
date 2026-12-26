@@ -74,8 +74,11 @@ end)
     runtime.load();runtime.world_ready("Fixture");runtime.emit("update");runtime.rendering=true;runtime.emit("render");runtime.rendering=false;
     require(runtime.plugins().size()==1&&runtime.plugins()[0]->active,"Real Lua gameplay callbacks failed");
     require(queries==10&&actions==5,"Gameplay bridge executed missing or duplicate operations");
-    auto& plugin=*runtime.plugins()[0];runtime.multiplayer=true;bool denied=false;
-    try{runtime.request(plugin,"gameplay.action",{{"operation","characters.rename"},{"arguments",Json::object()}});}catch(const std::exception& error){denied=std::string(error.what()).find("Singleplayer mod")!=std::string::npos;}
+    auto& plugin=*runtime.plugins()[0];bool denied=false;
+    runtime.set_patch_authority([](const std::string&,std::string& cause){cause="Fixture session";return false;});
+    try{runtime.request(plugin,"gameplay.action",{{"operation","characters.rename"},{"arguments",Json::object()}});}catch(const std::exception& error){denied=std::string(error.what()).find("Fixture session")!=std::string::npos;}
     require(denied&&actions==5,"Lua mutation bypassed multiplayer authority");
+    denied=false;try{runtime.request(plugin,"actions.place",{{"type","x"},{"x",1.0},{"y",2.0},{"z",3.0}});}catch(const std::exception& error){denied=std::string(error.what()).find("Fixture session")!=std::string::npos;}
+    require(denied&&actions==5,"Placing a building bypassed multiplayer authority");
     std::cout<<checks<<" real Lua gameplay checks passed\n";return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<"\n";return 1;}}

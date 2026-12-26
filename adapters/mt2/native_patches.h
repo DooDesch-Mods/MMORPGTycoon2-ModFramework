@@ -17,6 +17,8 @@ public:
     bool authorize(const std::string&,std::string&);
     bool inspect_step_provider(Plugin&,uint64_t token,uint64_t& epoch,uint32_t& role,std::string& cause);
     bool inspect_step_provider_owner(Plugin&,uint64_t token,uint64_t& epoch,std::string& cause);
+    // The open world belongs to a co-op session, or did until the session ended.
+    bool shared_world() const;
     Json status() const;
 private:
     struct Owner {

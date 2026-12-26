@@ -181,6 +181,7 @@ bool NativePatches::inspect_step_provider_owner(Plugin& bridge,uint64_t token,ui
     catch(...){return reject("Recovery current native world proof raised an unknown exception");}
     return true;
 }
+bool NativePatches::shared_world()const{std::lock_guard lock(gate_);return runtime_.epoch&&(provider_.owner||session_epoch_==runtime_.epoch);}
 Json NativePatches::status()const{
     std::lock_guard lock(gate_);return {{"role",last_role_==MT2FW_MT2_SESSION_HOST?"host":last_role_==MT2FW_MT2_SESSION_STANDALONE?"standalone":last_role_==MT2FW_MT2_SESSION_CLIENT?"client":"unknown"},{"reason",last_reason_},{"provider_owner",provider_.owner?provider_.owner->plugin->manifest.id:""},{"provider_active",provider_.active},{"bound_thread",std::to_string(game_thread_)}};
 }

@@ -123,12 +123,10 @@ int main(){try{
     provider.role=MT2FW_MT2_SESSION_HOST;check(!service.authorize("api.time.set",reason)&&reason.find("Host-action bridge is unavailable")!=std::string::npos,"trusted Host role does not imply an available shared action bridge");
     check(!service.authorize("api.gameplay.action",reason),"Gameplay actions cannot bypass the trusted Host action bridge");
     check(service.status().at("role")=="host","denied mutation retains the observed Host role");
-    check(!runtime.multiplayer,"production-default multiplayer flag remains false for Host denial check");
+    runtime.request(owner,"patches.status",Json::object());check(owner.world_refused&&service.shared_world(),"a mod that asks in a co-op session is known as refused");
     denied_request=false;try{runtime.request(owner,"time.set",{{"paused",false},{"speed",1.f}});}catch(const std::runtime_error& error){denied_request=std::string(error.what()).find("Host-action bridge is unavailable")!=std::string::npos;}
-    check(denied_request&&requests==1,"Host with the default false flag cannot execute the adapter without a shared action bridge");
+    check(denied_request&&requests==1,"Host cannot execute the adapter without a shared action bridge");
     provider.reenter=true;check(!service.authorize("api.time.set",reason)&&!provider.nested_allowed,"recursive provider queries deny inner authority without repeating the provider");provider.reenter=false;
-    runtime.multiplayer=true;denied_request=false;try{runtime.request(owner,"time.set",{{"paused",false},{"speed",1.f}});}catch(const std::runtime_error&){denied_request=true;}
-    check(denied_request&&requests==1,"Host patch authority does not bypass the existing general multiplayer write fence");runtime.multiplayer=false;
     provider.stale=true;check(!service.authorize("api.time.set",reason)&&reason.find("stale")!=std::string::npos,"stale epoch acknowledgement denies mutation");provider.stale=false;
     provider.fail=true;check(!service.authorize("api.time.set",reason)&&reason.find("error=")!=std::string::npos,"provider failed return denies mutation");provider.fail=false;
     provider.throws=true;check(!service.authorize("api.time.set",reason)&&reason.find("synthetic-provider-failure")!=std::string::npos,"provider exception denies mutation with original cause");provider.throws=false;
@@ -137,12 +135,14 @@ int main(){try{
     check(bridge_api.unbind_session_provider(bridge_api.context,token+1,&receipt)==MT2FW_MT2_FAILED,"foreign provider token rejected");
     check(bridge_api.unbind_session_provider(bridge_api.context,token,&receipt)==MT2FW_MT2_OK,"provider retirement acknowledged");
     check(!service.authorize("api.time.set",reason)&&reason.find("has ended")!=std::string::npos,"the world of an ended session never falls back to standalone");
+    check(service.shared_world(),"the world of an ended session still counts as shared");
     check(!service.authorize("api.gameplay.action",reason),"gameplay actions stay denied in the world of an ended session");
     denied_request=false;try{runtime.request(owner,"time.set",{{"paused",true},{"speed",1.f}});}catch(const std::runtime_error&){denied_request=true;}
     check(denied_request&&requests==2,"denial after the session prevents the request original");
     runtime.world_leave();world=false;check(!service.authorize("api.time.set",reason),"the title after a session denies mutation");
     runtime.world_ready("fixture-solo");world=true;
     check(service.authorize("api.time.set",reason)&&reason.find("no session in this world")!=std::string::npos,"the next world without a session is standalone again");
+    runtime.request(owner,"patches.status",Json::object());check(!owner.world_refused&&!service.shared_world(),"a world played alone is not shared and refuses no mod");
     runtime.world_leave();world=false;
     check(bridge_api.bind_session_provider(bridge_api.context,provide,&provider,&token,&receipt)==MT2FW_MT2_OK,"provider binds at the title before the shared world loads");
     provider.role=MT2FW_MT2_SESSION_CLIENT;check(!service.authorize("api.time.set",reason),"a shared world denies mutation before it is loaded");

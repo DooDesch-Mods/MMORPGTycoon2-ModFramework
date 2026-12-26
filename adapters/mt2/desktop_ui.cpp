@@ -30,6 +30,7 @@ fs::path profile;
 Details details;
 std::function<void()> language;
 VerifyBody verify_terminal_body;
+std::function<bool()> shared_world;
 void* mode = nullptr;
 void* panel = nullptr;
 void* current_desktop = nullptr;
@@ -379,10 +380,15 @@ bool changed_settings(const Plugin& plugin) {
     for (const auto& [key, schema] : plugin.config_schema.items()) if (plugin.config.at(key) != schema.at("default")) return true;
     return false;
 }
+// Mods for single player switch themselves off in a co-op session. The ones that never ask keep running.
+bool paused(const Plugin& plugin) {
+    return plugin.active && plugin.world_refused && plugin.manifest.multiplayer == "singleplayer" && mode_index == 3 && shared_world && shared_world();
+}
 std::string mod_state(const Plugin& plugin) {
     const bool wanted = runtime->enabled(plugin.manifest.id);
     if (wanted != plugin.active && !plugin.error.empty()) return tr("Did not start", "Nicht gestartet");
     if (wanted != plugin.active) return wanted ? tr("On after a restart", "An nach einem Neustart") : tr("Off after a restart", "Aus nach einem Neustart");
+    if (paused(plugin)) return tr("Paused in co-op", "Pausiert im Koop");
     return plugin.active ? tr("On", "An") : tr("Off", "Aus");
 }
 void refresh() {
@@ -394,7 +400,7 @@ void refresh() {
         label("name" + number, plugin->manifest.name); label("state" + number, mod_state(*plugin));
         show_icon("icon" + number, plugin);
         const bool failed = wanted != plugin->active && !plugin->error.empty();
-        material("lamp" + number, failed ? "RedButtonBackground" : wanted != plugin->active ? "ButtonBackgroundActive" : plugin->active ? "GreenButtonBackground" : "Grey");
+        material("lamp" + number, failed ? "RedButtonBackground" : wanted != plugin->active ? "ButtonBackgroundActive" : plugin->active && !paused(*plugin) ? "GreenButtonBackground" : "Grey");
         check(toggle_row(pane("mod" + number), plugin->manifest.id == selected), "Selected mod row " + number);
         if (!switches.contains(number) || switches[number] != wanted) { check(set_checkbox(pane("on" + number), wanted), "Mod switch " + number); switches[number] = wanted; }
         if (wanted != plugin->active && !failed) restart = true;
@@ -857,11 +863,12 @@ void menu_select(void* receiver, const void* key) {
 }
 }
 
-void configure(Runtime& owner, const fs::path& root, Details open_details, std::function<void()> change_language, VerifyBody verify_body) {
+void configure(Runtime& owner, const fs::path& root, Details open_details, std::function<void()> change_language, VerifyBody verify_body, std::function<bool()> in_shared_world) {
     require(runtime == nullptr, "Desktop UI is already configured");
     require(bool(verify_body), "Desktop UI requires its native body ownership verifier");
     runtime = &owner; profile = root; details = std::move(open_details); language = std::move(change_language);
     verify_terminal_body = std::move(verify_body);
+    shared_world = std::move(in_shared_world);
     image = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
 }
 // Two kinds of alert carry a free message in the game. The kind sets the icon, the colour and the sound.

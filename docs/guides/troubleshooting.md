@@ -39,7 +39,7 @@ Open **Mods**, then the developer tools. The Lua console runs code such as `mt2.
 | `Gameplay query requires a loaded world` | Check `mt2.world.status().loaded` first. |
 | `Object handle belongs to another world epoch` | The handle comes from a world that was closed. Get it again in `world_ready`. |
 | `Pending action budget exceeded (64)` | Too many changes at once. Start the next one when the last one is done. |
-| `Multiplayer bridge is not active; shared writes are unavailable` | Lua mods cannot change the world in co-op. |
+| `Trusted Multiplayer provider ... patch mutation denied` | Mods cannot change the world in co-op. |
 | `Action owner was disabled or replaced before execution` | The mod was reloaded while a change was waiting. Nothing was changed. |
 | `Manifest changed; restart required` | `mod.json` changed. Restart the game instead of reloading. |
 | `Selector matched nothing: ...` | The value does not exist in this file. Check the spelling with `mt2.data.read`, see [Name a value](change-game-values.md#name-a-value). |

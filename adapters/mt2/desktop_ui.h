@@ -5,7 +5,7 @@ union SDL_Event;
 namespace mt2fw::mt2::desktop {
 using Details = std::function<void(const std::string&, bool)>;
 using VerifyBody = std::function<bool(uint64_t,size_t,const std::string&,std::string&)>;
-void configure(Runtime& runtime, const fs::path& profile, Details details, std::function<void()> language, VerifyBody verify_body);
+void configure(Runtime& runtime, const fs::path& profile, Details details, std::function<void()> language, VerifyBody verify_body, std::function<bool()> shared_world);
 std::vector<Hook> hooks();
 void frame(bool german);
 void end_frame();

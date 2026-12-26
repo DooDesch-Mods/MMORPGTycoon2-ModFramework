@@ -256,7 +256,6 @@ void Runtime::load() {
             try {
                 if(entries.size()!=1)throw std::runtime_error("Duplicate mod ID in "+std::to_string(entries.size())+" directories");
                 if(settings_.contains("disabled")&&settings_["disabled"].contains(id)&&settings_["disabled"][id]==true)throw std::runtime_error("Disabled; restart required to enable");
-                if(multiplayer&&manifest.multiplayer=="singleplayer")throw std::runtime_error("Singleplayer mod cannot start in multiplayer");
                 for(auto& [dependency,range]:manifest.dependencies) {
                     auto active=std::find_if(plugins_.begin(),plugins_.end(),[&](auto& p){return p->manifest.id==dependency&&p->active;});
                     if(active==plugins_.end()||!version_matches((*active)->manifest.version,range))throw std::runtime_error("Dependency unavailable: "+dependency+" "+range);
@@ -456,7 +455,7 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
     if(!args.is_object())throw std::runtime_error("API arguments must be an object");
     if(rendering&&(op=="gameplay.query"||op=="gameplay.action"))throw std::runtime_error("Gameplay queries and actions belong in game-thread callbacks, not render callbacks");
     if(op=="patches.targets")return patches.targets();
-    if(op=="patches.status")return patch_status();
+    if(op=="patches.status"){auto result=patch_status();p.world_refused=!result.at("authority").at("api.time.set").at("allowed").get<bool>();return result;}
     if(patches.in_callback()&&((op.starts_with("actions.")&&op!="actions.status")||op=="gameplay.action"||op=="time.set"||op=="content.register"))throw std::runtime_error("PATCH_READ_ONLY: patch callbacks cannot call shared-world write APIs; modifiers return writable values");
     if(op=="log") {auto level=args.value("level","info");if(level!="debug"&&level!="info"&&level!="warn"&&level!="error")throw std::runtime_error("Invalid log level");
         const auto message=args.at("message").get<std::string>();if(level=="error")p.last_logged_error=message;log(p.manifest.id,level,message);return true;}
@@ -519,11 +518,9 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         for(auto& row:definitions)p.content_definitions.push_back(row);return {{"staged",definitions.size()}};
     }
     if(p.staging)throw std::runtime_error("Game and UI operations belong in event callbacks");
-    if(multiplayer&&p.manifest.multiplayer=="singleplayer")throw std::runtime_error("Singleplayer mod cannot run in multiplayer");
-    if(multiplayer&&(cap=="objects.write"||cap=="time.write"||cap=="content"))throw std::runtime_error("Multiplayer bridge is not active; shared writes are unavailable");
     if(!adapter_)throw std::runtime_error("Game adapter unavailable: "+op);
     auto forwarded=args;forwarded["mod_id"]=p.manifest.id;forwarded["mod_instance"]=p.instance;
-    if(op=="gameplay.action"){
+    if(op=="gameplay.action"||op=="actions.place"||op=="actions.move"||op=="actions.remove"){
         std::string reason;if(!patch_authorized("api.gameplay.action",reason))throw std::runtime_error(reason);
     }
     if(op=="content.register")forwarded["directory"]=path_text(p.directory);
