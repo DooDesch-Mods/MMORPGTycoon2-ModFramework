@@ -2,6 +2,22 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.11.0
+
+Runtime 0.11.0 is for game build 26719430. Lua API 1.7.0 adds one function, native ABI 1 is unchanged. Existing mods keep working without a change.
+
+### Added
+
+- After a crash, the game asks at the next start whether it may send a crash report to VectorStorm. The Framework adds its own report to that window, and you can read it there first. **Upload** sends both, **Don't Upload** sends none.
+- After a mod stopped because of an error, the Framework asks at the next start whether it may send a report. It asks about the same problem once.
+- The report has the versions of the Framework, the game and your mods, the reason and the last lines of the logs. It has no save, and folder names, account numbers and addresses are removed. It goes to the developer of the Framework and is deleted after 30 days.
+- `mt2.report.problem(reason)` lets a mod note a problem, for example a session that broke off. The player is asked at the next start.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+- In co-op, a very large world can load to the end and then close the session with the message "The shared worlds did not match".
+
 ## 0.10.0
 
 Runtime 0.10.0 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unchanged. Existing mods keep working without a change.

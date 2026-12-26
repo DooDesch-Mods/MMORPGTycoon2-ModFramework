@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "framework_version": "0.10.0",
+  "framework_version": "0.11.0",
   "api_version": "1.7.0",
   "abi_version": 1,
   "capabilities": [

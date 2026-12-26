@@ -4,7 +4,7 @@ title: Compatibility
 
 # Compatibility
 
-Framework Runtime **0.10.0** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer needs Runtime **0.6.7** or later.
+Framework Runtime **0.11.0** is for MMORPG Tycoon 2 game build **26719430** on Steam (Windows x64). Multiplayer needs Runtime **0.6.7** or later.
 
 | Part | Version |
 | --- | --- |
