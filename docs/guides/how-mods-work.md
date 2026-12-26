@@ -158,7 +158,7 @@ Reading the whole world on every frame costs frames. Read once in `world_ready` 
 
 ## Co-op
 
-`multiplayer` in `mod.json` decides whether your mod runs in a co-op session.
+`multiplayer` in `mod.json` decides whether your mod runs in a co-op session. A world you play alone counts as singleplayer, also while the Multiplayer mod is active.
 
 | Value | Runs in co-op | Can change the world |
 | --- | --- | --- |

@@ -90,12 +90,13 @@ MT2FW_MT2_Result NativePatches::bind(Owner& owner,MT2FW_MT2_SessionProvider call
 }
 MT2FW_MT2_Result NativePatches::unbind(Owner& owner,uint64_t token){
     if(provider_.owner!=&owner||provider_.token!=token)throw std::runtime_error("Session provider token is not owned by this plugin");
-    provider_.active=false;if(owner.inflight)return MT2FW_MT2_BUSY;provider_={};return MT2FW_MT2_OK;
+    provider_.active=false;if(owner.inflight)return MT2FW_MT2_BUSY;release_provider();return MT2FW_MT2_OK;
 }
+void NativePatches::release_provider(){session_epoch_=runtime_.epoch;provider_={};}
 bool NativePatches::retire(Plugin& plugin){
     std::lock_guard lock(gate_);auto found=owners_.find(&plugin);bool ready=runtime_.patches.retire(&plugin);
     if(found==owners_.end())return ready;auto& owner=*found->second;owner.active=false;
-    if(provider_.owner==&owner){provider_.active=false;if(owner.inflight)return false;provider_={};}
+    if(provider_.owner==&owner){provider_.active=false;if(owner.inflight)return false;release_provider();}
     if(!ready||owner.inflight)return false;owner.patches.clear();return true;
 }
 bool NativePatches::busy()const{std::lock_guard lock(gate_);for(auto& [plugin,owner]:owners_)if(owner->inflight||runtime_.patches.busy(plugin))return true;return false;}
@@ -117,7 +118,13 @@ bool NativePatches::authorize(const std::string& operation,std::string& reason){
     }
     if(!bridge)return authority_result(MT2FW_MT2_SESSION_STANDALONE,"Standalone native world acknowledged; supported Multiplayer bridge is absent or fully unloaded",reason);
     if(!bridge->active||!bridge->native_loaded)return authority_result(MT2FW_MT2_SESSION_UNKNOWN,"Supported Multiplayer bridge is inactive or retained with unacknowledged session state",reason);
-    if(!provider_.owner||!provider_.active||!provider_.owner->active||provider_.owner->plugin!=bridge)return authority_result(MT2FW_MT2_SESSION_UNKNOWN,"Multiplayer bridge is active without an acknowledged session provider",reason);
+    // Multiplayer binds its provider at the title, before it loads the shared world, and keeps it until it
+    // leaves that world. A world that opened after the last provider was released is played alone.
+    if(!provider_.owner){
+        if(epoch==session_epoch_)return authority_result(MT2FW_MT2_SESSION_UNKNOWN,"The session of this world has ended; its authority stays unknown until the world closes",reason);
+        return authority_result(MT2FW_MT2_SESSION_STANDALONE,"Standalone native world acknowledged; Multiplayer has no session in this world",reason);
+    }
+    if(!provider_.active||!provider_.owner->active||provider_.owner->plugin!=bridge)return authority_result(MT2FW_MT2_SESSION_UNKNOWN,"Multiplayer bridge is active without an acknowledged session provider",reason);
     if(provider_.owner->inflight)return authority_result(MT2FW_MT2_SESSION_UNKNOWN,"Session provider query is already in progress; nested authority is unknown",reason);
     auto provider=provider_;++provider.owner->inflight;MT2FW_MT2_SessionQuery query{sizeof(query),0,epoch,thread_()};MT2FW_MT2_SessionReply reply{sizeof(reply),MT2FW_MT2_SESSION_UNKNOWN,0};MT2FW_MT2_Result result=MT2FW_MT2_FAILED;std::string failure;
     try{result=provider.callback(provider.user,&query,&reply);}catch(const std::exception& error){failure=error.what();}catch(...){failure="unknown native exception";}
