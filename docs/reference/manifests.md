@@ -29,6 +29,8 @@ Every mod has a `mod.json` in its main folder.
 | `entry` | Yes | The file to start: `main.lua`, your DLL or `content.json`. |
 | `capabilities` | Yes | What the mod uses, see [Capabilities](capabilities.md). Can be empty. |
 | `multiplayer` | No | `singleplayer` (default), `local` or `shared`, see [Co-op](../guides/how-mods-work.md#co-op). |
+| `description` | No | One or two sentences for players, shown in the Mods window. |
+| `icon` | No | Picture for the Mods window: a square PNG in the `assets` folder of your mod, 64 to 256 pixels, or the name of an icon of the game such as `icon-path`. Without it, `assets/icon.png` is used. |
 | `dependencies` | No | Mods that must be installed too. |
 
 Changes in `mod.json` need a restart of the game.

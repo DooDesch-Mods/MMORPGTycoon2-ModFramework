@@ -459,7 +459,9 @@ Json Runtime::run_request(Plugin& p,const std::string& op,const Json& args) {
         const auto message=args.at("message").get<std::string>();if(level=="error")p.last_logged_error=message;log(p.manifest.id,level,message);return true;}
     if(op=="config.define") {
         auto key=text(args,"key");if(key.find('/')!=std::string::npos)throw std::runtime_error("Invalid setting key");
-        auto schema=args.at("schema");valid_config(schema,schema.at("default"));p.config_schema[key]=schema;
+        auto schema=args.at("schema");valid_config(schema,schema.at("default"));
+        if(!p.config_schema.contains(key))p.config_order.push_back(key);
+        p.config_schema[key]=schema;
         if(!p.config.contains(key))p.config[key]=schema.at("default");valid_config(schema,p.config[key]);return p.config[key];
     }
     if(op=="config.get") {auto key=text(args,"key");if(!p.config_schema.contains(key))throw std::runtime_error("Undefined setting: "+key);return p.config.at(key);}

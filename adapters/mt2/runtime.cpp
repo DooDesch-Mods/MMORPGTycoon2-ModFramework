@@ -662,8 +662,8 @@ void render_menu() {
             else {ImGui::SameLine();ImGui::TextDisabled("%s",tr("Neustart erforderlich","Restart required"));}
             if(!p->error.empty())ImGui::TextWrapped("%s",p->error.c_str());
             if(!p->manifest.dependencies.empty()&&ImGui::TreeNode(tr("Abhängigkeiten","Dependencies"))){for(auto& [name,range]:p->manifest.dependencies)ImGui::Text("%s %s",name.c_str(),range.c_str());ImGui::TreePop();}
-            for(auto it=p->config_schema.begin();it!=p->config_schema.end();++it) {
-                const auto key=it.key();auto schema=it.value();auto label=schema.value("label",key);bool changed=false;Json value=p->config.at(key);
+            for(const auto& key:p->config_order) {
+                auto schema=p->config_schema.at(key);auto label=schema.value("label",key);bool changed=false;Json value=p->config.at(key);
                 if(schema.contains("options"))changed=mt2::widgets::choice(label,value,schema["options"]);
                 else if(schema["type"]=="boolean"){bool v=value;changed=ImGui::Checkbox(label.c_str(),&v);value=v;}
                 else if(schema["type"]=="integer"){int v=value;changed=ImGui::SliderInt(label.c_str(),&v,schema.value("min",0),schema.value("max",100));value=v;}

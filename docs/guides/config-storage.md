@@ -25,12 +25,12 @@ mt2.ui.window("My greeting", function()
 end)
 ```
 
-`define` returns the current value. `type` is `"boolean"`, `"integer"`, `"number"` or `"string"`. Two more fields help the player:
+`define` returns the current value. `type` is `"boolean"`, `"integer"`, `"number"` or `"string"`. More fields help the player:
 
 ```lua
 mt2.config.define("difficulty", {
     type = "string", default = "normal", options = {"easy", "normal", "hard"},
-    label = "Difficulty", description = "Counts for new quests only."
+    label = "Difficulty", description = "Counts for new quests only.", group = "Quests"
 })
 
 mt2.events.on("config_changed", function(event)
@@ -38,7 +38,16 @@ mt2.events.on("config_changed", function(event)
 end)
 ```
 
-`options` shows a list to choose from, and `config_changed` runs when the player changes a setting. Settings need no capability. The window in the first example needs `ui`.
+| Setting | What the player sees |
+| --- | --- |
+| `boolean` | A checkbox |
+| Number with `min` and `max` | A slider. `step` sets its steps, for example `0.25` |
+| Number without limits, or text | A field to type in |
+| `options` | A button for each choice, or arrows when they need more room |
+
+Settings appear in the order you define them. Settings with the same `group` share a heading, and `description` stands under the setting. Framework 0.10.0 and later show `group` and `step`; earlier versions ignore them, so your mod still works there.
+
+`config_changed` runs when the player changes a setting. Settings need no capability. The window in the first example needs `ui`.
 
 ## Data for all worlds
 

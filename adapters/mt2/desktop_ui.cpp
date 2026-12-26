@@ -5,6 +5,7 @@
 #include "crypto.h"
 #include "native_input.h"
 #include "native_app_state.h"
+#include "mods_window.h"
 #include "terminal_panel_input.h"
 #include <SDL3/SDL_video.h>
 #include <SDL3/SDL_events.h>
@@ -33,8 +34,17 @@ void* current_desktop = nullptr;
 bool assets_ready = false, append_attempted = false, icon_attempted = false;
 bool panel_open = false, toggle_pending = false, german = false, dirty = true;
 int mode_index = -1;
-size_t page = 0;
 std::string selected, fault, notice, last_command, pending_reload;
+// The Mods window of the current mode. It is built again when a mod or one of its settings is added.
+mods_window::Layout layout;
+std::string layout_inputs, window_error;
+std::map<std::string, void*> panes;
+// What a control showed last. A player's change is the difference to it; a change by the mod is the difference to the setting.
+struct LiveControl { Json value, read; std::optional<Json> waiting; bool settle = false; std::chrono::steady_clock::time_point written{}; };
+std::map<std::string, LiveControl> live_controls;
+std::map<std::string, bool> switches;
+std::chrono::steady_clock::time_point revealed{};
+size_t revealed_rows = 0;
 uint64_t commands = 0, command_errors = 0;
 std::chrono::steady_clock::time_point refreshed{};
 std::map<std::string, std::string> labels;
@@ -54,6 +64,7 @@ std::map<std::string, App> apps;
 native_app::WizardLatch wizard;
 void native_file(const fs::path& path, const std::string& bytes);
 void native_mount();
+std::string cached_png(const std::string& owner, const std::string& relative, const fs::path& path, const std::string& expected_hash);
 std::string native_image(const std::string& owner, const std::string& relative);
 std::string app_icon_image(const std::string& owner, const std::string& relative);
 struct NativeWindow {
@@ -161,13 +172,17 @@ DWORD toggle_row(void* pane, bool selected) {
     __try { reinterpret_cast<void(*)(void*, bool)>(image + 0x677f00)(pane, selected); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); } return 0;
 }
+DWORD set_slider(void* pane, int value) {
+    __try { reinterpret_cast<void(*)(void*, int, bool)>(image + 0x7c4070)(pane, value, true); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); } return 0;
+}
 DWORD set_checkbox(void* pane, bool checked) {
     __try { reinterpret_cast<void(*)(void*, bool)>(image + 0x6a8a80)(pane, checked); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); } return 0;
 }
 void* pane(const std::string& id) {
-    void* result = nullptr;
-    check(string_call(0x825e50, panel, id.c_str(), &result), "Pane lookup " + id);
+    auto& result = panes[id];
+    if (!result) check(string_call(0x825e50, panel, id.c_str(), &result), "Pane lookup " + id);
     require(result != nullptr, "Pane missing: " + id); return result;
 }
 void* native_pane(void* window, const std::string& id) {
@@ -182,125 +197,297 @@ void native_shown(void* target, bool value) {
 }
 void label(const std::string& id, const std::string& value) {
     if (auto found = labels.find(id); found != labels.end() && found->second == value) return;
-    static const std::set<std::string> buttons{"mod0","mod1","mod2","mod3","mod4","mod5","previous","next","toggle","reload","settings","tools","language","open_app"};
-    check(text_label(pane(buttons.contains(id) ? id + "_label" : id), value.c_str()), "Pane text " + id);
+    check(text_label(pane(id), value.c_str()), "Pane text " + id);
     labels[id] = value;
 }
 void disabled(const std::string& id, bool value) { check(disable(pane(id), value), "Pane disabled " + id); }
-void shown(const std::string& id, bool value) {
-    auto* target = static_cast<unsigned char*>(pane(id));
-    uint8_t previous = 0;
-    require(read(target, 0x2b4, previous) && previous <= 1, "Pane show property differs: " + id);
-    MEMORY_BASIC_INFORMATION region{};
-    require(VirtualQuery(target + 0x2b4, &region, sizeof(region)) && region.State == MEM_COMMIT &&
-        (region.Protect & (PAGE_READWRITE | PAGE_WRITECOPY)) && !(region.Protect & (PAGE_GUARD | PAGE_NOACCESS)), "Pane show property is not writable: " + id);
-    require(read(target, 0x69, previous) && previous <= 1 && readable(target + 0x69, 1), "Pane entity visibility differs: " + id);
-    // The pane show property and inherited entity visibility control layout and drawing.
-    target[0x2b4] = value ? 1 : 0; target[0x69] = value ? 1 : 0;
-    require(read(target, 0x2b4, previous) && previous == uint8_t(value), "Pane show property was not acknowledged: " + id);
+void shown(const std::string& id, bool value) { native_shown(pane(id), value); }
+void button_shown(const std::string& id, bool value) { shown(id, value); shown(id + "_label", value); }
+void material(const std::string& id, const std::string& value) {
+    const auto key = "#" + id;
+    if (auto found = labels.find(key); found != labels.end() && found->second == value) return;
+    check(string_call(0x779ab0, pane(id), value.c_str()), "Pane material " + id);
+    labels[key] = value;
 }
 void set_open(bool value) {
     require(panel != nullptr, "Mods window is not registered in the current mode");
-    check(show(panel, value), "Window visibility"); panel_open = value; dirty = true;
+    check(show(panel, value), "Window visibility"); panel_open = value; dirty = true; revealed = {};
 }
-Plugin* selection() {
-    for (const auto& plugin : runtime->plugins()) if (plugin->manifest.id == selected) return plugin.get();
+Plugin* plugin_of(const std::string& id) {
+    for (const auto& plugin : runtime->plugins()) if (plugin->manifest.id == id) return plugin.get();
     return nullptr;
 }
+Plugin* selection() { return plugin_of(selected); }
+const mods_window::Page* page_of(const std::string& id) {
+    for (const auto& page : layout.pages) if (page.mod == id) return &page;
+    return nullptr;
+}
+// A field of mod.json that the Framework does not check. A wrong type counts as missing.
+std::string manifest_text(const Plugin& plugin, const char* field) {
+    const auto found = plugin.manifest.source.find(field);
+    return found != plugin.manifest.source.end() && found->is_string() ? found->get<std::string>() : std::string();
+}
+Json describe_mods() {
+    Json result = Json::array();
+    for (const auto& plugin : runtime->plugins()) {
+        Json settings = Json::array();
+        for (const auto& key : plugin->config_order) {
+            auto schema = plugin->config_schema.at(key);
+            for (const char* field : {"label", "description", "group"}) if (schema.contains(field) && !schema[field].is_string()) schema.erase(field);
+            settings.push_back({{"key", key}, {"schema", std::move(schema)}});
+        }
+        result.push_back({{"id", plugin->manifest.id}, {"settings", std::move(settings)}});
+    }
+    return result;
+}
+// The name of an icon material of the game, such as "icon-path".
+bool game_icon(const std::string& name) {
+    if (name.empty() || name.size() > 64 || name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos) return false;
+    const auto exists = reinterpret_cast<int(*)(const char*)>(GetProcAddress(GetModuleHandleW(L"libphysfs.dll"), "PHYSFS_exists"));
+    require(exists != nullptr, "PHYSFS_exists is missing");
+    return exists(("materials/" + name + ".mat").c_str()) != 0;
+}
+// A mod names its picture or an icon of the game in mod.json. Without a name, the picture of its app or assets/icon.png is used. Empty without a picture.
+std::string mod_icon(const Plugin& plugin) {
+    const auto key = "icon:" + plugin.manifest.id;
+    const auto app = apps.find(plugin.manifest.id);
+    const bool has_app = app != apps.end() && app->second.owner == &plugin && !app->second.image_path.empty();
+    auto path = manifest_text(plugin, "icon");
+    if (path.empty() && has_app) path = app->second.image_path;
+    if (path.empty() && fs::exists(plugin.directory / "assets/icon.png")) path = "assets/icon.png";
+    if (path.empty()) return path;
+    static std::map<std::string, std::pair<std::string, std::string>> ready;
+    if (auto& [known, material] = ready[key]; known != path) {
+        known = path; material.clear();
+        try {
+            native_mount();
+            material = game_icon(path) ? path : native_app::icon_kind(path) == native_app::IconKind::cache ? native_image(plugin.manifest.id, path)
+                : cached_png(plugin.manifest.id, path, confined(plugin.directory, fs::u8path(path)), "");
+        } catch (const std::exception& error) { runtime->log(plugin.manifest.id, "warn", "Picture for the Mods window is not usable: " + path + ": " + error.what()); }
+    }
+    return ready[key].second;
+}
+// A mod without a picture shows the first letter of its name.
+void show_icon(const std::string& id, const Plugin* plugin) {
+    const auto image = plugin ? mod_icon(*plugin) : std::string("mt2fw_desktop_mods");
+    material(id, image.empty() ? "ButtonBackground" : image);
+    std::string letter;
+    if (image.empty()) {
+        // The names of many mods start with the name of the game.
+        auto name = plugin->manifest.name; size_t size = 1;
+        if (name.starts_with("MT2 ") && name.size() > 4) name.erase(0, 4);
+        while (size < name.size() && (static_cast<unsigned char>(name[size]) & 0xc0) == 0x80) ++size;
+        letter = name.substr(0, size); if (letter.size() == 1 && letter[0] >= 'a' && letter[0] <= 'z') letter[0] -= 'a' - 'A';
+    }
+    label(id + "_letter", letter);
+}
+// Shows a value in its control. False while the game has not built the control yet.
+bool put(const mods_window::Control& control, const Json& value) {
+    using mods_window::Kind;
+    if (control.kind == Kind::choice) {
+        for (size_t i = 0; i < control.schema.at("options").size(); ++i)
+            check(toggle_row(pane(control.id + "_o" + std::to_string(i)), control.schema["options"][i] == value), "Setting choice " + control.key);
+        return true;
+    }
+    if (control.kind == Kind::stepper) { label(control.id + "_value", mods_window::option_text(value)); return true; }
+    void* target = pane(control.id);
+    if (control.kind == Kind::check) { check(set_checkbox(target, value.get<bool>()), "Setting checkbox " + control.key); return true; }
+    if (control.kind == Kind::slider) {
+        int parts = 0; float scale = 0;
+        require(read(target, 0x2d8, parts) && read(target, 0x408, scale), "Setting slider unreadable: " + control.key);
+        if (parts < 1 || !(scale > 0)) return false;
+        check(set_slider(target, int(std::lround(value.get<double>() * scale))), "Setting slider " + control.key);
+        return true;
+    }
+    check(string_call(0x7f9b70, target, mods_window::option_text(value).c_str()), "Setting text " + control.key);
+    return true;
+}
+// Reads a control that the player can change directly, or nothing while a text is typed or is not a value.
+std::optional<Json> take(const mods_window::Control& control) {
+    using mods_window::Kind;
+    void* target = pane(control.id);
+    if (control.kind == Kind::check) {
+        uint8_t state = 0; require(read(target, 0x346, state) && state <= 1, "Setting checkbox unreadable: " + control.key);
+        return Json(state != 0);
+    }
+    if (control.kind == Kind::slider) {
+        int value = 0; float scale = 0;
+        require(read(target, 0x4d0, value) && read(target, 0x408, scale) && scale > 0, "Setting slider unreadable: " + control.key);
+        return Json(double(value) / double(scale));
+    }
+    uint8_t focused = 0; std::string value;
+    require(read(target, 0x584, focused) && text(static_cast<unsigned char*>(target) + 0x2d0, value), "Setting text unreadable: " + control.key);
+    if (focused) return std::nullopt;
+    return Json(value);
+}
+bool dragged(const mods_window::Control& control) {
+    if (control.kind != mods_window::Kind::slider) return false;
+    uint8_t pressed = 0, moved = 0;
+    require(read(pane(control.id), 0x4d6, pressed) && read(pane(control.id), 0x4d7, moved), "Setting slider unreadable: " + control.key);
+    return pressed || moved;
+}
+void change(Plugin& plugin, const mods_window::Control& control, const Json& value) {
+    if (plugin.config.at(control.key) == value) return;
+    try { runtime->request(plugin, "config.set", {{"key", control.key}, {"value", value}}); }
+    catch (const std::exception& error) { runtime->log(plugin.manifest.id, "error", "Setting " + control.key + " was not changed: " + error.what()); }
+    dirty = true;
+}
+// Carries the player's changes into the settings and the mod's own changes into the controls.
+void sync_settings(Plugin& plugin, const mods_window::Page& page) {
+    using mods_window::Kind;
+    const auto now = std::chrono::steady_clock::now();
+    for (const auto& control : page.controls) {
+        const Json value = plugin.config.at(control.key); auto& live = live_controls[control.id];
+        const bool direct = control.kind != Kind::choice && control.kind != Kind::stepper;
+        if (live.value != value && !live.waiting) {
+            if (!put(control, value)) continue;
+            live.value = value; live.settle = false;
+            if (direct) if (auto current = take(control)) live.read = *current;
+            continue;
+        }
+        if (!direct) continue;
+        if (auto current = take(control); current && *current != live.read) { live.read = *current; live.waiting = *current; }
+        // A dragged slider changes in every frame. Each change writes the settings file, so ten in a second are enough.
+        if (live.waiting && now - live.written >= std::chrono::milliseconds(100)) {
+            const auto wanted = control.kind == Kind::check ? live.waiting
+                : control.kind == Kind::slider ? std::optional<Json>(mods_window::snap(control, live.waiting->get<double>()))
+                : mods_window::typed(control, live.waiting->get<std::string>());
+            live.waiting.reset(); live.written = now; live.settle = true;
+            if (wanted) change(plugin, control, *wanted);
+            live.value = plugin.config.at(control.key);
+        }
+        // The control shows the value the setting really has, for example the nearest step.
+        if (live.settle && !live.waiting && !dragged(control) && put(control, live.value)) {
+            live.settle = false; if (auto current = take(control)) live.read = *current;
+        }
+    }
+}
+// The settings of a mod appear one after the other.
+void reveal() {
+    const auto* page = page_of(selected); if (!page || page->rows.empty()) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (revealed == std::chrono::steady_clock::time_point{}) {
+        revealed = now; revealed_rows = 0;
+        for (const auto& row : page->rows) for (const auto& id : row) shown(id, false);
+    }
+    const auto due = size_t((now - revealed) / std::chrono::milliseconds(22)) + 1;
+    for (; revealed_rows < page->rows.size() && revealed_rows < due; ++revealed_rows) for (const auto& id : page->rows[revealed_rows]) shown(id, true);
+}
+bool changed_settings(const Plugin& plugin) {
+    for (const auto& [key, schema] : plugin.config_schema.items()) if (plugin.config.at(key) != schema.at("default")) return true;
+    return false;
+}
+std::string mod_state(const Plugin& plugin) {
+    const bool wanted = runtime->enabled(plugin.manifest.id);
+    if (wanted != plugin.active && !plugin.error.empty()) return tr("Did not start", "Nicht gestartet");
+    if (wanted != plugin.active) return wanted ? tr("On after a restart", "An nach einem Neustart") : tr("Off after a restart", "Aus nach einem Neustart");
+    return plugin.active ? tr("On", "An") : tr("Off", "Aus");
+}
 void refresh() {
-    auto count = runtime->plugins().size();
-    size_t pages = (std::max)(size_t(1), (count + 5) / 6);
-    page = (std::min)(page, pages - 1);
-    if (!selection() && count) selected = runtime->plugins()[page * 6]->manifest.id;
-    label("summary", std::string(tr("Installed mods", "Installierte Mods")) + " (" + std::to_string(count) + ")");
-    label("library_title", tr("Installed mods", "Installierte Mods"));
-    label("language", german ? "English" : "Deutsch");
-    if (!labels.contains("#materials")) {
-        for (size_t slot = 0; slot < 6; ++slot) {
-            auto id = "mod" + std::to_string(slot);
-            check(string_call(0x6780c0, pane(id), "mt2fw_ui_library"), "Mod row material " + id);
-            check(string_call(0x678200, pane(id), "mt2fw_ui_selected"), "Selected row material " + id);
-        }
-        labels["#materials"] = "ready";
+    if (!selection() && !layout.pages.empty()) { selected = layout.pages.front().mod; revealed = {}; }
+    bool restart = false;
+    for (size_t i = 0; i < layout.pages.size(); ++i) {
+        auto* plugin = plugin_of(layout.pages[i].mod); require(plugin, "A listed mod is missing: " + layout.pages[i].mod);
+        const auto number = std::to_string(i); const bool wanted = runtime->enabled(plugin->manifest.id);
+        label("name" + number, plugin->manifest.name); label("state" + number, mod_state(*plugin));
+        show_icon("icon" + number, plugin);
+        const bool failed = wanted != plugin->active && !plugin->error.empty();
+        material("lamp" + number, failed ? "RedButtonBackground" : wanted != plugin->active ? "ButtonBackgroundActive" : plugin->active ? "GreenButtonBackground" : "Grey");
+        check(toggle_row(pane("mod" + number), plugin->manifest.id == selected), "Selected mod row " + number);
+        if (!switches.contains(number) || switches[number] != wanted) { check(set_checkbox(pane("on" + number), wanted), "Mod switch " + number); switches[number] = wanted; }
+        if (wanted != plugin->active && !failed) restart = true;
     }
-    for (size_t slot = 0; slot < 6; ++slot) {
-        auto index = page * 6 + slot; auto id = "mod" + std::to_string(slot);
-        std::string value;
-        if (index < count) {
-            const auto& plugin = *runtime->plugins()[index];
-            value = plugin.manifest.name;
-            if (!plugin.active) value += std::string(" (") + tr("inactive", "inaktiv") + ")";
-        }
-        label(id, value); disabled(id, index >= count);
-        shown(id, index < count); shown(id + "_label", index < count);
-        check(toggle_row(pane(id), index < count && runtime->plugins()[index]->manifest.id == selected), "Selected mod row " + id);
-    }
-    label("page", std::to_string(page + 1) + " / " + std::to_string(pages));
-    label("previous", tr("Previous", "Zurück")); disabled("previous", !page);
-    label("next", tr("Next", "Weiter")); disabled("next", page + 1 >= pages);
-    for (auto& id : {"previous", "previous_label", "next", "next_label", "page"}) shown(id, pages > 1);
-    label("settings", tr("Settings", "Einstellungen")); label("tools", tr("Developer tools", "Entwicklerwerkzeuge"));
-    auto* plugin = selection();
-    if (!plugin) {
-        label("name", tr("No mods installed", "Keine Mods installiert")); label("identity", ""); label("state", "");
-        label("description", tr("Install a mod ZIP through Vortex or the MT2FW helper.", "Installiere ein Mod-ZIP mit Vortex oder dem MT2FW-Helfer."));
-        label("dependencies", ""); label("error", notice);
-    } else {
-        label("name", plugin->manifest.name);
-        label("identity", plugin->manifest.id + " | " + plugin->manifest.version + " | " + plugin->manifest.type);
-        label("state", plugin->active ? tr("Active", "Aktiv") : tr("Inactive", "Inaktiv"));
-        auto description = plugin->manifest.source.value("description", std::string());
-        label("description", description.substr(0, 512));
-        std::string dependencies;
-        for (auto& [id, range] : plugin->manifest.dependencies) dependencies += id + " " + range + "\n";
-        label("dependencies", dependencies.empty() ? tr("No dependencies", "Keine Abhängigkeiten") : std::string(tr("Dependencies:\n", "Abhängigkeiten:\n")) + dependencies);
-        label("error", notice.empty() ? plugin->error : notice);
-    }
-    const bool can_reload = plugin && !plugin->manifest.needs_restart();
-    label("toggle", plugin && runtime->enabled(plugin->manifest.id) ? tr("Disable", "Deaktivieren") : tr("Enable", "Aktivieren"));
-    label("reload", tr("Reload Lua", "Lua neu laden")); disabled("toggle", !plugin); disabled("reload", !can_reload || !pending_reload.empty()); disabled("settings", !plugin);
-    auto app = apps.find(selected);
-    bool can_open = plugin && plugin->active && app != apps.end() && app->second.owner == plugin;
-    label("open_app", can_open ? std::string(tr("Open ", "Öffne ")) + app->second.title : tr("Open mod", "Mod öffnen"));
-    shown("open_app", can_open); shown("open_app_label", can_open); disabled("open_app", !can_open);
-    label("notice", tr("Lua changes can be reloaded.\nNative plugins and content need a restart.", "Lua kann neu geladen werden.\nNative Plugins und Inhalte benötigen einen Neustart."));
+    label("tools_label", tr("Developer tools", "Entwicklerwerkzeuge"));
+    auto* plugin = selection(); const auto* page = plugin ? page_of(selected) : nullptr;
+    for (size_t i = 0; i < layout.pages.size(); ++i) if (!layout.pages[i].rows.empty()) shown("page" + std::to_string(i), &layout.pages[i] == page);
+    label("name", plugin ? plugin->manifest.name : tr("No mods installed", "Keine Mods installiert"));
+    label("version", plugin ? tr("Version ", "Version ") + plugin->manifest.version : "");
+    label("description", !plugin ? tr("Install a mod with Vortex, then start the game again.", "Installiere eine Mod mit Vortex und starte das Spiel neu.")
+        : manifest_text(*plugin, "description").substr(0, 512));
+    show_icon("detail_icon", plugin);
+    const bool settings = page && !page->rows.empty();
+    label("empty", tr("This mod has no settings.", "Diese Mod hat keine Einstellungen.")); shown("empty", plugin && !settings);
+    label("reset_label", tr("Reset to defaults", "Zurücksetzen")); button_shown("reset", settings && changed_settings(*plugin));
+    label("reload_label", tr("Reload Lua", "Lua neu laden")); button_shown("reload", plugin && !plugin->manifest.needs_restart()); disabled("reload", !pending_reload.empty());
+    const auto app = apps.find(selected);
+    const bool can_open = plugin && plugin->active && app != apps.end() && app->second.owner == plugin;
+    label("open_app_label", tr("Open", "Öffnen")); button_shown("open_app", can_open);
+    label("notice", !notice.empty() ? notice : plugin && !plugin->error.empty() ? plugin->error.substr(0, 200)
+        : restart ? tr("Restart the game to apply the change.", "Starte das Spiel neu, um die Änderung zu übernehmen.") : "");
+    for (const auto& [id, value] : layout.texts) label(id, value);
     dirty = false; refreshed = std::chrono::steady_clock::now();
+}
+void set_mod(const std::string& id, bool enabled) {
+    auto* plugin = plugin_of(id); require(plugin, "The mod is not installed: " + id);
+    require(runtime->set_enabled(id, enabled), "Mod activation setting was rejected");
+    if (enabled && !plugin->active && !plugin->manifest.needs_restart() && pending_reload.empty()) pending_reload = id;
+    dirty = true;
+}
+void read_switches() {
+    for (size_t i = 0; i < layout.pages.size(); ++i) {
+        const auto number = std::to_string(i); uint8_t state = 0; const auto known = switches.find(number);
+        if (known == switches.end()) continue;
+        require(read(pane("on" + number), 0x346, state) && state <= 1, "Mod switch unreadable");
+        if (known->second == (state != 0)) continue;
+        known->second = state != 0; notice.clear();
+        try { set_mod(layout.pages[i].mod, state != 0); } catch (const std::exception& error) { log_error(error.what()); }
+    }
+}
+void forget_window() { panel = nullptr; panel_open = false; panes.clear(); labels.clear(); live_controls.clear(); switches.clear(); revealed = {}; dirty = true; }
+// Builds the window for the installed mods and their settings, or finds it again.
+void prepare_window() {
+    const auto mods = describe_mods(); const auto inputs = mods.dump();
+    if (inputs != layout_inputs) {
+        const bool open = panel_open;
+        if (panel) check(show(panel, false), "Hide the previous Mods window");
+        forget_window(); layout = mods_window::build(mods); layout_inputs = inputs; append_attempted = false; toggle_pending = open;
+        native_mount(); native_file(profile / "cache/framework-native" / (layout.name + ".win"), layout.source);
+    }
+    void* current = nullptr; check(window_lookup(&current, layout.name.c_str()), "Window registry lookup");
+    if (current != panel) { forget_window(); panel = current; }
+    if (panel) return;
+    require(!append_attempted, "Mods window append already attempted; no replay"); append_attempted = true;
+    check(string_call(0xbca950, static_cast<unsigned char*>(mode) + (mode_index == 2 ? 0x40 : 0x98), ("mt2fw_native/" + layout.name + ".win").c_str()), "Native Mods window append");
+    check(window_lookup(&panel, layout.name.c_str()), "New window registry lookup"); require(panel != nullptr, "Native Mods window registration was not acknowledged");
+    set_open(false);
 }
 void invoke(const std::string& value) {
     require(thread && thread == GetCurrentThreadId(), "Command is outside the bound game thread");
-    require(mode && panel, "Command requires a current mode-owned Mods window");
     ++commands; last_command = value; notice.clear(); dirty = true;
-    if (value == "MT2FWOpen") { set_open(true); return; }
-    require(panel_open, "Command requires a visible Mods window");
-    if (value.starts_with("MT2FWSelect") && value.size() == 12 && value.back() >= '0' && value.back() <= '5') {
-        size_t index = page * 6 + size_t(value.back() - '0');
-        require(index < runtime->plugins().size(), "Selected mod row is empty"); selected = runtime->plugins()[index]->manifest.id;
-    } else if (value == "MT2FWPrevious") { if (page) --page; }
-    else if (value == "MT2FWNext") { if ((page + 1) * 6 < runtime->plugins().size()) ++page; }
-    else if (value == "MT2FWLanguage") language();
-    else if (value == "MT2FWTools") details("", true);
-    else {
-        auto* plugin = selection(); require(plugin != nullptr, "No selected mod");
-        if (value == "MT2FWToggle") {
-            bool enabled = !runtime->enabled(selected);
-            require(runtime->set_enabled(selected, enabled), "Mod activation setting was rejected");
-            if (enabled && !plugin->active && !plugin->manifest.needs_restart()) {
-                require(pending_reload.empty(), "A Lua reload is already pending");
-                pending_reload = selected; notice = tr("Reload requested", "Neuladen angefordert");
-            }
-        }
-        else if (value == "MT2FWReload") {
-            require(!plugin->manifest.needs_restart(), "This mod requires a restart");
-            require(pending_reload.empty(), "A Lua reload is already pending");
-            pending_reload = selected; notice = tr("Reload requested", "Neuladen angefordert");
-        } else if (value == "MT2FWApp") {
-            auto app = apps.find(selected);
-            require(plugin->active && app != apps.end() && app->second.owner == plugin, "Selected mod has no active app");
-            app->second.request.active = true;
-            app->second.request.launch(); set_open(false);
-        } else if (value == "MT2FWSettings") details(selected, false);
-        else throw std::runtime_error("Unknown Mods command: " + value);
+    std::istringstream words(value); std::string name, id; int number = 0; words >> name;
+    if (name == "MT2FWOpen") { if (window_error.empty()) set_open(true); else details("", true); return; }
+    require(mode && panel && panel_open, "Command requires a visible Mods window");
+    if (name == "MT2FWTools") { set_open(false); details("", true); return; }
+    if (name == "MT2FWPick") {
+        require(words >> number && number >= 0 && size_t(number) < layout.pages.size(), "Selected mod row is empty");
+        if (selected != layout.pages[number].mod) { selected = layout.pages[number].mod; revealed = {}; }
+        return;
     }
+    auto* plugin = selection(); require(plugin != nullptr, "No selected mod");
+    const auto* page = page_of(selected); require(page, "The selected mod has no page");
+    if (name == "MT2FWApp") {
+        auto app = apps.find(selected);
+        require(plugin->active && app != apps.end() && app->second.owner == plugin, "Selected mod has no active app");
+        app->second.request.active = true;
+        app->second.request.launch(); set_open(false);
+    } else if (name == "MT2FWReload") {
+        require(!plugin->manifest.needs_restart(), "This mod requires a restart");
+        require(pending_reload.empty(), "A Lua reload is already pending");
+        pending_reload = selected;
+    } else if (name == "MT2FWReset") {
+        for (const auto& control : page->controls) change(*plugin, control, control.schema.at("default"));
+    } else if (name == "MT2FWChoice" || name == "MT2FWStep") {
+        require(bool(words >> id >> number), "Setting command is incomplete: " + value);
+        const auto control = std::find_if(page->controls.begin(), page->controls.end(), [&](const auto& item) { return item.id == id; });
+        require(control != page->controls.end() && control->schema.contains("options"), "Setting command has no setting: " + value);
+        const auto& options = control->schema["options"]; const int count = int(options.size());
+        if (name == "MT2FWStep") {
+            const auto current = std::find(options.begin(), options.end(), plugin->config.at(control->key));
+            number = ((current == options.end() ? 0 : int(current - options.begin())) + (number < 0 ? count - 1 : 1)) % count;
+        }
+        require(number >= 0 && number < count, "Setting option is out of range: " + value);
+        change(*plugin, *control, options[number]);
+    } else throw std::runtime_error("Unknown Mods command: " + value);
 }
 std::string resource(HMODULE module, int id) {
     auto item = FindResourceW(module, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));
@@ -315,9 +502,7 @@ void mount_assets() {
     require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
         reinterpret_cast<LPCWSTR>(&mount_assets), &module) != 0, "Framework module identity unavailable");
     std::map<std::string, std::string> files{{"mods.png", resource(module, 201)}, {"entry.win", resource(module, desktop_entry_resource)},
-        {"mods.win", resource(module, 203)}, {"materials/mt2fw_desktop_mods.mat", resource(module, 204)}};
-    const char* materials[]{"base", "library", "details", "rule", "selected"};
-    for (int index = 0; index < 5; ++index) files[std::string("materials/mt2fw_ui_") + materials[index] + ".mat"] = resource(module, 205 + index);
+        {"materials/mt2fw_desktop_mods.mat", resource(module, 204)}};
     std::string identity; for (const auto& [name, bytes] : files) identity += name + digest(bytes);
     auto root = profile / "cache/framework-ui" / digest(identity);
     for (const auto& [name, bytes] : files) {
@@ -332,7 +517,7 @@ void mount_assets() {
     auto mount = reinterpret_cast<int(*)(const char*, const char*, int)>(GetProcAddress(physfs, "PHYSFS_mount"));
     auto real = reinterpret_cast<const char*(*)(const char*)>(GetProcAddress(physfs, "PHYSFS_getRealDir"));
     require(mount && real, "Native resource mount functions unavailable");
-    require(mount(path_text(root).c_str(), "mt2fw_ui", 1) && real("mt2fw_ui/mods.win") && real("mt2fw_ui/entry.win") && real("mt2fw_ui/mods.png"), "Native Mods UI mount acknowledgement failed");
+    require(mount(path_text(root).c_str(), "mt2fw_ui", 1) && real("mt2fw_ui/entry.win") && real("mt2fw_ui/mods.png"), "Native Mods UI mount acknowledgement failed");
     require(mount(path_text(root / "materials").c_str(), "materials", 1) && real("materials/mt2fw_desktop_mods.mat"), "Native Mods material mount acknowledgement failed");
     assets_ready = true;
 }
@@ -762,7 +947,7 @@ void frame(bool use_german) {
         require(native::read_world_status(world, error), error);
         bool title = world.active_mode_index == 2 && !world.title_transition_pending;
         bool active = title || world.active_mode_index == 3 && native::in_game();
-        if (!active) { wizard.reset_epoch(); mode = nullptr; panel = nullptr; mode_index = -1; panel_open = false; labels.clear(); return; }
+        if (!active) { wizard.reset_epoch(); mode = nullptr; mode_index = -1; forget_window(); return; }
         if (!assets_ready) mount_assets();
         void* game = nullptr; void* next_mode = nullptr; void* active_mode = nullptr; void* desktop = nullptr; uintptr_t vtable = 0;
         require(read(reinterpret_cast<void*>(image), 0x13eb8f0, game) && read(game, title ? 0x350 : 0x358, next_mode) &&
@@ -770,17 +955,23 @@ void frame(bool use_german) {
         if (mode != next_mode || mode_index != world.active_mode_index) {
             wizard.reset_epoch();
             row_controls.clear();
-            mode = next_mode; mode_index = world.active_mode_index; panel = nullptr; append_attempted = false; panel_open = false; labels.clear(); dirty = true;
+            mode = next_mode; mode_index = world.active_mode_index; append_attempted = false; window_error.clear(); forget_window();
         }
         require(read(game, 0x1e8, desktop) && read(desktop, 0, vtable) && vtable == image + 0x16c6670, "Native Desktop owner/class differs");
         if (current_desktop != desktop) { current_desktop = desktop; icon_attempted = false; }
-        check(window_lookup(&panel), "Window registry lookup");
-        if (!panel) {
-            require(!append_attempted, "Mods window append already attempted; no replay"); append_attempted = true;
-            check(string_call(0xbca950, static_cast<unsigned char*>(mode) + (title ? 0x40 : 0x98), "mt2fw_ui/mods.win"), "Native Mods window append");
-            check(window_lookup(&panel), "New window registry lookup"); require(panel != nullptr, "Native Mods window registration was not acknowledged");
-            set_open(false); labels.clear(); dirty = true;
-        }
+        const auto now = std::chrono::steady_clock::now();
+        const bool due = dirty || now - refreshed > std::chrono::milliseconds(250);
+        // Without this window, the developer tools still list the mods and their settings.
+        const auto guarded = [](const auto& action) {
+            if (!window_error.empty()) return;
+            try { action(); }
+            catch (const std::exception& error) {
+                window_error = error.what(); log_error("The Mods window is not available: " + window_error);
+                if (panel) if (const auto code = show(panel, false)) log_error("The Mods window stays open: " + std::to_string(code));
+                panel_open = false;
+            }
+        };
+        guarded([&] { if (!panel || (due && panel_open)) prepare_window(); });
         void* icon = entry(title);
         sync_app_icons(title);
         for (auto& [owner, app] : native_windows) {
@@ -791,12 +982,22 @@ void frame(bool use_german) {
             }
         }
         hide_stopped_rows();
-        uint8_t shown = 0; require(read(panel, 0x45f, shown), "Mods window visibility unreadable"); panel_open = shown != 0;
-        if (toggle_pending) { toggle_pending = false; set_open(!panel_open); }
-        if (panel_open && (dirty || std::chrono::steady_clock::now() - refreshed > std::chrono::milliseconds(250))) refresh();
+        const bool toggle = std::exchange(toggle_pending, false);
+        if (toggle && !window_error.empty()) details("", true);
+        guarded([&] {
+            uint8_t visible = 0; require(read(panel, 0x45f, visible), "Mods window visibility unreadable"); panel_open = visible != 0;
+            if (toggle) set_open(!panel_open);
+            if (!panel_open) return;
+            read_switches();
+            if (due || dirty) refresh();
+            reveal();
+            auto* plugin = selection(); const auto* page = plugin ? page_of(selected) : nullptr;
+            if (page) sync_settings(*plugin, *page);
+        });
+        if (!panel_open) { dirty = false; refreshed = now; }
         observed = {{"entry_registered", icon != nullptr}, {"entry_visible", entry_visible(icon, title)},
-            {"entry_owner", "native_game_desktop"}, {"panel_registered", true}, {"panel_open", panel_open},
-            {"mode", mode_index}, {"selected", selected}, {"page", page}, {"commands", commands}, {"last_command", last_command}};
+            {"entry_owner", "native_game_desktop"}, {"panel_registered", panel != nullptr}, {"panel_error", window_error}, {"panel_open", panel_open},
+            {"mode", mode_index}, {"selected", selected}, {"commands", commands}, {"last_command", last_command}};
     } catch (const std::exception& error) { fault = error.what(); log_error(fault); throw; }
 }
 // Native input submission is routed before MT2 ends its single-line StringMode.
@@ -880,9 +1081,9 @@ void end_frame() {
     if (pending_reload.empty()) return;
     require(thread == GetCurrentThreadId(), "Lua reload is outside the bound game thread");
     auto id = std::move(pending_reload); pending_reload.clear();
-    if (runtime->reload(id)) notice = std::string(tr("Reloaded: ", "Neu geladen: ")) + id;
+    if (runtime->reload(id)) { const auto* plugin = plugin_of(id); notice = std::string(tr("Loaded: ", "Geladen: ")) + (plugin ? plugin->manifest.name : id); }
     else {
-        notice = std::string(tr("Reload failed: ", "Neuladen fehlgeschlagen: ")) + id;
+        notice = std::string(tr("Did not start: ", "Nicht gestartet: ")) + id;
         const auto& logs = runtime->logs();
         if (!logs.empty() && logs.back().mod == id) notice = logs.back().message;
     }
@@ -890,6 +1091,22 @@ void end_frame() {
 }
 bool visible() { return panel_open; }
 Json status() { auto result = observed; result["error"] = fault; result["notice"] = notice; result["panel_open"] = panel_open; result["commands"] = commands; result["command_errors"] = command_errors; result["last_command"] = last_command; result["selected"] = selected; result["pending_reload"] = pending_reload; result["start_menu_entry"] = start_entry_registered; result["start_menu_launches"] = start_entry_launches; return result; }
+// Moves a control the way a player does. The next frames carry the change into the setting.
+Json probe_setting(const std::string& key, const Json& args) {
+    const auto* page = page_of(selected); require(page, "No selected mod");
+    for (const auto& control : page->controls) if (control.key == key) {
+        const auto& value = args.at("value");
+        if (control.kind == mods_window::Kind::choice || control.kind == mods_window::Kind::stepper) {
+            const auto before = plugin_of(selected)->config.at(key);
+            const auto button = control.kind == mods_window::Kind::stepper ? control.id + "_more" : control.id + "_o" + std::to_string(value.get<int>());
+            check(activate_native(pane(button), false), "Setting activation");
+            return {{"control", control.id}, {"before", before}, {"after", plugin_of(selected)->config.at(key)}};
+        }
+        require(put(control, value), "The setting has no control yet: " + key);
+        return {{"control", control.id}, {"before", plugin_of(selected)->config.at(key)}};
+    }
+    throw std::runtime_error("The selected mod has no such setting: " + key);
+}
 Json activate(const Json& args) {
     require(fault.empty(), fault);
     require(thread == GetCurrentThreadId() && mode && panel, "Diagnostic requires current game-thread Mods window");
@@ -924,14 +1141,16 @@ Json activate(const Json& args) {
     if (icon) { target = entry(mode_index == 2); require(entry_visible(target, mode_index == 2), "Mods Desktop icon is not visible"); }
     else {
         require(panel_open, "Mods window is not open");
-        static const std::set<std::string> buttons{"mod0","mod1","mod2","mod3","mod4","mod5","previous","next","toggle","reload","settings","tools","language","open_app"};
-        require(buttons.contains(id), "Unknown native Mods button: " + id); target = pane(id);
+        if (id.starts_with("mod:")) {
+            for (size_t i = 0; i < layout.pages.size(); ++i) if (layout.pages[i].mod == id.substr(4)) target = pane("mod" + std::to_string(i));
+        } else if (id.starts_with("setting:")) return probe_setting(id.substr(8), args);
+        else if (id == "open_app" || id == "reload" || id == "reset" || id == "tools") target = pane(id);
+        require(target, "Unknown native Mods button: " + id);
         uint8_t is_disabled = 0; require(read(target, 0x46d, is_disabled) && !is_disabled, "Native Mods button is disabled");
     }
     auto before = commands, errors_before = command_errors; check(activate_native(target, icon), "Native Mods activation");
     require(commands == before + 1, "Native Mods activation did not reach its handler");
     require(command_errors == errors_before, "Native Mods command failed: " + notice);
-    if (dirty && panel_open) refresh();
     return {{"native_event", icon ? "mmoDesktopIcon::DoubleClick" : "mmoButtonPane::Activate"},
         {"handler_reached", true}, {"command", last_command}, {"panel_open", panel_open}, {"selected", selected}, {"notice", notice}};
 }
@@ -1112,14 +1331,7 @@ Json native_window(const Json& args) {
             if(type == "button") source << "mmoTextPane { id \"" << name << "_label\"; anchorType TopLeft; anchorPos " << x+10 << ' ' << y << "; dims " << w-20 << ' ' << h << "; text \"\"; size " << size << "; justify left; clickable false; border false; }\n";
         }
         source << "} }\n";
-        std::string formatted; bool quoted = false, escaped = false;
-        for(char c : source.str()) {
-            if(c == '"' && !escaped) quoted = !quoted;
-            if(!quoted && c == '{') formatted += '\n';
-            formatted += c;
-            if(!quoted && (c == ';' || c == '{' || c == '}')) formatted += '\n';
-            escaped = c == '\\' && !escaped;
-        }
+        const auto formatted = mods_window::statements(source.str());
         window.path = digest(formatted) + ".win";
         native_file(profile / "cache/framework-native" / window.path, formatted);
     }

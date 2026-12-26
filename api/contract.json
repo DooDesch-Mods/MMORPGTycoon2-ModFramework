@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "framework_version": "0.9.5",
+  "framework_version": "0.10.0",
   "api_version": "1.6.0",
   "abi_version": 1,
   "capabilities": [
@@ -38,7 +38,9 @@
       "min?": "number",
       "max?": "number",
       "options?": "(string|number)[]",
-      "description?": "string"
+      "description?": "string",
+      "group?": "string",
+      "step?": "number"
     },
     "MT2Camera": {
       "x": "number",

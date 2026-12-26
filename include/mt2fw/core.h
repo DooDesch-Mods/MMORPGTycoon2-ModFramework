@@ -67,6 +67,7 @@ struct Plugin {
     std::vector<Subscription> subscriptions;
     std::vector<PatchRegistration> patch_registrations;
     Json config = Json::object(), config_schema = Json::object();
+    std::vector<std::string> config_order; // Settings in the order the mod defined them.
     Json profile_data = Json::object(), world_data = Json::object();
     Json fingerprint;
     Json content_definitions = Json::array();

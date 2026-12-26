@@ -4,25 +4,25 @@
       "id": "mods-menu",
       "path": "public/media/mods-menu.png",
       "locale": "en",
-      "framework_version": "0.9.1",
-      "source_sha256": "8fa01db6f0d3f3501c03f7c8935fc9779c33534a68fe972576448abc3d002444",
+      "framework_version": "0.10.0",
+      "source_sha256": "28b6536ebc8cc35ab19734288e3cfcb8b693fb451898909b461ee1d2e8fa58c7",
       "case": "Mods window with nine installed mods",
       "origin": "Owned game window capture",
       "rights": "Original game artwork belongs to its respective owners; not licensed under framework MIT.",
       "build_identity": {
         "MT2.exe": "7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb",
         "steam_api64.dll": "e082bf5c9f881c822b1540a76b74f9d15e18019a73ebd206a559595badcb7f65",
-        "WSOCK32.dll": "b55e1864944e414268fb01016f50beff0c2f2243ebbe1e8d38a7b4ad9ed6c216",
-        "MT2Framework.dll": "73b5b796af2f88dd54a7208d1d54797efae61b3b67b885ad812ef3ababdf5932"
+        "WSOCK32.dll": "7c223520cbfd770881faf58907d01beb0e7bd82fd3d074f2b56f7b23ec00aab7",
+        "MT2Framework.dll": "64e49e97afdba90bb1ff545eead8b8266c545d4a1df9cfb107a5064ad617f82e"
       },
       "alt": "The Mods window with nine installed mods",
       "caption": "The Mods window. Open it from the game desktop or with F10.",
-      "sha256": "1d9b975d333dac313115505f938a4ecc96286b5be99a20a4789065243beea801",
+      "sha256": "5dfcd69bd8a2256a3aaaacd89619c9cf3c76ea5978982f6fe745b4dba7b985b3",
       "crop": [
-        156,
-        126,
-        1044,
-        724
+        157,
+        125,
+        1103,
+        763
       ]
     },
     {
