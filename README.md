@@ -10,11 +10,11 @@ The mod loader and modding interface for **MMORPG Tycoon 2**. What BepInEx and M
 
 **[I want to play with mods](#install)** | **[I want to make a mod](#make-your-own-mod)**
 
-Runtime **0.9.4** is for game build **26719430**. Multiplayer needs Runtime **0.6.7** or later.
+Runtime **0.9.5** is for game build **26719430**. Multiplayer needs Runtime **0.6.7** or later.
 
 ## Install
 
-Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.9.4.
+Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), Vortex 2.8.2 or later and MT2 Mod Framework Runtime 0.9.5.
 
 1. Install the **MMORPG Tycoon 2 Vortex Extension** (https://www.nexusmods.com/site/mods/2465) and restart Vortex.
 2. Install the **Framework Runtime** `MT2Framework-<version>-windows-x64.zip` from https://www.nexusmods.com/mmorpgtycoon2/mods/25 (not the SDK ZIP).
@@ -64,7 +64,7 @@ The SDK contains the helper with a window, the command line tool, templates, typ
 <!-- roadmap:start -->
 ## What works today
 
-State of [Framework 0.9.4](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.9.4). Experimental parts can change with a later version. Lua mods change the running world in singleplayer only.
+State of [Framework 0.9.5](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.9.5). Experimental parts can change with a later version. Lua mods change the running world in singleplayer only.
 
 <picture>
   <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/main/assets/brand/coverage-mobile.svg">

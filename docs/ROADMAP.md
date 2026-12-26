@@ -2,7 +2,7 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/modframework](https://support.doodesch.de/modframework).
 
-State of [Framework 0.9.4](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.9.4). Experimental parts can change with a later version. Lua mods change the running world in singleplayer only.
+State of [Framework 0.9.5](https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/releases/tag/v0.9.5). Experimental parts can change with a later version. Lua mods change the running world in singleplayer only.
 
 ## Available now: Start creating
 
@@ -26,7 +26,7 @@ Priorities can change. No release dates are promised.
 
 ## Feature coverage
 
-| Feature | 0.9.4 | What is covered |
+| Feature | 0.9.5 | What is covered |
 | --- | --- | --- |
 | Lua mods and reload | ✅ Available | Write mods with a text editor and reload them while the game runs. If the new code has an error, the old version keeps running. [First mod](quickstart.md). |
 | Game values and files | ✅ Available | Change prices, limits, texts, icons, models and windows of the game with a few lines of Lua. Several mods can change the same file. [Change game values](guides/change-game-values.md). |
