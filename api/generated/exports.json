@@ -238,6 +238,7 @@
   "regions.set_tint",
   "regions.set_type",
   "regions.styles",
+  "report.problem",
   "scenery.destroy_group",
   "scenery.duplicate",
   "scenery.group",

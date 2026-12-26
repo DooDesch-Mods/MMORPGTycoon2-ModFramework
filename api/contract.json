@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "framework_version": "0.10.0",
-  "api_version": "1.6.0",
+  "api_version": "1.7.0",
   "abi_version": 1,
   "capabilities": [
     "ui",
@@ -2527,6 +2527,35 @@
       ],
       "host_operations": [
         "log"
+      ],
+      "example": "examples/log/main.lua"
+    },
+    {
+      "name": "mt2.report.problem",
+      "group": "report",
+      "parameters": [
+        {
+          "name": "reason",
+          "type": "any",
+          "description": "One or two sentences that say what went wrong. The player reads them. 1000 bytes at most, the rest is cut."
+        }
+      ],
+      "returns": "boolean",
+      "summary": "Note that a problem ended what the player was doing. At the next start, the Framework asks the player whether to send a report.",
+      "capabilities": [],
+      "since": "1.7.0",
+      "minimum_framework_version": "0.11.0",
+      "stability": "experimental",
+      "thread": "Framework callbacks; native object/camera/time reads verify the game thread.",
+      "lifecycle": "Script preparation or an active callback.",
+      "side_effects": "Writes the reason to the Framework log. The report names your mod, the versions, the reason and the last log lines. It goes to the developer of the Framework, and only when the player agrees.",
+      "reload": "A noted problem stays noted.",
+      "persistence": "The first problem of a session is kept until the player decides about it. The same reason of the same mod version is asked about once.",
+      "errors": [
+        "Returns false when this session already has a noted problem."
+      ],
+      "host_operations": [
+        "report.problem"
       ],
       "example": "examples/log/main.lua"
     },

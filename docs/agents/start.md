@@ -14,8 +14,8 @@ Coding agents can write mods for this Framework. Give them the right files, beca
 ## Rules for the agent
 
 1. Read [How mods work](../guides/how-mods-work.md) first, above all [Which call goes where](../guides/how-mods-work.md#which-call-goes-where).
-2. Use only functions from the [API reference](../reference/index.md) or the [machine contract](../public/api/1.6.0/api.json). Do not guess names.
-3. Declare every capability in `mod.json`. Set `api_version` to the oldest Lua API that has every function you call. The current one is **1.6.0**.
+2. Use only functions from the [API reference](../reference/index.md) or the [machine contract](../public/api/1.7.0/api.json). Do not guess names.
+3. Declare every capability in `mod.json`. Set `api_version` to the oldest Lua API that has every function you call. The current one is **1.7.0**.
 4. Create windows, shortcuts and events once, at the top of `main.lua`.
 5. Call experimental gameplay functions in a task, a timer, `world_ready` or a shortcut, never while drawing.
 6. To change a value of the game for all worlds, use `mt2.data` at the top of `main.lua`. Read the file first instead of guessing value names.

@@ -2,7 +2,7 @@
 import re
 
 GROUPS=[
-    ('Basics',['events','timer','task','input','log','config','storage']),
+    ('Basics',['events','timer','task','input','log','report','config','storage']),
     ('Game files',['data']),
     ('Own files, other mods and the console',['files','json','mods','commands']),
     ('Windows and UI',['ui','tools']),
@@ -18,7 +18,7 @@ GROUP_TEXT={
     'data':"Change the game's own files: prices, limits, texts, icons and models.",'timer':'Run code later or repeatedly.',
     'task':'Write steps that wait for time, events or world changes.','files':'Read files from your mod folder.','json':'Convert JSON.',
     'mods':'Find other mods and work with them.','commands':'Commands for the Lua console of the developer tools.',
-    'events':'React to what happens in the game.','input':'Keyboard shortcuts.','log':'Write to the Framework log.',
+    'events':'React to what happens in the game.','input':'Keyboard shortcuts.','log':'Write to the Framework log.','report':'Ask the player for a report after a problem.',
     'config':'Settings that players change in the Mods window.','storage':'Save data for your mod.',
     'ui':'Windows, buttons and the entry in the Mods window.','tools':"Buttons and tools in the game's build bar.",'world':'Read the state of the world.',
     'time':'Game clock and speed.','camera':'Read and move the camera.','objects':'Find objects and read them.',
@@ -59,7 +59,7 @@ VALUES={
     ('ui.text','text'):([],'"Hello!"'),('ui.button','label'):([],'"Click me"'),('ui','label'):([],'"Option"'),
     ('ui.checkbox','value'):([],'enabled'),('ui.number','value'):([],'amount'),('ui.number','min'):([],'0'),('ui.number','max'):([],'10'),
     ('input.bind','name'):([],'"toggle"'),('input.bind','key'):([],'"F9"'),('input.down','key'):([],'"Shift"'),('input.bind','callback'):([],'function()\n    mt2.log.info("F9 pressed")\nend'),
-    ('log','message'):([],'"Something happened"'),
+    ('log','message'):([],'"Something happened"'),('report','reason'):([],'"The connection to the other player was lost"'),
     ('config','key'):([],'"greeting"'),('config.define','schema'):([],'{type = "string", default = "Hello", label = "Greeting"}'),
     ('config.set','value'):([],'"Good morning"'),
     ('storage','key'):([],'"visits"'),('storage.get','default'):([],'0'),('storage.set','value'):([],'5'),

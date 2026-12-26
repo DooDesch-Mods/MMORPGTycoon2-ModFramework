@@ -3,7 +3,7 @@
 This is a mod for MMORPG Tycoon 2 and the MT2 Mod Framework. `.mt2fw/mt2.lua` has the types of all functions, `.mt2fw/api.json` the full contract. Use only functions from these files. Guides: https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/llms.txt
 
 - Lua 5.4 without `io`, `os`, `debug`, `package` and `load`. `require("lib.name")` loads `lib/name.lua` from this folder.
-- `mod.json`: list every capability the code uses. Set `api_version` to the oldest Lua API that has every function you call; the current one is `1.6.0`. Changes in this file need a restart of the game.
+- `mod.json`: list every capability the code uses. Set `api_version` to the oldest Lua API that has every function you call; the current one is `1.7.0`. Changes in this file need a restart of the game.
 - `multiplayer`: `local` for mods that only read or show something, they also run in co-op. Mods that change the world use `singleplayer`, mods that change game values use `shared`.
 - Top of `main.lua` and `start`: only game values (`mt2.data`), settings, profile storage, files, timers, tasks, log, shortcuts, events, `mt2.ui.window`, patches and content. Everything that needs a world goes into `world_ready` or later.
 - Drawing belongs into `mt2.ui.window` or `render`. `mt2.ui.app`, `mt2.ui.native` and `mt2.ui.document` go directly into `render`, on every frame.

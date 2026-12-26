@@ -59,7 +59,7 @@ string(REGEX REPLACE "(..)" "'\\\\x\\1'," MT2FW_API_LUA "${MT2FW_API_LUA}")
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/lua-api/api_lua.inc" CONTENT "${MT2FW_API_LUA}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/core/lua/api.lua)
 add_library(mt2fw_core STATIC src/core/core.cpp src/core/services.cpp src/core/lua_mod.cpp src/core/patches.cpp
-  src/core/data_document.cpp src/core/data_files.cpp src/core/window_rows.cpp src/core/build_tools.cpp)
+  src/core/data_document.cpp src/core/data_files.cpp src/core/window_rows.cpp src/core/build_tools.cpp src/core/problem_report.cpp)
 target_include_directories(mt2fw_core PUBLIC include "${MT2FW_VENDOR}" PRIVATE src/core "${CMAKE_BINARY_DIR}/lua-api")
 target_link_libraries(mt2fw_core PUBLIC mt2fw_lua mt2fw_files)
 target_compile_definitions(mt2fw_core PRIVATE MT2FW_VERSION="${PROJECT_VERSION}" MT2FW_API_VERSION="${MT2FW_API_VERSION}")

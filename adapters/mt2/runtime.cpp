@@ -23,6 +23,7 @@
 #include "ui_widgets.h"
 #include "desktop_ui.h"
 #include "bar_tools.h"
+#include "problem_reports.h"
 #include "world_markers.h"
 #include "document_ui.h"
 #include "native_services.h"
@@ -1076,6 +1077,7 @@ void finish_shutdown(){
     diagnostic_click.fail("Diagnostic click interrupted by Framework shutdown; no replay");click_failure();
     running=false;shutdown_requested=false;
     if(save_worker.joinable()){save_worker.request_stop();save_wake.notify_all();save_worker.join();}
+    mt2::problem_reports::stop();
     try{if(runtime){runtime->world_leave();runtime->stop_plugins();
         bool markers_retired=mt2::world_markers::shutdown();
         mt2::configure_shared_operations({});
@@ -1218,7 +1220,10 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
             });
         if(fs::exists(root/"benchmark.json"))benchmark_mode=read_json(root/"benchmark.json").at("mode");
         if(benchmark_mode!="reference"&&benchmark_mode!="empty"&&benchmark_mode!="baseline")throw std::runtime_error("Unknown measurement mode");
-        if(benchmark_mode=="reference"){runtime->load();try{mt2::bar_tools::install(*runtime);}catch(const std::exception& error){report(std::string("Tools of mods do not work in the build bar: ")+error.what());}take_early_files(receipt->game);}auto result=MH_Initialize();if(result!=MH_OK)throw std::runtime_error(std::string("MinHook initialization failed: ")+MH_StatusToString(result));
+        if(benchmark_mode=="reference"){
+            try{mt2::problem_reports::prepare(*runtime,root,receipt->game);}
+            catch(const std::exception& error){report(std::string("Problem reports are not available: ")+error.what());}
+            runtime->load();try{mt2::bar_tools::install(*runtime);}catch(const std::exception& error){report(std::string("Tools of mods do not work in the build bar: ")+error.what());}take_early_files(receipt->game);}auto result=MH_Initialize();if(result!=MH_OK)throw std::runtime_error(std::string("MinHook initialization failed: ")+MH_StatusToString(result));
         native_services->backend([](void* target,void* detour,void** original,std::string& error){
             auto created=MH_CreateHook(target,detour,original);if(created!=MH_OK){error=MH_StatusToString(created);return false;}
             auto enabled=MH_EnableHook(target);if(enabled==MH_OK)return true;
