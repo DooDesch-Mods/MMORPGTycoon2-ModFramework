@@ -40,6 +40,9 @@ private:
     uint64_t game_thread_=0,next_token_=1;
     std::map<Plugin*,std::unique_ptr<Owner>> owners_;
     Provider provider_;
+    // World epoch in which the last session provider was released. That world belonged to the session
+    // until it closes, even though the provider is gone.
+    uint64_t session_epoch_=0;
     uint32_t last_role_=MT2FW_MT2_SESSION_UNKNOWN;
     std::string last_reason_="Session authority has not been checked";
     static constexpr const char* bridge_id="doodesch.multiplayer";
@@ -57,6 +60,7 @@ private:
     MT2FW_MT2_Result remove(Owner&,const char*);
     MT2FW_MT2_Result bind(Owner&,MT2FW_MT2_SessionProvider,void*,uint64_t*);
     MT2FW_MT2_Result unbind(Owner&,uint64_t);
+    void release_provider();
     bool authority_result(uint32_t,const std::string&,std::string&);
 };
 }

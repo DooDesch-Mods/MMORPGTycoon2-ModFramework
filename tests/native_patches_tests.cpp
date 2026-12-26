@@ -109,9 +109,10 @@ int main(){try{
     runtime.request(owner,"time.set",{{"paused",true},{"speed",1.f}});
     check(requests==1&&!effective.at("paused").get<bool>()&&effective.at("speed").get<float>()==2.5f,"native writer changes Framework time request arguments once");
     auto& bridge=plugin(runtime,"doodesch.multiplayer");
-    check(!service.authorize("api.time.set",reason)&&reason.find("without an acknowledged")!=std::string::npos,"active old Multiplayer bridge without provider denies mutation");
-    bool denied_request=false;try{runtime.request(owner,"time.set",{{"paused",true},{"speed",1.f}});}catch(const std::runtime_error&){denied_request=true;}
-    check(denied_request&&requests==1,"old Multiplayer bridge denial prevents the request original");
+    check(service.authorize("api.time.set",reason)&&reason.find("no session in this world")!=std::string::npos,"a world played alone stays standalone while Multiplayer is active");
+    check(service.authorize("api.gameplay.action",reason)&&service.status().at("role")=="standalone","gameplay actions follow the same standalone world");
+    world=false;check(!service.authorize("api.time.set",reason),"active Multiplayer bridge without a world denies mutation");world=true;
+    bool denied_request=false;
     MT2FW_MT2_PatchesV1 bridge_api{};check(service.query(&bridge.host,1,&bridge_api,sizeof(bridge_api))==MT2FW_MT2_OK,"trusted bridge queries own native extension");
     Provider provider;provider.service=&service;provider.owner=&bridge;uint64_t token=0;
     check(api.bind_session_provider(api.context,provide,&provider,&token,&receipt)==MT2FW_MT2_FAILED&&receipt.cause[0],"ordinary native plugin cannot claim session authority");
@@ -135,7 +136,23 @@ int main(){try{
     runtime.request(owner,"time.set",{{"paused",true},{"speed",1.f}});check(requests==2,"acknowledged disconnected standalone can execute the request adapter");
     check(bridge_api.unbind_session_provider(bridge_api.context,token+1,&receipt)==MT2FW_MT2_FAILED,"foreign provider token rejected");
     check(bridge_api.unbind_session_provider(bridge_api.context,token,&receipt)==MT2FW_MT2_OK,"provider retirement acknowledged");
-    check(!service.authorize("api.time.set",reason),"active bridge never falls back to standalone after unbind");
+    check(!service.authorize("api.time.set",reason)&&reason.find("has ended")!=std::string::npos,"the world of an ended session never falls back to standalone");
+    check(!service.authorize("api.gameplay.action",reason),"gameplay actions stay denied in the world of an ended session");
+    denied_request=false;try{runtime.request(owner,"time.set",{{"paused",true},{"speed",1.f}});}catch(const std::runtime_error&){denied_request=true;}
+    check(denied_request&&requests==2,"denial after the session prevents the request original");
+    runtime.world_leave();world=false;check(!service.authorize("api.time.set",reason),"the title after a session denies mutation");
+    runtime.world_ready("fixture-solo");world=true;
+    check(service.authorize("api.time.set",reason)&&reason.find("no session in this world")!=std::string::npos,"the next world without a session is standalone again");
+    runtime.world_leave();world=false;
+    check(bridge_api.bind_session_provider(bridge_api.context,provide,&provider,&token,&receipt)==MT2FW_MT2_OK,"provider binds at the title before the shared world loads");
+    provider.role=MT2FW_MT2_SESSION_CLIENT;check(!service.authorize("api.time.set",reason),"a shared world denies mutation before it is loaded");
+    runtime.world_ready("fixture-shared");world=true;
+    check(!service.authorize("api.time.set",reason)&&reason.find("Client")!=std::string::npos,"a shared world denies mutation from its first moment");
+    provider.fail=true;check(!service.authorize("api.time.set",reason),"a failed session does not turn its world standalone");provider.fail=false;
+    runtime.world_leave();world=false;
+    check(bridge_api.unbind_session_provider(bridge_api.context,token,&receipt)==MT2FW_MT2_OK,"provider releases after the shared world has closed");
+    runtime.world_ready("fixture-solo");world=true;
+    check(service.authorize("api.time.set",reason),"a late release does not block the next world");
     check(bridge_api.bind_session_provider(bridge_api.context,provide,&provider,&token,&receipt)==MT2FW_MT2_OK,"provider can bind again after acknowledged retirement");
     provider.retire=true;provider.role=MT2FW_MT2_SESSION_HOST;
     check(!service.authorize("api.time.set",reason)&&!provider.retired,"provider self-retirement retains callback lease and invalidates acknowledgement");
