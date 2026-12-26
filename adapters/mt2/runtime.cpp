@@ -1217,7 +1217,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
             [](uint64_t rva,size_t bytes,const std::string& sha,std::string& cause){
                 if(!native_routes){cause="Framework native route owner is unavailable";return false;}
                 return native_routes->verify_body(rva,bytes,sha,cause);
-            });
+            },[]{return native_patches&&native_patches->shared_world();});
         if(fs::exists(root/"benchmark.json"))benchmark_mode=read_json(root/"benchmark.json").at("mode");
         if(benchmark_mode!="reference"&&benchmark_mode!="empty"&&benchmark_mode!="baseline")throw std::runtime_error("Unknown measurement mode");
         if(benchmark_mode=="reference"){

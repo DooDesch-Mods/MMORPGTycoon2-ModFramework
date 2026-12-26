@@ -85,6 +85,8 @@ struct Plugin {
     std::mutex answer_gate;
     bool small_buffer_logged = false;
     bool active = false, staging = true;
+    // The last time the mod asked, it was not allowed to change the world. Mods for single player switch themselves off then.
+    bool world_refused = false;
     uint64_t instance = 0;
     bool patch_staging = true;
     bool provisional = false;
@@ -141,7 +143,6 @@ public:
     const fs::path& root() const { return root_; }
     const std::vector<std::unique_ptr<Plugin>>& plugins() const { return plugins_; }
     const std::deque<LogEntry>& logs() const { return logs_; }
-    bool multiplayer = false;
     bool rendering = false;
     uint64_t epoch = 0;
     Json object_bindings = Json::object();
