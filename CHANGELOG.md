@@ -2,6 +2,21 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.9.5
+
+Runtime 0.9.5 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
+
+### Fixed
+
+- When a co-op session stops with an error, the window with the buttons "Report a problem" and "Leave" now shows a mouse pointer.
+- A graphics error that the game or a mod left behind earlier no longer ends a co-op session. The log names it as a warning.
+- When a co-op session stops while the world still loads, its window now reacts to clicks.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+- In co-op, a very large world can load to the end and then close the session with the message "The shared worlds did not match".
+
 ## 0.9.4
 
 Runtime 0.9.4 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unchanged. Existing mods keep working without a change.

@@ -35,7 +35,9 @@ struct WaitRender {
     unsigned texture=0,framebuffer=0;
     int width=0,height=0;
     bool valid=false;
-    uint64_t captures=0,presents=0;
+    uint64_t captures=0,presents=0,earlier_errors=0;
+    // Receives a GL error that was raised before this class made a call.
+    void (*report)(const std::string&)=nullptr;
     struct Saved {
         Api& a;int read=0,draw=0,texture=0,unpack=0,default_read=0,default_draw=0;
         bool clipped=false,encoded=false;
@@ -62,6 +64,17 @@ struct WaitRender {
     void check(const char* operation){
         const auto code=gl.error();if(code)throw std::runtime_error(std::string("Held framebuffer ")+operation+" GL error="+std::to_string(code));
     }
+    // glGetError keeps errors of earlier calls by the game or a mod until someone reads them. They say nothing
+    // about the held image, so they are reported and cleared; the checks after the own calls stay strict.
+    void clear_earlier_errors(const char* operation){
+        for(int attempt=0;attempt<16;++attempt){
+            const auto code=gl.error();if(!code)return;
+            ++earlier_errors;
+            if(report&&(earlier_errors&(earlier_errors-1))==0)
+                report(std::string("Earlier GL error cleared before held framebuffer ")+operation+" code="+std::to_string(code)+" total="+std::to_string(earlier_errors));
+        }
+        check(operation);
+    }
     void owner(uintptr_t w,uintptr_t c,uint32_t t){
         if(!w||!c||!t)throw std::runtime_error("Held framebuffer requires a current owned window/context/thread");
         if(!gl.ready())throw std::runtime_error("Held framebuffer GL entrypoint unavailable");
@@ -72,7 +85,7 @@ struct WaitRender {
     void capture(uintptr_t w,uintptr_t c,uint32_t t,int x,int y){
         owner(w,c,t);valid=false;
         if(x<=0||y<=0)throw std::runtime_error("Held framebuffer capture dimensions must be positive");
-        check("capture precondition");
+        clear_earlier_errors("capture");
         {
             Saved saved(gl);
             gl.bind_framebuffer(read_fb,0);gl.read_buffer(back);
@@ -98,7 +111,7 @@ struct WaitRender {
         owner(w,c,t);
         if(!valid)throw std::runtime_error("Held framebuffer has no completed image for this admission");
         if(x<=0||y<=0)throw std::runtime_error("Held framebuffer repaint dimensions must be positive");
-        check("repaint precondition");
+        clear_earlier_errors("repaint");
         {
             Saved saved(gl);
             gl.bind_framebuffer(read_fb,framebuffer);gl.read_buffer(color_attachment);

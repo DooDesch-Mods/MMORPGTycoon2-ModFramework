@@ -105,8 +105,11 @@ uintptr_t tasks(){
     require(value&&read<uintptr_t>(owner+0x68)==value&&read<uintptr_t>(value)==image+0x1703e90,"Step lifecycle Task owner changed");return value;
 }
 void held(){
-    require(held_tasks&&tasks()==held_tasks&&read<uint8_t>(held_tasks+0xf8)==1&&read<int32_t>(held_tasks+0xa8)==0&&read<int32_t>(held_tasks+0x90)==0,
-        "Step lifecycle scheduler is not paused/drained");
+    require(held_tasks!=0,"Step lifecycle scheduler was never paused");
+    require(tasks()==held_tasks,"Step lifecycle scheduler owner changed while it was held");
+    const auto paused=read<uint8_t>(held_tasks+0xf8);const auto active=read<int32_t>(held_tasks+0xa8),queued=read<int32_t>(held_tasks+0x90);
+    require(paused==1&&!active&&!queued,"Step lifecycle scheduler is not paused/drained paused="+std::to_string(paused)+
+        " field_a8="+std::to_string(active)+" field_90="+std::to_string(queued));
 }
 namespace client_periodic_ui {
 void arm(const MT2FW_MT2_SnapshotRequest&);void seal(const MT2FW_MT2_SnapshotRequest&);
@@ -345,6 +348,7 @@ void recovery_runtime_reset(){recovery_runtime::reset();}
 template<class T>void resolve(T& out,const char* name){out=reinterpret_cast<T>(SDL_GL_GetProcAddress(name));require(out!=nullptr,std::string("Step presentation entrypoint absent: ")+name);}
 void initialize_pixels(){
     auto& a=pixels.gl;if(a.ready())return;
+    pixels.report=[](const std::string& text){runtime->log("steps","warn",text);};
     resolve(a.error,"glGetError");resolve(a.get,"glGetIntegerv");resolve(a.is_enabled,"glIsEnabled");resolve(a.enable,"glEnable");resolve(a.disable,"glDisable");
     resolve(a.gen_textures,"glGenTextures");resolve(a.bind_texture,"glBindTexture");resolve(a.bind_buffer,"glBindBuffer");resolve(a.tex_parameter,"glTexParameteri");
     resolve(a.tex_image,"glTexImage2D");resolve(a.copy_image,"glCopyTexSubImage2D");resolve(a.gen_framebuffers,"glGenFramebuffers");resolve(a.bind_framebuffer,"glBindFramebuffer");
@@ -369,9 +373,29 @@ void present(){
 }
 bool terminal_presenting(){return terminal_present;}
 void terminal_swap_result(bool result){terminal_swap_ok=result;}
+// The game hides the system pointer and draws its own one inside its frame. No game frame runs while a failed
+// session is shown, so the system pointer has to be visible until the game draws again.
+struct HeldPointer {bool active=false,hidden=false,relative=false;} held_pointer;
+void show_held_pointer(){
+    if(!held_pointer.active){
+        held_pointer={true,!SDL_CursorVisible(),::window&&SDL_GetWindowRelativeMouseMode(::window)};
+        runtime->log("steps","info","System pointer shown for the failed session hidden_before="+std::to_string(held_pointer.hidden)+
+            " relative_before="+std::to_string(held_pointer.relative));
+    }
+    if(::window&&SDL_GetWindowRelativeMouseMode(::window))
+        require(original_relative(::window,false),std::string("Held pointer relative mode failed: ")+SDL_GetError());
+    if(!SDL_CursorVisible())require(SDL_ShowCursor(),std::string("Held pointer is not visible: ")+SDL_GetError());
+}
+void restore_held_pointer(){
+    if(!held_pointer.active)return;
+    const auto before=held_pointer;held_pointer={};
+    if(before.relative&&!relative_mouse(::window,true))runtime->log("steps","warn",std::string("Pointer relative mode was not restored: ")+SDL_GetError());
+    if(before.hidden&&!hide_cursor())runtime->log("steps","warn",std::string("System pointer was not hidden again: ")+SDL_GetError());
+}
 void terminal_hold(void* game){
     SDL_PumpEvents();
     try{
+        show_held_pointer();
         // No original Go consumes window events here. A close request is the
         // exit that stays open in every failed state.
         if(close_requested())end_process("info","Window closed during a failed step session class="+
@@ -379,7 +403,11 @@ void terminal_hold(void* game){
         require(!outer_entered&&!control.entered&&!timer_step::frame.active&&thread&&thread==GetCurrentThreadId()&&
             reinterpret_cast<uintptr_t>(game)==owner,"Terminal service changed its outer Game/thread owner");
         require(native_steps&&native_steps->snapshot().phase==MT2FW_MT2_STEP_FAILED,"Terminal service requires a retained failed lease");
-        held();outer_entered=true;
+        // A failure in the startup service leaves the original workers running.
+        if(!held_tasks)pause_workers();
+        held();
+        if(!lifecycle.workers_held||!native_steps->snapshot().workers_held){lifecycle.workers_held=1;publish();}
+        outer_entered=true;
         struct Clear {~Clear(){outer_entered=false;terminal_present=false;}} clear;
         // Bootstrap can stop before the first normal InGame Desktop frame.
         // Rebind through the same current Mode/thread/registry checks before local UI maintenance.
@@ -485,6 +513,7 @@ void frame_failed(const std::string& cause){
 void go(void* game){
     // An admitted Quit after a quiet failure still runs its teardown frames.
     if(!failure.empty()&&(!exit_requested||failure_class_now()==mt2::StepFailureClass::NativeTorn)){terminal_hold(game);return;}
+    if(held_pointer.active&&(!native_steps||native_steps->snapshot().phase!=MT2FW_MT2_STEP_FAILED))restore_held_pointer();
     if(!driver||!driver->frozen()){original_go(game);return;}
     try{
         require(!outer_entered&&thread==GetCurrentThreadId(),"Step common outer frame reentered or changed thread");
