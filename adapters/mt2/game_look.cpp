@@ -196,14 +196,14 @@ std::string tooltip_picture(const std::string& icon) {
 void apply_style() {
     auto& style = ImGui::GetStyle();
     style.WindowPadding = {14, 12}; style.FramePadding = {10, 5}; style.ItemSpacing = {8, 7};
-    style.WindowRounding = 5; style.ChildRounding = style.FrameRounding = style.PopupRounding = style.GrabRounding = 3;
+    style.WindowRounding = style.ChildRounding = style.FrameRounding = style.PopupRounding = style.GrabRounding = 0;
     style.WindowBorderSize = 2; style.ScrollbarSize = 12; style.WindowTitleAlign = {.5f, .5f};
     const auto set = [&](ImGuiCol color, float red, float green, float blue, float alpha = 1) { style.Colors[color] = {red, green, blue, alpha}; };
     set(ImGuiCol_Text, .95f, .97f, 1); set(ImGuiCol_TextDisabled, .58f, .69f, .80f);
-    set(ImGuiCol_WindowBg, .02f, .13f, .25f, .96f); set(ImGuiCol_PopupBg, .02f, .10f, .20f, .98f); set(ImGuiCol_ChildBg, 0, .05f, .11f, .45f);
-    set(ImGuiCol_Border, 0, .01f, .03f); set(ImGuiCol_Separator, .10f, .36f, .62f, .7f);
-    set(ImGuiCol_TitleBg, .01f, .12f, .24f); set(ImGuiCol_TitleBgActive, 0, .24f, .47f); set(ImGuiCol_TitleBgCollapsed, .01f, .12f, .24f, .85f);
-    set(ImGuiCol_Button, 0, .38f, .72f); set(ImGuiCol_ButtonHovered, .06f, .50f, .90f); set(ImGuiCol_ButtonActive, 0, .30f, .58f);
+    set(ImGuiCol_WindowBg, .024f, .24f, .41f, .97f); set(ImGuiCol_PopupBg, .02f, .15f, .26f, .98f); set(ImGuiCol_ChildBg, .004f, .125f, .21f, .85f);
+    set(ImGuiCol_Border, .004f, .36f, .64f); set(ImGuiCol_Separator, .10f, .36f, .62f, .7f);
+    set(ImGuiCol_TitleBg, .02f, .14f, .24f); set(ImGuiCol_TitleBgActive, .027f, .20f, .345f); set(ImGuiCol_TitleBgCollapsed, .01f, .12f, .24f, .85f);
+    set(ImGuiCol_Button, .008f, .38f, .694f); set(ImGuiCol_ButtonHovered, .06f, .50f, .90f); set(ImGuiCol_ButtonActive, 0, .30f, .58f);
     set(ImGuiCol_FrameBg, 0, .06f, .12f, .85f); set(ImGuiCol_FrameBgHovered, .02f, .16f, .30f); set(ImGuiCol_FrameBgActive, .02f, .22f, .42f);
     set(ImGuiCol_Header, 0, .30f, .58f, .75f); set(ImGuiCol_HeaderHovered, .06f, .44f, .80f, .85f); set(ImGuiCol_HeaderActive, .06f, .50f, .90f);
     set(ImGuiCol_CheckMark, 1, 1, 1); set(ImGuiCol_SliderGrab, .16f, .56f, .94f); set(ImGuiCol_SliderGrabActive, .36f, .70f, 1);

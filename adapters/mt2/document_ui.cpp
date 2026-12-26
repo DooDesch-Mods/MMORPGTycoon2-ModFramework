@@ -15,8 +15,9 @@ ImFont* heading=nullptr;
 struct Texture{GLuint handle=0;uint32_t width=0,height=0;uint64_t used=0;std::string owner;};
 std::map<std::string,Texture> textures;
 uint64_t frame=0;
-constexpr ImVec4 ink{0.949f,0.969f,0.984f,1},muted{0.694f,0.761f,0.808f,1};
-constexpr ImVec4 cyan{0.392f,0.894f,0.835f,1},surface{0.047f,0.094f,0.137f,1};
+constexpr ImVec4 ink{0.95f,0.97f,1,1},muted{0.72f,0.82f,0.92f,1},success{0.56f,0.90f,0.45f,1};
+// The colors of the green buttons and of a selected button of the game: normal, under the pointer, pressed.
+constexpr std::array<ImVec4,3> green{{{0.09f,0.49f,0.16f,1},{0.12f,0.60f,0.21f,1},{0.07f,0.38f,0.12f,1}}},orange{{{0.745f,0.478f,0.082f,1},{0.84f,0.56f,0.13f,1},{0.62f,0.39f,0.05f,1}}};
 void require(bool value,const std::string& cause){if(!value)throw std::runtime_error(cause);}
 void validate(const Json& node,size_t depth,size_t& count){
     require(node.is_object()&&depth<=8&&++count<=200,"UI document exceeds its depth or widget budget");
@@ -50,14 +51,13 @@ void node(const Json& value,const std::string& owner,Json& events,size_t index){
         auto text=value.value("text",std::string()),tone=value.value("tone",std::string());
         auto font=tone=="heading"&&heading?heading:body;
         if(font)ImGui::PushFont(font);else ImGui::PushFont(ImGui::GetFont());End end{End::Font};
-        ImGui::PushStyleColor(ImGuiCol_Text,tone=="muted"?muted:tone=="success"?cyan:tone=="error"?ImVec4{1,0.66f,0.56f,1}:ink);
+        ImGui::PushStyleColor(ImGuiCol_Text,tone=="muted"?muted:tone=="success"?success:tone=="error"?ImVec4{1,0.66f,0.56f,1}:ink);
         ImGui::PushTextWrapPos(0);ImGui::TextUnformatted(text.c_str());ImGui::PopTextWrapPos();ImGui::PopStyleColor();
     }else if(type=="button"){
-        bool primary=value.value("primary",false);if(primary){ImGui::PushStyleColor(ImGuiCol_Button,cyan);ImGui::PushStyleColor(ImGuiCol_ButtonHovered,{0.49f,0.95f,0.89f,1});ImGui::PushStyleColor(ImGuiCol_ButtonActive,{0.29f,0.77f,0.72f,1});ImGui::PushStyleColor(ImGuiCol_Text,surface);}
-        bool selected=value.value("selected",false)&&!primary;if(selected){ImGui::PushStyleColor(ImGuiCol_Button,{0.06f,0.27f,0.29f,1});ImGui::PushStyleColor(ImGuiCol_Text,cyan);}
+        const auto* accent=value.value("primary",false)?&green:value.value("selected",false)?&orange:nullptr;
+        if(accent){ImGui::PushStyleColor(ImGuiCol_Button,(*accent)[0]);ImGui::PushStyleColor(ImGuiCol_ButtonHovered,(*accent)[1]);ImGui::PushStyleColor(ImGuiCol_ButtonActive,(*accent)[2]);}
         auto label=value.value("text",std::string());if(ImGui::Button(label.c_str(),{value.value("width",0.0f)==0?ImGui::GetContentRegionAvail().x:value.value("width",0.0f),38}))events["clicked"].push_back(id);
-        if(primary)ImGui::PopStyleColor(4);
-        if(selected)ImGui::PopStyleColor(2);
+        if(accent)ImGui::PopStyleColor(3);
     }else if(type=="input"){
         std::array<char,257> buffer{};auto current=value.value("value",std::string());std::memcpy(buffer.data(),current.data(),(std::min)(current.size(),buffer.size()-1));
         ImGui::SetNextItemWidth(-1);if(ImGui::InputTextWithHint("##value",value.value("hint",std::string()).c_str(),buffer.data(),buffer.size()))events["values"][id]=std::string(buffer.data());
@@ -121,11 +121,9 @@ Json request(const std::string& operation,const Json& args,const fs::path& profi
     auto id=definition.value("id",std::string("main")),title=definition.at("title").get<std::string>();require(title.size()<=128&&id.size()<=128,"UI document title or identity is too long");
     auto display=ImGui::GetIO().DisplaySize;float width=(std::min)(definition.value("width",1120.0f),(std::max)(360.0f,display.x-48));float height=(std::min)(definition.value("height",660.0f),(std::max)(240.0f,display.y-72));
     ImGui::SetNextWindowPos({display.x*0.5f,display.y*0.5f},ImGuiCond_FirstUseEver,{0.5f,0.5f});ImGui::SetNextWindowSize({width,height},ImGuiCond_FirstUseEver);ImGui::SetNextWindowSizeConstraints({640,360},{4096,4096});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{16,16});ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,{12,9});ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{10,10});ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,6);ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,4);ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding,4);
-    std::array<std::pair<ImGuiCol,ImVec4>,13> colors{{{ImGuiCol_WindowBg,surface},{ImGuiCol_ChildBg,{0.062f,0.121f,0.168f,1}},{ImGuiCol_Text,ink},{ImGuiCol_TextDisabled,muted},{ImGuiCol_Border,{0.17f,0.25f,0.3f,1}},{ImGuiCol_TitleBgActive,{0.07f,0.15f,0.20f,1}},{ImGuiCol_Button,{0.1f,0.23f,0.29f,1}},{ImGuiCol_ButtonHovered,{0.14f,0.32f,0.39f,1}},{ImGuiCol_ButtonActive,{0.16f,0.39f,0.43f,1}},{ImGuiCol_FrameBg,{0.04f,0.09f,0.13f,1}},{ImGuiCol_Header,{0.07f,0.30f,0.32f,1}},{ImGuiCol_HeaderHovered,{0.1f,0.25f,0.29f,1}},{ImGuiCol_HeaderActive,{0.08f,0.35f,0.36f,1}}}};
-    for(auto& [key,color]:colors)ImGui::PushStyleColor(key,color);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{16,16});ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,{12,9});ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,{10,10});
     if(body)ImGui::PushFont(body);else ImGui::PushFont(ImGui::GetFont());
-    struct Styles{~Styles(){ImGui::PopFont();ImGui::PopStyleColor(13);ImGui::PopStyleVar(6);}} styles;
+    struct Styles{~Styles(){ImGui::PopFont();ImGui::PopStyleVar(3);}} styles;
     bool open=true;Json events={{"clicked",Json::array()},{"values",Json::object()},{"open",true}};
     bool visible=ImGui::Begin((title+"###"+owner+":"+id).c_str(),&open,ImGuiWindowFlags_NoCollapse);End end{End::Window};
     if(visible){node(definition.at("content"),owner,events,0);if(ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)&&ImGui::IsKeyPressed(ImGuiKey_Escape))open=false;}events["open"]=open;return events;
