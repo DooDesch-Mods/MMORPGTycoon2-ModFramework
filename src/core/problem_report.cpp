@@ -54,13 +54,14 @@ std::string file_text(const fs::path& path, size_t limit) {
 
 std::string redact(std::string text) {
     static const std::vector<std::pair<std::regex, const char*>> rules{
-        {std::regex(R"(\b[A-Za-z]:[\\/][^\r\n"<>|]*)"), "[path]"},
-        {std::regex(R"(/(?:home|Users)/[^\s"']+)"), "[path]"},
         {std::regex(R"(\d{17,})"), "[account]"},
         {std::regex(R"(\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b)"), "[address]"},
         {std::regex(R"(\bBearer\s+\S+)", std::regex::icase), "Bearer [redacted]"},
         {std::regex(R"(\b(token|password|authorization|cookie|secret|session_token)\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+))", std::regex::icase), "$1=[redacted]"},
-        {std::regex(R"([\w.+-]+@[\w.-]+\.[A-Za-z]{2,})"), "[email]"}};
+        {std::regex(R"([\w.+-]+@[\w.-]+\.[A-Za-z]{2,})"), "[email]"},
+        // A path can hold spaces, so everything up to a quote belongs to it. The other rules come first and still see their words.
+        {std::regex(R"(/(?:home|Users)/[^\s"']+)"), "[path]"},
+        {std::regex(R"(\b[A-Za-z]:[\\/][^\r\n"<>|]*)"), "[path]"}};
     for (const auto& [rule, with] : rules) text = std::regex_replace(text, rule, with);
     return text;
 }

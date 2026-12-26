@@ -83,12 +83,13 @@ int main() {
             return std::nullopt;
         };
         files.source_list = [](const std::string&) { return std::vector<std::string>{"english/", "german/"}; };
+        files.mount = [](const std::vector<fs::path>&) {};
         files.serve = [&](const std::map<std::string, std::string_view>& texts) { for (const auto& [path, value] : texts) served[path] = value; };
         mt2::report_window::extend_crash_window(files, crash);
         for (const auto& problem : files.finish(folder / "cache")) require(!problem.lost, problem.text);
         const auto& window = served.at("crashreport.win");
         const data::Document read(window);
-        require(read.get("mmoWindow/dims") == "800 700" && has(window, "{crashreport_title}") && has(window, "{crashreport_description}") && has(window, "id log"), "The question of the game is gone");
+        require(read.get("mmoWindow/dims") == Json::array({"800 700"}) && has(window, "{crashreport_title}") && has(window, "{crashreport_description}") && has(window, "id log"), "The question of the game is gone");
         require(has(window, "{mt2fw_report_game}") && has(window, std::string("id \"") + mt2::report_window::crash_pane + "\"") && has(window, "MT2Framework.dll 0x28d0"), "Our report cannot be read before sending");
         require(has(served.at("i18n/german/00-base.vrt"), "VectorStorm, den Entwickler") && has(served.at("i18n/english/00-base.vrt"), "DooDesch, the developer"), "The recipients are not named");
         require(files.shared_digest().empty(), "The question changes what players compare in co-op");
