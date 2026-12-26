@@ -240,7 +240,14 @@ Json describe_mods() {
     }
     return result;
 }
-// A mod names its picture in mod.json. Without a name, the picture of its app or assets/icon.png is used. Empty without a picture.
+// The name of an icon material of the game, such as "icon-path".
+bool game_icon(const std::string& name) {
+    if (name.empty() || name.size() > 64 || name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos) return false;
+    const auto exists = reinterpret_cast<int(*)(const char*)>(GetProcAddress(GetModuleHandleW(L"libphysfs.dll"), "PHYSFS_exists"));
+    require(exists != nullptr, "PHYSFS_exists is missing");
+    return exists(("materials/" + name + ".mat").c_str()) != 0;
+}
+// A mod names its picture or an icon of the game in mod.json. Without a name, the picture of its app or assets/icon.png is used. Empty without a picture.
 std::string mod_icon(const Plugin& plugin) {
     const auto key = "icon:" + plugin.manifest.id;
     const auto app = apps.find(plugin.manifest.id);
@@ -254,7 +261,7 @@ std::string mod_icon(const Plugin& plugin) {
         known = path; material.clear();
         try {
             native_mount();
-            material = native_app::icon_kind(path) == native_app::IconKind::cache ? native_image(plugin.manifest.id, path)
+            material = game_icon(path) ? path : native_app::icon_kind(path) == native_app::IconKind::cache ? native_image(plugin.manifest.id, path)
                 : cached_png(plugin.manifest.id, path, confined(plugin.directory, fs::u8path(path)), "");
         } catch (const std::exception& error) { runtime->log(plugin.manifest.id, "warn", "Picture for the Mods window is not usable: " + path + ": " + error.what()); }
     }
