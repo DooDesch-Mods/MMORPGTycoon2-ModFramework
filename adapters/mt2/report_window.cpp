@@ -9,7 +9,7 @@
 namespace mt2fw::mt2::report_window {
 using namespace window_parts;
 namespace {
-constexpr size_t columns = 105;
+constexpr size_t columns = 120;
 constexpr int line_height = 15;
 
 std::string words(const std::string& id, int x, int y, int width, int height, int size, const char* color, const std::string& text, const char* justify = "left") {
@@ -33,14 +33,14 @@ void extend_crash_window(data::Files& files, const Json& report) {
         const std::string content = "mmoWindow/content/";
         // Both reports stand below each other, so the window is higher and the box of the game is lower.
         window.set("mmoWindow/dims", "800 700");
-        window.set(content + "mmoScrollContainer/dims", "740 150");
-        window.set(content + "mmoScrollContainer/content/mmoScrollView/dims", "740 150");
+        window.set(content + "mmoScrollContainer/dims", "740 130");
+        window.set(content + "mmoScrollContainer/content/mmoScrollView/dims", "740 130");
         window.set(content + "mmoTextPane[3]/text", "{mt2fw_report_game}");
-        window.set(content + "mmoTextPane[3]/anchorPos", "0 404");
+        window.set(content + "mmoTextPane[3]/anchorPos", "0 386");
         window.set(content + "mmoTextPane[3]/dims", "740 18");
         window.insert("mmoWindow/content", mods_window::statements(
-            words(std::string(crash_pane) + "_label", 30, 430, 740, 36, 14, white, "\"{mt2fw_report_framework}\"", "center") +
-            "mmoView { id \"" + crash_pane + "\"; " + place(30, 468, 740, 128) + "border false; content {\n" + scroll(0, 0, 740, 128, contents(report, 740)) + "} }\n"));
+            words(std::string(crash_pane) + "_label", 30, 416, 740, 36, 14, white, "\"{mt2fw_report_framework}\"", "center") +
+            "mmoView { id \"" + crash_pane + "\"; " + place(30, 458, 740, 132) + "border false; content {\n" + scroll(0, 0, 740, 132, contents(report, 740)) + "} }\n"));
     }, true);
     for (const auto& language : files.names("i18n")) {
         const bool german = language == "german";
@@ -55,15 +55,16 @@ Window question(const Json& report, const std::string& mod, bool german) {
     const auto say = [&](const char* english, const char* deutsch) { return quoted(german ? deutsch : english); };
     const auto reason = report.at("reason").get<std::string>();
     std::string body = "material \"Black\"; anchorType Center; anchorPos 0 0; hasTitlebar true; title \"MT2 Mod Framework\"; corners \"BottomRight\"; cornerSize 12; "
-        "hideOnEscape true; transitionType rez; rezSpeed fast; dims 800 520; content {\n" +
-        words("title", 30, 16, 740, 30, 22, white, say("There was a problem last time", "Letztes Mal gab es ein Problem")) +
-        words("reason", 30, 52, 740, 54, 14, white, quoted(mod + ": " + reason), "topleft") +
-        words("recipient", 30, 112, 740, 40, 14, muted, say("Do you want to send this report to DooDesch, the developer of the MT2 Mod Framework? It contains no save and is deleted after 30 days.",
+        "hideOnEscape true; transitionType rez; rezSpeed fast; dims 800 520; content {\n"
+        "mmoView { id \"panel\"; " + place(10, 10, 780, 500) + "material \"PanelBacking\"; border true; edges All; corners \"TopRight BottomLeft BottomRight\"; content {\n" +
+        words("title", 20, 12, 740, 30, 22, white, say("There was a problem last time", "Letztes Mal gab es ein Problem")) +
+        words("reason", 20, 48, 740, 54, 14, white, quoted(mod + ": " + reason), "topleft") +
+        words("recipient", 20, 106, 740, 40, 14, muted, say("Do you want to send this report to DooDesch, the developer of the MT2 Mod Framework? It contains no save and is deleted after 30 days.",
             "Möchtest du diesen Bericht an DooDesch schicken, den Entwickler des MT2 Mod Framework? Er enthält keinen Spielstand und wird nach 30 Tagen gelöscht."), "topleft") +
-        scroll(30, 160, 740, 270, contents(report, 740)) +
-        words("status", 30, 446, 380, 36, 14, white, "\"\"") +
-        button("keep", 430, 446, 160, 36, "MT2FWReportKeep", "cancel", "PanelButtonBackground") + caption("keep", 430, 446, 160, 36, 15) +
-        button("send", 610, 446, 160, 36, "MT2FWReportSend", "confirm") + caption("send", 610, 446, 160, 36, 15) + "} }\n";
+        scroll(20, 154, 740, 274, contents(report, 740)) +
+        words("status", 20, 444, 380, 36, 14, white, "\"\"") +
+        button("keep", 420, 444, 160, 36, "MT2FWReportKeep", "cancel", "PanelButtonBackground") + caption("keep", 420, 444, 160, 36, 15) +
+        button("send", 600, 444, 160, 36, "MT2FWReportSend", "confirm") + caption("send", 600, 444, 160, 36, 15) + "} }\n} }\n";
     Window result;
     result.name = "mt2fw_report_" + digest(body).substr(0, 20);
     result.source = mods_window::statements("mmoWindow { id \"" + result.name + "\"; " + body);
