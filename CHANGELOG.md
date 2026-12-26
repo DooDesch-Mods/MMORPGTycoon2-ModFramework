@@ -2,6 +2,26 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.10.0
+
+Runtime 0.10.0 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unchanged. Existing mods keep working without a change.
+
+### Changed
+
+- The Mods window is new. The list on the left shows every mod with its picture, its state and a switch. The settings of the selected mod are on the right, with the sliders, checkboxes and sounds of the game. The separate settings window is no longer needed.
+- Windows that mods open with `ui.document` have the colors of the game windows. A button with `primary` is green, one with `selected` is orange.
+- Settings appear in the order in which the mod defines them.
+
+### Added
+
+- `group` puts settings under a heading, `step` sets the steps of a slider. Older Framework versions ignore both.
+- A mod shows its own picture or an icon of the game with `icon` in `mod.json`, for example `"icon": "icon-path"`. Without it, the file `assets/icon.png` is used.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+- In co-op, a very large world can load to the end and then close the session with the message "The shared worlds did not match".
+
 ## 0.9.5
 
 Runtime 0.9.5 is for game build 26719430. Lua API 1.6.0 and native ABI 1 are unchanged. Existing mods keep working without a change.

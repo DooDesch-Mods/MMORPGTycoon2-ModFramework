@@ -273,7 +273,9 @@ void show_icon(const std::string& id, const Plugin* plugin) {
     material(id, image.empty() ? "ButtonBackground" : image);
     std::string letter;
     if (image.empty()) {
-        const auto& name = plugin->manifest.name; size_t size = 1;
+        // The names of many mods start with the name of the game.
+        auto name = plugin->manifest.name; size_t size = 1;
+        if (name.starts_with("MT2 ") && name.size() > 4) name.erase(0, 4);
         while (size < name.size() && (static_cast<unsigned char>(name[size]) & 0xc0) == 0x80) ++size;
         letter = name.substr(0, size); if (letter.size() == 1 && letter[0] >= 'a' && letter[0] <= 'z') letter[0] -= 'a' - 'A';
     }
