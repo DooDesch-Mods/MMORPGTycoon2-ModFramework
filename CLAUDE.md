@@ -41,4 +41,4 @@ The game folder is `--game`, else `MT2_GAME_DIR`, else the Steam default. `--dep
 - Real-game checks need an owned game process and profile, never a user's existing profile. Ship no original game files, private saves, disassembly, keys or machine-specific evidence paths.
 - `templates/AGENTS.md` is a product file for generated mods. Keep its API version current.
 - Docs and development text are English. Public README titles keep the support line.
-- Work locally unless the human authorizes commits, pushes, releases or hosting.
+- The maintainer has approved commits, pull requests and releases for this repository. Merge and release only with green checks. Ask before force-pushing, deleting published releases or changing hosting.
