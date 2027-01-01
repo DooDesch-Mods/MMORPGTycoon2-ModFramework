@@ -56,6 +56,7 @@ const nativeLinks = [
 
 const projectLinks = [
   { text: 'Install with Vortex', href: '/guides/vortex.html' },
+  { text: 'Linux and Steam Deck', href: '/guides/linux.html' },
   { text: 'Compatibility', href: '/compatibility.html' },
   { text: 'C++ plugins', href: '/experimental/index.html' },
   { text: 'For AI agents', href: '/agents/start.html' },

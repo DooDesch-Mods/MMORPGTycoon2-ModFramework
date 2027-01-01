@@ -26,7 +26,7 @@ Open **Mods**, then the developer tools. The Lua console runs code such as `mt2.
 1. The folder must be `<profile>/mods/<mod-id>/` with `mod.json` directly inside.
 2. Run `mt2fw check <folder>`. It names mistakes in `mod.json` and missing files.
 3. In a co-op session, only mods with `"multiplayer": "local"` or `"shared"` run.
-4. If **Mods** does not open at all, read `bootstrap.jsonl`.
+4. If **Mods** does not open at all, read `bootstrap.jsonl`. On Linux, check the [launch option](linux.md#set-up-steam) first.
 
 ## Error messages
 
