@@ -21,6 +21,8 @@ MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64), and Vortex 2.8.2 or 
 [/list]
 If mods show 'Symbolic links are not allowed', move the Vortex Mod Staging Folder to the game's drive and set Deployment Method to Hardlink Deployment. [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex#symbolic-links-are-not-allowed]Vortex Extension guide[/url]
 
+On Linux or Steam Deck? The Framework needs the Windows version of the game through Proton and one launch option. Follow the [url=https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/guides/linux.html][b]Linux guide[/b][/url].
+
 Prefer to install by hand? Follow the [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-ModFramework/blob/main/packaging/runtime/README.md][b]manual installation guide[/b][/url]. If you used the old helper, choose [b]Remove framework[/b] there before switching to Vortex.
 
 [size=5][b]How to use[/b][/size]

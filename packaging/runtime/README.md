@@ -14,13 +14,17 @@ The mod loader for MMORPG Tycoon 2. This is the download for players. You need n
 
 Keep one enabled framework version. Vortex deploys the runtime and your mods into one framework profile, `mt2fw-profile` in the game folder, shared by all Vortex profiles. On another game build the Runtime still loads; features whose game code changed stay off until a Runtime update supports that build. Use Vortex to update, disable or remove its managed runtime. Existing saves and multiplayer test profiles are not imported automatically.
 
+## Linux and Steam Deck
+
+The Framework needs the Windows version of the game through Proton and one Steam launch option. Follow the [Linux guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/guides/linux.html).
+
 ## Manual installation
 
 For a new installation with no existing loader:
 
 1. Close the game. Extract the ZIP outside the Steam game folder.
 2. Copy `WSOCK32.dll`, `MT2Framework.dll` and the `mt2fw` folder beside `MT2.exe`. Preserve any existing loader; do not overwrite unknown files.
-3. Create `mt2fw.json` beside `MT2.exe` with an absolute path to a new, empty mod profile:
+3. Create `mt2fw.json` beside `MT2.exe` with an absolute path to a new, empty mod profile, or with a folder name such as `mt2fw-profile` for a folder beside `MT2.exe`:
 
 ```json
 {"enabled": true, "profile": "C:/MT2Mods/default"}
@@ -38,7 +42,7 @@ The runtime's `mt2fw/mt2fw.exe check <mod-directory>` only validates packages. I
 
 ## Compatibility and diagnostics
 
-Runtime 0.11.1 is for game build 26719430 on Steam (Windows x64). On another build, it logs a warning and turns off only the features whose game code changed. For Multiplayer, install the matching Runtime and plugin versions listed on the [Multiplayer release page](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer/releases). Multiplayer remains Early Beta. See the [compatibility guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/compatibility.html).
+Runtime 0.11.2 is for game build 26719430 on Steam (Windows x64). On another build, it logs a warning and turns off only the features whose game code changed. For Multiplayer, install the matching Runtime and plugin versions listed on the [Multiplayer release page](https://github.com/DooDesch-Mods/MMORPGTycoon2-Multiplayer/releases). Multiplayer remains Early Beta. See the [compatibility guide](https://doodesch-mods.github.io/MMORPGTycoon2-ModFramework/compatibility.html).
 
 Read `<profile>/bootstrap.jsonl` and `<profile>/logs/framework.jsonl` for diagnostics. Native plugins and content changes require a restart; Lua mods can be reloaded from **Mods**.
 

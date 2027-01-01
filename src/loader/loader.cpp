@@ -50,12 +50,14 @@ void ensure_system() {
         system_module=LoadLibraryExW((fs::path(directory)/L"wsock32.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
         if(!system_module||system_module==self_module)throw std::runtime_error("Cannot load original System32 WSOCK32");
         for(size_t i=0;i<std::size(exports);++i) {
-            auto fn=GetProcAddress(system_module,exports[i].name);
-            if(!fn||fn!=GetProcAddress(system_module,MAKEINTRESOURCEA(exports[i].ordinal)))throw std::runtime_error("System socket export differs: "+std::string(exports[i].name));
+            // Wine and Proton lack ten old functions of this DLL. Only a call to one of them fails, not every call.
+            auto fn=GetProcAddress(system_module,exports[i].name);if(!fn)continue;
+            if(fn!=GetProcAddress(system_module,MAKEINTRESOURCEA(exports[i].ordinal)))throw std::runtime_error("System socket export differs: "+std::string(exports[i].name));
             targets[i]=reinterpret_cast<void*>(fn);
         }
     });
 }
+bool wine() {auto ntdll=GetModuleHandleW(L"ntdll.dll");return ntdll&&GetProcAddress(ntdll,"wine_get_version");}
 void prepare() {
     std::call_once(profile_once,[]{
         try {
@@ -65,16 +67,20 @@ void prepare() {
             // A different build still loads: every hook and pin checks its own code and disables only its feature.
             if(auto digest=file_digest(game/"MT2.exe");digest!="7efd8ee7b97f78362e7a2f8116b327fa6b756bdce23114b68143c4c9d2dd50eb")record("warn","MT2.exe SHA256 "+digest+" differs from the supported build; features whose game code changed stay disabled");
             auto selected=fs::u8path(config.at("profile").get<std::string>());
+            // A plain folder name such as mt2fw-profile is a folder beside MT2.exe.
+            if(!selected.empty()&&!selected.has_root_path())selected=game/selected;
             if(!selected.is_absolute())throw std::runtime_error("Framework profile must be absolute");
             auto canonical=fs::weakly_canonical(selected);
-            if(canonical!=selected.lexically_normal())throw std::runtime_error("Framework profile path is an alias");
-            for(auto current=canonical;!current.empty()&&current!=current.root_path();current=current.parent_path()) {
+            // Wine and Proton show Linux mount points such as /home as reparse points, and Steam's own folders can be links.
+            const bool linux_paths=wine();
+            if(!linux_paths&&canonical!=selected.lexically_normal())throw std::runtime_error("Framework profile path is an alias");
+            for(auto current=canonical;!linux_paths&&!current.empty()&&current!=current.root_path();current=current.parent_path()) {
                 auto attributes=GetFileAttributesW(current.c_str());
                 if(attributes!=INVALID_FILE_ATTRIBUTES&&(attributes&FILE_ATTRIBUTE_REPARSE_POINT))throw std::runtime_error("Framework profile contains a reparse point");
             }
             fs::create_directories(canonical/"game-data");profile=canonical;data=profile/"game-data";
             auto encoded=data.generic_u8string();data_utf8.assign(reinterpret_cast<const char*>(encoded.data()),encoded.size());data_utf8+='/';
-            enabled=true;record("info","Isolated framework profile prepared");
+            enabled=true;record("info",linux_paths?"Isolated framework profile prepared under Wine or Proton":"Isolated framework profile prepared");
         }catch(const std::exception& error){enabled=false;record("error",error.what());}
     });
 }
@@ -202,7 +208,9 @@ bool bridges() {
 }
 extern "C" void** mt2fw_wsock_resolve(unsigned index) {
     DWORD error=GetLastError();
-    try {if(index>=std::size(exports))throw std::runtime_error("Invalid WSOCK32 export index");ensure_system();SetLastError(error);return &targets[index];}
+    try {if(index>=std::size(exports))throw std::runtime_error("Invalid WSOCK32 export index");ensure_system();
+        if(!targets[index])throw std::runtime_error("System socket export is missing: "+std::string(exports[index].name));
+        SetLastError(error);return &targets[index];}
     catch(const std::exception& cause){record("error",cause.what());RaiseFailFastException(nullptr,nullptr,0);return nullptr;}
 }
 // Ends the notes and hands them over, one call per file.
