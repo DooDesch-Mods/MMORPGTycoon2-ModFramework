@@ -44,6 +44,7 @@
 #include "diagnostic_click.h"
 #include "diagnostic_click_readback.h"
 #include "input_drain.h"
+#include "typing_keys.h"
 #include "mt2fw/save_metadata.h"
 #include <intrin.h>
 #include "crypto.h"
@@ -120,8 +121,10 @@ using Update=void(*)(void*,float);
 using Swap=bool(*)(SDL_Window*);
 using Poll=bool(*)(SDL_Event*);
 using Hide=bool(*)();
+using KeyboardState=const bool*(*)(int*);
 using Relative=bool(*)(SDL_Window*,bool);
 Update original_update=nullptr;Swap original_swap=nullptr;Poll original_poll=nullptr;
+KeyboardState original_keyboard_state=nullptr;
 Hide original_hide=nullptr;Relative original_relative=nullptr;
 bool show_menu=false,ui_ready=false,running=false,developer=false,german=false,restore_relative=false,menu_input_active=false;
 bool restore_cursor_visible=false;
@@ -620,7 +623,7 @@ void menu_state(bool visible) {
 bool key_down(const Json& key) {
     const auto binding=KeyBinding::parse(key);
     if(!window||show_menu||mt2::desktop::visible()||(ui_ready&&ImGui::GetIO().WantTextInput)||SDL_GetKeyboardFocus()!=window)return false;
-    int count=0;const bool* keys=SDL_GetKeyboardState(&count);const auto mods=SDL_GetModState();
+    int count=0;const bool* keys=original_keyboard_state(&count);const auto mods=SDL_GetModState();
     return binding.scancode<count&&keys[binding.scancode]&&(!(binding.modifiers&KeyBinding::ctrl)||mods&SDL_KMOD_CTRL)&&
         (!(binding.modifiers&KeyBinding::shift)||mods&SDL_KMOD_SHIFT)&&(!(binding.modifiers&KeyBinding::alt)||mods&SDL_KMOD_ALT);
 }
@@ -959,6 +962,7 @@ void deliver_polled(const SDL_Event& event){
     if(native_ownership){static_assert(sizeof(SDL_Event)<=MT2FW_MT2_EVENT_COPY_BYTES);MT2FW_MT2_PolledEvent observed{sizeof(observed),sizeof(SDL_Event),SDL_VERSION,0,0,GetCurrentThreadId(),&event};native_ownership->observe_input(observed);}
 }
 bool poll_drain(SDL_Event* event);
+bool overlay_shown(){return show_menu||(!mt2::desktop::visible()&&!runtime->plugins().empty())||!pending_capture.empty();}
 // A frame's drain ends when poll reports no event. A second edge of a mouse button in one drain ends it early and
 // opens the next drain, so a press and its release always reach the game in different frames.
 bool poll(SDL_Event* event) {
@@ -1015,7 +1019,7 @@ bool poll_drain(SDL_Event* event) {
             if(show_menu)menu_state(false);else mt2::desktop::request_toggle();continue;
         }
         if(event->type==SDL_EVENT_KEY_UP&&event->key.scancode==SDL_SCANCODE_F10)continue;
-        bool overlay_visible=show_menu||(!mt2::desktop::visible()&&!runtime->plugins().empty())||!pending_capture.empty();
+        const bool overlay_visible=overlay_shown();
         if(ui_ready&&overlay_visible)ImGui_ImplSDL3_ProcessEvent(event);
         if(mt2::desktop::input(*event,window?SDL_GetWindowID(window):0,
             show_menu||mt2::desktop::visible()||(ui_ready&&overlay_visible&&ImGui::GetIO().WantCaptureKeyboard)))continue;
@@ -1047,6 +1051,14 @@ bool poll_drain(SDL_Event* event) {
         deliver_polled(*event);
         return true;
     }
+}
+mt2::TypingKeys<SDL_SCANCODE_COUNT> typing_keys;
+const bool* keyboard_state(int* count){
+    int available=0;const bool* keys=original_keyboard_state(&available);
+    if(count)*count=available;
+    std::lock_guard lock(gate);
+    if(!keys||!runtime||!running)return keys;
+    return typing_keys.filter(keys,size_t((std::max)(available,0)),ui_ready&&overlay_shown()&&ImGui::GetIO().WantTextInput);
 }
 bool hide_cursor(){
     if(!menu_input_active)return original_hide();
@@ -1262,6 +1274,7 @@ extern "C" __declspec(dllexport) bool MT2FW_InitInstalled(const MT2FW_Bootstrap*
         hook(periodic,reinterpret_cast<void*>(periodic_save),reinterpret_cast<void**>(&original_periodic_save));
         hook(reinterpret_cast<void*>(GetProcAddress(sdl,"SDL_GL_SwapWindow")),reinterpret_cast<void*>(swap),reinterpret_cast<void**>(&original_swap));
         hook(reinterpret_cast<void*>(GetProcAddress(sdl,"SDL_PollEvent")),reinterpret_cast<void*>(poll),reinterpret_cast<void**>(&original_poll));
+        hook(reinterpret_cast<void*>(GetProcAddress(sdl,"SDL_GetKeyboardState")),reinterpret_cast<void*>(keyboard_state),reinterpret_cast<void**>(&original_keyboard_state));
         hook(reinterpret_cast<void*>(GetProcAddress(sdl,"SDL_HideCursor")),reinterpret_cast<void*>(hide_cursor),reinterpret_cast<void**>(&original_hide));
         hook(reinterpret_cast<void*>(GetProcAddress(sdl,"SDL_SetWindowRelativeMouseMode")),reinterpret_cast<void*>(relative_mouse),reinterpret_cast<void**>(&original_relative));
         auto physfs=GetModuleHandleW(L"libphysfs.dll");

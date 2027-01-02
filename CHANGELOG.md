@@ -2,6 +2,18 @@
 
 The Vortex extension has its own repository, [MMORPGTycoon2-Vortex](https://github.com/DooDesch-Mods/MMORPGTycoon2-Vortex), and its own changelog. Its releases up to 0.2.0 were published here as `vortex-v*` tags.
 
+## 0.11.3
+
+Runtime 0.11.3 is for game build 26719430. Lua API 1.7.0 and native ABI 1 are unchanged.
+
+### Fixed
+
+- Typing in a text field of a mod no longer moves the camera, for example with W, A, S, D, Q and E in the quest search of Quest Chains.
+
+### Known issues
+
+- The game still reads 49 files before the mods, for example the shaders for `postfx`, `bloom`, `ssao`, `smaa` and `vignette`. Changes to them can have no effect. The log names each one that a mod changed.
+
 ## 0.11.2
 
 Runtime 0.11.2 is for game build 26719430. Lua API 1.7.0 and native ABI 1 are unchanged.
